@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boreal Fire Seasons</title>
+<meta name="claude:search" content="A pixel-art roguelike deckbuilder prototype about boreal forest fires. Survive season after season on an angled forest map that grows every year, playing cards like ground crews, water bombers, prescribed burns and community education, while lightning, zombie fires, heat domes and fire-made thunderstorms push fire across the landscape. A guided practice year and animated, referenced field notes explain the fire science for students.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>Boreal <span>Fire</span> Seasons</h1>
+    <div class="hud" id="hud"></div>
+    <div class="tools">
+      <button id="howBtn" title="How to play" data-tt aria-label="How to play">?</button>
+      <button id="codexBtn" title="Field notes and references" data-tt aria-label="Field notes">≡</button>
+      <button id="panBtn" title="Show or hide the side panels (H)" data-tt aria-label="Toggle panels">◨</button>
+      <button id="setBtn" title="Settings" data-tt aria-label="Settings">⚙</button>
+    </div>
+  </header>
+  <main>
+    <section class="stage">
+      <div class="viewwrap" id="viewwrap">
+        <canvas id="view" aria-label="Forest map"></canvas>
+        <div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="fuelBtn" title="Fuel map: how much fuel each tile holds (years since fire). Key V" data-tt aria-label="Fuel map">▦</button></div>
+        <div class="hint" id="hint" hidden></div>
+        <div class="confirm" id="confirm" hidden>
+          <span id="confirmText"></span>
+          <span class="cbtns"><button id="rotBtn" hidden data-t>Rotate (R)</button><button id="cancelBtn" data-t>Cancel (Esc)</button><button class="primary" id="okBtn" data-t>Confirm (Enter)</button></span>
+        </div>
+      </div>
+      <div class="handbar">
+        <div id="hand"></div>
+        <div class="piles">
+          <div class="chip" id="piles"></div>
+          <button class="primary" id="endBtn">End turn (E)</button>
+        </div>
+      </div>
+    </section>
+    <aside>
+      <div class="box" id="weather" data-tut="weather"></div>
+      <div class="box boss" id="bossBox" hidden></div>
+      <div class="box" data-tut="inspector"><h3 data-t>Inspector</h3><div id="insp" class="mute" data-t>Hover a tile to see what grows there.</div></div>
+      <div class="box" id="plansBox" hidden><h3 data-t>Plans this year</h3><div id="plans"></div></div>
+      <div class="box" data-tut="allies"><h3 data-t>Allies</h3><div class="allies" id="allies"></div></div>
+      <div class="box"><h3 data-t>Recent field notes</h3><div id="notes"></div></div>
+      <div class="box"><h3 data-t>Log</h3><div id="log"></div></div>
+    </aside>
+  </main>
+</div>
+<div id="overlay"><div class="modal" id="modal" role="dialog" aria-modal="true"></div></div>
+<div id="coach" hidden><div id="coachText"></div><div class="coachbtns"><button id="coachSkip" data-t>Skip tutorial</button><button class="primary" id="coachNext" data-t>Next</button></div></div>
+<div class="toast" id="toast"></div>
+
+<script src="js/data.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/lang/es.js"></script>
+<script src="js/lang/fr.js"></script>
+<script src="js/lang/de.js"></script>
+<script src="js/lang/it.js"></script>
+<script src="js/lang/zh.js"></script>
+<script src="js/lang/sv.js"></script>
+<script src="js/lang/nb.js"></script>
+<script>applyLang();</script>
+<script src="js/art.js"></script>
+<script src="js/cardart.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/game.js"></script>
+<script src="js/render.js"></script>
+<script src="js/diagrams.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>

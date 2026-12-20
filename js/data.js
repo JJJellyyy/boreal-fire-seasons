@@ -1,0 +1,231 @@
+// ---------- Boreal Fire Seasons: game data ----------
+// Everything that is "content" lives here: map size, tile types, seasons, bosses, cards, allies, field notes, references.
+
+// Map size grows every year (see game.js growMap). These are recomputed by setMapSize().
+let W = 20, H = 13;
+const TW = 40, TH = 26;          // tile footprint in world pixels (3/4 view: tiles are squashed)
+const SKY = 104;                 // world pixels of sky + backdrop above the board
+let BOARD_Y = 0, WORLD_W = 0, WORLD_H = 0;
+const FRONT = 26;                // height of the soil cross-section at the front edge
+function setMapSize(w, h) { W = w; H = h; BOARD_Y = SKY + 10; WORLD_W = W * TW; WORLD_H = BOARD_Y + H * TH + FRONT; }
+setMapSize(20, 13);
+const MAP_START = [20, 13], MAP_GROW = [2, 1], MAP_MAX = [30, 18], MAP_SEASON = [22, 13];   // MAP_SEASON: the fixed region in season mode
+// Seasons mode: the difficulty sets the size of the fixed region (more forest and more communities to protect)
+const DIFFS = {
+  easy:{name:'Easy',size:[16,10],towns:2},
+  medium:{name:'Medium',size:[22,13],towns:3},
+  hard:{name:'Hard',size:[28,17],towns:4},
+  vhard:{name:'Very hard',size:[34,20],towns:5}
+};
+const RADIO_R = 15;   // radio tower range in tiles
+
+const D8 = [[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1]];
+const D4 = [[0,-1],[1,0],[0,1],[-1,0]];
+const DIRN = ['north','north-east','east','south-east','south','south-west','west','north-west'];
+const ARROW = ['↑','↗','→','↘','↓','↙','←','↖'];
+const FWI_N = ['Low','Moderate','High','Very high','Extreme'];
+const FWI_C = ['#3fae4a','#2f7fd6','#f2c230','#f08a24','#e0322a'];
+const DRY = [0.35,0.6,0.9,1.25,1.7];
+const ECO_MIN = 45;              // ecosystem health below this at the end of a season costs HP
+
+const FT = {
+  spruce:{name:'Black spruce',flam:1.3,max:5,crown:1,note:'f_spruce',desc:'Dense conifer with branches down to the ground. Prone to crown fire.'},
+  pine:{name:'Jack pine',flam:1.1,max:4,crown:1,note:'f_pine',desc:'Its resin-sealed cones open in fire heat, so it regrows fast after a burn.'},
+  aspen:{name:'Aspen & birch',flam:0.45,max:3,note:'f_aspen',desc:'Moist broadleaf trees. A natural green firebreak.'},
+  peat:{name:'Peatland',flam:0.7,max:4,note:'f_peat',desc:'Wet, carbon-rich ground. Smoulders slowly and can survive the winter.'},
+  grass:{name:'Regrowth',flam:0.9,max:2,note:'f_grass',desc:'Fireweed and seedlings after a fire. Burns fast but weakly.'},
+  water:{name:'Lake',flam:0,max:0,desc:'Water bombers scoop here. Does not burn.'},
+  town:{name:'Community',flam:0.8,max:2,desc:'People live here. Fire here costs you HP.'},
+  burned:{name:'Burned',flam:0,max:0,desc:'Recently burned. No fuel left; it regrows next year.'},
+  brk:{name:'Fuel break',flam:0,max:0,desc:'Cleared strip. Fire cannot cross it this year, but it lowers ecosystem health.'}
+};
+
+const SEASONS = [
+  // A year is four short seasons of one turn each. After every fire season you pick a card; every 2nd season is a boss.
+  {k:'spring',name:'Spring planning',turns:1,fwi:0,plan:1,light:[0,0],human:[0,0]},
+  {k:'summer',name:'Early summer',turns:1,fwi:2,boss:1,light:[1,2],human:[1,2]},
+  {k:'summer',name:'Midsummer',turns:1,fwi:3,light:[2,3],human:[1,2]},
+  {k:'autumn',name:'Late summer',turns:1,fwi:2,boss:1,light:[1,2],human:[1,1]}
+];
+const BOSS_EVERY = 2;   // seasons
+const WIND_YEARS = 3;   // the prevailing wind holds for several years, so fuel breaks can be planned against it
+const HAND_MAX = 4;     // cards drawn each turn (and the most you can hold)   
+const PRACTICE_SEASONS = [
+  {k:'spring',name:'Practice spring',turns:3,fwi:1,light:[0,0],human:[1,1]},
+  {k:'summer',name:'Practice summer',turns:3,fwi:2,light:[1,1],human:[0,0]}
+];
+
+const BOSSES = {
+  heat:{name:'Heat Dome',text:'Fire danger +2. Burning fires flare up, a hot, dry storm lights a new fire, and there is an extra lightning strike.',note:'heat'},
+  drought:{name:'Flash Drought',text:'Fire danger +1. All fuel +1. Dry lightning sets 2 peat fires. Lakes are low: Water Bombers cost +1.',note:'drought'},
+  arson:{name:'The Arsonist',text:'A fire is already burning near a community, and 3 more arson fires are set. They always light, and hot, unless a patrol is there.',note:'arson'},
+  pyrocb:{name:'PyroCb Storm',text:'Fire danger +1. A crown fire is already running. When total fire strength reaches 6, the fire builds its own thunderstorm: 3 lightning strikes and violent wind.',note:'pyrocb'}
+};
+const BOSS_ORDER = ['heat','drought','arson'];   // pyroCb is not a boss: it happens when 3+ crown fires touch
+
+// ---------- references (numbered like a journal; [n] in text becomes a clickable superscript) ----------
+const REFS = [
+  null,
+  {t:'Environment and Climate Change Canada. Forest fires and lightning.', u:'https://www.canada.ca/en/environment-climate-change/services/lightning/forest-fires.html'},
+  {t:'Natural Resources Canada, CWFIS. Canadian Forest Fire Weather Index (FWI) System.', u:'https://cwfis.cfs.nrcan.gc.ca/background/summary/fwi'},
+  {t:'Stocks, B.J. et al. (2003) Large forest fires in Canada, 1959–1997. J. Geophys. Res. 108(D1).', u:'https://doi.org/10.1029/2001JD000484'},
+  {t:'Natural Resources Canada. Fire ecology.', u:'https://natural-resources.canada.ca/forest-forestry/wildland-fires/fire-ecology'},
+  {t:'Scholten, R.C. et al. (2021) Overwintering fires in boreal forests. Nature 593, 399–404.', u:'https://doi.org/10.1038/s41586-021-03437-y'},
+  {t:'VU Amsterdam (2025) How zombie fires survive the winter.', u:'https://vu.nl/en/news/2025/how-zombie-fires-survive-the-winter'},
+  {t:'FireSmart BC. Homeowner\'s FireSmart Manual (Home Ignition Zone).', u:'https://firesmartbc.ca/wp-content/uploads/2021/05/FireSmartBC_HomeownersManual_Printable.pdf'},
+  {t:'Natural Resources Canada (2024) Canada\'s record-breaking wildfires in 2023: a fiery wake-up call.', u:'https://natural-resources.canada.ca/simply-science/canadas-record-breaking-wildfires-2023-fiery-wake-call/25303'},
+  {t:'Peterson, D.A. et al. (2018) The 2017 North American wildfire season: unprecedented pyroCb activity. npj Clim. Atmos. Sci. 1, 30.', u:'https://doi.org/10.1038/s41612-018-0039-3'},
+  {t:'Turetsky, M.R. et al. (2015) Global vulnerability of peatlands to fire and carbon loss. Nature Geoscience 8, 11–14.', u:'https://doi.org/10.1038/ngeo2325'},
+  {t:'Natural Resources Canada, CWFIS. Fire Behaviour Prediction (FBP) System.', u:'https://cwfis.cfs.nrcan.gc.ca/background/summary/fbp'},
+  {t:'Parks Canada. Fire management and prescribed fire.', u:'https://parks.canada.ca/fire'},
+  {t:'Canadair CL-415 (water bomber), overview and specifications.', u:'https://en.wikipedia.org/wiki/Canadair_CL-415'},
+  {t:'2021 Western North America heat wave (heat dome), overview.', u:'https://en.wikipedia.org/wiki/2021_Western_North_America_heat_wave'},
+  {t:'Fire retardant (long-term retardants based on ammonium phosphate), overview.', u:'https://en.wikipedia.org/wiki/Fire_retardant'},
+  {t:'Canadian Interagency Forest Fire Centre (CIFFC).', u:'https://ciffc.ca/'},
+  {t:'University of Alberta (2021) Five things I\'ve learned about good fire: Amy Cardinal Christianson.', u:'https://www.ualberta.ca/en/newtrail/people/five-things-ive-learned-about-good-fire.html'},
+  {t:'NWCG Fire Behavior Field Reference Guide (PMS 437). Spotting fire behavior.', u:'https://www.nwcg.gov/publications/pms437/crown-fire/spotting-fire-behavior'},
+  {t:'NWCG S-131, Lookouts, Communications, Escape Routes and Safety Zones (LCES), student reference.', u:'https://training.nwcg.gov/dl/s131/s-131-lces-student-reference.pdf'},
+  {t:'InciWeb (US interagency wildfire information). Wildfire terminology: fire line, hand line.', u:'https://inciweb.wildfire.gov/terminology'}
+];
+
+// Explainers ramp up from basic to advanced: an automatic note waits until enough simpler ones have been shown.
+// Tier 1 is basic (fire danger, what a crew does), tier 2 needs some context, tier 3 is advanced.
+const NOTE_TIER = { fwi:1, wind:1, crew:1, ia:1, human:1, lightning:1, bomber:1, rxburn:1, firesmart:1, aspen:1, peat:1,
+  crown:2, spot:2, lces:2, smoke:2, regrowth:2, mosaic:2, heat:2, drought:2, arson:2, fuel:3, zombie:3, climate:3, pyrocb:3 };
+const NOTE_NOW = ['fwi', 'lces'];   // fire danger (the first thing to learn) and crew safety are never held back
+// Field notes: [title, text with [n] citations, diagram id, optional caption under the diagram]
+const NOTES = {
+  fwi:['Fire danger','Canada rates fire danger every day with the Fire Weather Index (FWI) System [2]. It combines temperature, relative humidity (how much moisture is in the air), wind and rain to estimate how dry the fuels are and how fast a fire could spread [2]. Higher danger means fires start more easily and spread faster.','fwi'],
+  wind:['Wind','Wind tilts flames forward and pushes hot air into unburned fuel, so fires race downwind, spread more slowly to the sides and barely creep upwind [11].','wind'],
+  lightning:['Lightning fires','Lightning starts about 45% of Canada\'s wildfires but causes about 81% of the area burned [1]. Strikes hit remote forest, often many at once, so fires can grow before anyone reaches them [1].','lightning','Top bar: share of all fires that lightning starts (45%). Bottom bar: share of all area burned by those fires (81%).'],
+  human:['Human-caused fires','People start about 55% of Canada\'s wildfires, from campfires, sparks, vehicles and debris burning [1]. They burn a smaller share of the area (about 19%) because they start close to roads and towns, where they are found and put out quickly [1]. They are also the fires we can prevent.','human','Top bar: share of all fires that people start (55%). Bottom bar: share of all area burned by those fires (19%).'],
+  lces:['Firefighter safety (LCES)','Every wildland firefighter works by LCES: Lookouts, Communications, Escape routes and Safety zones [19]. Crews post a lookout, keep radio contact, know their ways out, and pick safety zones such as already-burned ground, lakes or big clearings [19]. A crown fire can move faster than a crew can walk out, and being trapped by fire is one of the deadliest things that can happen on a fireline. Firefighters lose their lives in real fires. No forest and no building is worth a life. In this game, a crew next to water, within a lookout\'s view, or with unburned ground beside it can always get out.','crown','Crown fire moves through the canopy faster than people can walk out.'],
+  spot:['Spot fires','Intense fires loft burning bark and embers (firebrands) that land ahead of the flames and start new spot fires, so a fire can jump roads, rivers and fuel breaks [18]. Crown fires in strong wind throw them farthest [18]. In this game an intense fire can jump 2 tiles downwind and a crown fire 2 to 3 tiles, so a fuel break facing the wind needs to be wide.','spot','Embers ride the wind ahead of the fire front.'],
+  crew:['Ground crews','Wildland firefighters attack the edge of a fire with hand tools, pumps and hoses. They scrape a fireguard down to bare mineral soil, so the fire has nothing left to burn when it reaches the line [20]. Crews can safely fight surface fires, but not crown fires, and every crew works by LCES: Lookouts, Communications, Escape routes and Safety zones [19]. In this game a stationed crew stays for good and marches toward the nearest fire each turn.','crew','A crew scrapes a fireguard to bare soil. The surface fire reaches it and goes out.'],
+  crown:['Crown fire','A crown fire has climbed from the ground into the treetops. Black spruce keeps dead branches down to the ground (ladder fuels), so crown fires are common in the boreal [11]. They are far too intense for ground crews to attack directly.','crown'],
+  rxburn:['Prescribed burning','A prescribed burn is a planned fire, lit only when weather, fuel moisture and wind are inside a written plan (the "prescription") [12]. Most planned burns are low surface fires: they clear litter, moss, deadfall and the small understorey trees that act as ladders into the crowns, while most big trees survive. Later wildfires there stay on the ground and burn weaker. In hot, dry weather a burn can escape.','rxburn'],
+  regrowth:['Fire renews the forest','Fire is a natural part of Canada\'s forests [4]. Jack pine cones are sealed with resin and need intense heat to release their seeds, and aspen and birch resprout from roots and stumps after a burn [4].','regrowth'],
+  fuel:['Fuel build-up','Forest that has not burned for a long time keeps adding dead wood and dense trees [4]. Putting out every fire lets fuel pile up, so later fires can burn more intensely.','fuel'],
+  zombie:['Zombie fires','Some fires survive the winter, smouldering underground beneath the snow, and flare up again in spring [5]. They are more likely after hot summers with lots of burning [5], and they smoulder in peat and also in roots and buried wood in dry upland forest [6].','zombie'],
+  pyrocb:['PyroCb','A pyrocumulonimbus (pyroCb) is a thunderstorm made by the heat of a fire. It can throw lightning, create sudden erratic winds and inject smoke as high as the stratosphere [9]. In this game a pyroCb forms when 2 or more crown fires touch and intense fire burns right around them.','pyrocb'],
+  heat:['Heat dome','A heat dome is a ridge of high pressure that traps hot air for days and dries fuels very quickly. Western Canada\'s 2021 heat dome set temperature records and was accompanied by severe fires [14].','heat'],
+  drought:['Drought','Drought dries out deep soil and peat layers, so fires burn deeper and longer and become very hard to put out [10].','drought'],
+  arson:['Arson','Arson is one of the human causes of wildfire [1]. Patrols and people reporting smoke early help stop these fires while they are still small.','arson'],
+  aspen:['Green firebreaks','Aspen and birch leaves hold a lot of water, and FireSmart guidance recommends these broadleaf trees because they burn far less readily than conifers [7]. Broadleaf stands slow fire down.','aspen'],
+  smoke:['Smoke','Wildfire smoke harms health far from the flames. Smoke from Canada\'s record 2023 fire season drifted across North America and reached Europe [8].','smoke'],
+  firesmart:['FireSmart','FireSmart divides the land around a home into zones: keep the first 1.5 m free of anything that burns, thin and clean up out to 10 m, and reduce fuel out to 30 m [7]. Fire-resistant roofs and clean gutters matter most [7].','firesmart'],
+  bomber:['Superscooper','Canada\'s CL-415 water bomber skims a lake and scoops about 6,000 litres of water in seconds, then drops it on the fire [13]. Nearby lakes mean many more drops per hour.','bomber'],
+  ia:['Initial attack','Fast first response keeps most wildfires small. In Canada only about 3% of fires grow beyond 200 hectares, yet those few cause about 97% of the area burned [3].','ia','Left bar: all fires, with the 3% that grow past 200 ha in red. Right bar: all area burned, with the 97% those few fires cause in red.'],
+  climate:['A warming climate','Climate change is making fire seasons longer and extreme fire weather more common in Canada [8]. In this game every third year gets a little harsher.','climate'],
+  mosaic:['Forest mosaic','A boreal landscape is a patchwork of young, middle-aged and old forest, and its diversity comes from the many fires that burned it over time [4]. Ecosystem health rewards that balance: zero fire is not the goal, and neither is clearing the forest.','mosaic'],
+  peat:['Peatlands','Peatlands store huge amounts of carbon built up over thousands of years. When they dry out they can smoulder for long periods and release that carbon [10]. Rewetting drained peat makes it much harder to burn.','peat'],
+  f_spruce:['Black spruce','Black spruce keeps dead branches all the way down its trunk. These ladder fuels let a surface fire climb into the crown, which is why black spruce forests often burn as crown fires [11]. Its cones are semi-serotinous, so it can re-seed after fire [4].','f_spruce'],
+  f_pine:['Jack pine','Jack pine depends on fire to regenerate: its serotinous cones need extreme heat to release their seeds [4]. After a fire, seeds land on the fresh ash and a new stand starts.','f_pine'],
+  f_aspen:['Aspen & birch','Aspen and birch are broadleaf trees with moist leaves; they burn far less readily than conifers [7] and resprout quickly from roots and stumps after a fire [4].','f_aspen'],
+  f_peat:['Peatland fuel','Peat is partly decayed plant material that builds up in wet ground. When it dries, fire can smoulder through it underground for a long time, releasing stored carbon [10].','f_peat'],
+  f_grass:['Regrowth','Right after a fire, open ground fills with fireweed, grasses and seedlings. These light fuels let fire run quickly but with low intensity, and the patch soon greens up again [4].','f_grass']
+};
+
+// How-to-play pages (shown from the ? menu and at the start of a run)
+const HOWTO = [
+  ['Goal','Survive as many seasons as you can. A year has four one-turn seasons: spring planning (no fires start), early summer, midsummer and late summer, then a winter review. From year 2, every 2nd season is a boss. After every fire season you add a card to your deck, so your deck grows into a strategy: air attack, ground crews, prescribed burning, intel, or community preparedness. What you burn or clear shapes the forest for many years after.'],
+  ['HP','HP is how safe the communities are. You lose HP when fire reaches a cabin, when there is a lot of smoke, and when ecosystem health is too low at the end of a season. At 0 HP the run ends.'],
+  ['Budget','Every card costs budget (the yellow number). You get a fresh budget every turn (3 per turn) and unspent budget is lost when the turn ends. So use it: act on an ignition risk now rather than waiting to see if a fire starts.'],
+  ['Ecosystem health','Ecosystem health (0 to 100) measures how healthy the forest is: a balanced mix of young, middle-aged and old forest, with plenty of forest left standing. Fuel breaks and burnouts lower it. If it is below '+ECO_MIN+' at the end of a season, you lose HP.'],
+  ['Turns','Each turn, markers show where fires may start: a person with a campfire (human ignition) or a lightning bolt. Play cards, then end the turn. Ignitions happen, fires spread with the wind and grow when fire danger is High or worse. The prevailing wind keeps one direction for 3 years at a time, so you can plan fuel breaks against it. Spring is one planning turn: no fires start, and the markers already show where the first fire-season turn may ignite. Intense fires throw embers 2 tiles downwind, crown fires up to 3.'],
+  ['Fire forecast','Tiles with an orange dashed outline and little flames will probably catch fire from their burning neighbours when you end the turn: 1 flame is a fair chance, 3 flames is very likely. Use it like reading an enemy\'s next move.'],
+  ['Plans','Plan cards stay in play until winter and change how your other cards work, for example making aircraft cheaper or letting stationed crews hit harder. Active plans are listed on the right. Your deck is only reshuffled at the start of each year, so cards you play come back later in the year.'],
+  ['Playing a card','Click a card, then a highlighted tile. The coloured area shows what it will hit. Confirm with Enter, the Confirm button, or by clicking the tile again. Move around with WASD or the arrow keys, drag to pan, and scroll to zoom.']
+];
+
+const CARDS = {
+  patrol:{name:'Ground Patrol',cost:1,cat:'Detect',crew:1,c:'#4f8a6a',g:'patrol',target:'post',note:'ia',text:'Patrol a 3×3 area. Puts out 1 new fire there per turn.',fact:'After lightning storms and on busy weekends, crews and rangers patrol to catch new fires while they are still tiny.'},
+  crew:{name:'Ground Crew',cost:1,cat:'Suppress',crew:1,c:'#c0563a',g:'shovel',target:'crewpost',note:'lces',text:'Cut a fire by 2 (crown by 1). Or station it: it marches 1 tile a turn toward fire.',fact:'Crews dig fireguards down to bare mineral soil around a fire, and are often pre-positioned where fires are expected.',note:'crew'},
+  bomber:{name:'Water Bomber',cost:2,cat:'Suppress',air:1,c:'#3b7fc4',g:'plane',target:'fire',aoe:'ring',text:'Put out a fire and cool the 8 tiles around it. Costs 1 less near a lake.',note:'bomber'},
+  retard:{name:'Retardant Drop',cost:1,cat:'Suppress',air:1,c:'#b23a3a',g:'drop',target:'land',aoe:'plus',note:'bomber',text:'This tile and its 4 neighbours burn far less for 2 turns.',fact:'Long-term retardant is mostly fertiliser salts (ammonium phosphate) that slow burning [15].'},
+  brk:{name:'Fuel Break',cost:1,cat:'Prevent',c:'#7a5a2b',g:'stripes',target:'unburned',aoe:'strip',note:'spot',text:'Clear a 2-tile strip (R rotates). Fire cannot burn it this year. Lowers ecosystem health.',fact:'Bulldozers and crews clear strips down to mineral soil ahead of a fire.'},
+  rx:{name:'Prescribed Burn',cost:1,cat:'Prevent',c:'#d9822b',g:'flame',target:'unburned',aoe:'match',text:'Underburn this tile and matching neighbours: they can never crown again. Safe at Low/Moderate danger.',note:'rxburn'},
+  burnout:{name:'Burnout',cost:0,cat:'Prevent',c:'#d9822b',g:'flame',target:'nearfire',note:'spot',text:'Burn the fuel next to a fire so it starves. Small spot-fire risk.',fact:'Crews light burnouts from a road or river to starve an approaching fire.'},
+  aspen:{name:'Plant Aspen',cost:1,cat:'Prevent',c:'#4f9a4a',g:'leaf',target:'young',text:'Turn regrowth, burned ground or a fuel break into young aspen.',note:'aspen'},
+  peat:{name:'Rewet Peatland',cost:1,cat:'Prevent',c:'#4f8a8a',g:'wave',target:'peat',aoe:'peat',ex:1,text:'This peat and peat around it becomes hard to burn for good.',note:'peat'},
+  edu:{name:'Community Education',cost:1,cat:'Community',c:'#c9a227',g:'people',target:'none',ex:1,text:'Remove human ignitions this turn, and 1 fewer every turn from now on.',note:'human'},
+  smart:{name:'FireSmart Homes',cost:1,cat:'Community',c:'#c9a227',g:'house',target:'town',ex:1,text:'This community takes no fire damage for the rest of the run.',note:'firesmart'},
+  evac:{name:'Evacuation Plan',cost:1,cat:'Community',c:'#c9a227',g:'shield',target:'none',note:'smoke',text:'Gain 8 Preparedness: it absorbs damage this turn.',fact:'Alerts, clear routes and practised plans keep people safe when fire comes close.'},
+  sprink:{name:'Sprinkler Line',cost:1,cat:'Community',c:'#3b7fc4',g:'drop2',target:'town',aoe:'ring',note:'firesmart',text:'Wet a community and its 8 neighbours until the season ends.',fact:'Structure protection crews set up sprinklers around homes ahead of a fire.'},
+  look:{name:'Fire Lookout',cost:1,cat:'Detect',c:'#6b6bb5',g:'eye',target:'tower',ex:1,note:'ia',text:'Build a lookout tower. Fire cards played within 2 tiles of it cost 1 less.',fact:'Lookout towers, patrol planes and satellites spot fires while they are still tiny, so crews reach them sooner.'},
+  superlook:{name:'Super Lookout',cost:1,cat:'Detect',c:'#6b6bb5',g:'eye',target:'lookout',ex:1,rare:1,note:'ia',text:'Upgrade a Fire Lookout: fire cards within 4 tiles cost 1 less, and new fires there are half as likely.',fact:'A tall tower on high ground can watch a huge stretch of forest.'},
+  aid:{name:'Mutual Aid',cost:1,cat:'Detect',c:'#6b6bb5',g:'cards',target:'none',text:'Draw 3 cards.',fact:'Canada\'s provinces share crews and aircraft through a national centre, CIFFC [16].'},
+  brief:{name:'Emergency Funding',cost:0,cat:'Detect',c:'#6b6bb5',g:'bolt',target:'none',ex:1,text:'+3 budget this turn. Draw 1.',fact:'Big fire seasons often need money beyond the planned budget.'},
+  // ---- Air attack ----
+  heli:{name:'Helitack Bucket',cost:1,cat:'Suppress',air:1,c:'#3b7fc4',g:'plane',target:'fire',note:'bomber',text:'Cut a fire by 1 and draw 1. Free within 3 km of a lake.',fact:'Helicopters with a bucket on a long line dip water from lakes and ponds right next to a fire.'},
+  birddog:{name:'Bird Dog Plane',cost:0,cat:'Detect',air:1,c:'#3b7fc4',g:'plane',target:'none',ex:1,text:'Your next aircraft card this turn costs 0. Draw 1.',fact:'A small lead plane, the "bird dog", guides water bombers onto the right line.'},
+  // ---- Crews ----
+  hotshot:{name:'Hotshot Crew',cost:2,cat:'Suppress',crew:1,c:'#c0563a',g:'shovel',target:'crewpost',note:'ia',text:'Cut a fire by 3 (crown by 2), then stay deployed. Or station it. Marches to fire.',fact:'Elite initial-attack crews are flown or driven to the hardest parts of a fire.'},
+  handline:{name:'Hand Line',cost:0,cat:'Suppress',crew:1,c:'#c0563a',g:'shovel',target:'crewfire',text:'Cut a fire next to a stationed crew or patrol by 1. Draw 1.',fact:'A hand line is a fireguard dug with hand tools down to mineral soil.'},
+  // ---- Fuel and burning ----
+  drone:{name:'Ignition Drone',cost:1,cat:'Prevent',c:'#d9822b',g:'flame',target:'unburned',note:'rxburn',text:'Burn the forest floor on 1 tile, with half the escape risk. Draw 1.',fact:'Drones that drop small ignition spheres let crews light burns precisely and safely.'},
+  fuelmap:{name:'Fuel Survey',cost:0,cat:'Detect',c:'#7a5a2b',g:'stripes',target:'none',ex:1,text:'Your next Prevent card this turn costs 0. Draw 1.',fact:'Fuel maps show where dead wood and dense young conifers have built up.'},
+  // ---- Intel and drawing ----
+  sat:{name:'Satellite Hotspots',cost:1,cat:'Detect',c:'#6b6bb5',g:'eye',target:'none',text:'Draw 2. If any fire is burning, gain 1 budget.',fact:'Satellites detect the heat of new fires several times a day.'},
+  dispatch:{name:'Dispatch Desk',cost:0,cat:'Detect',c:'#6b6bb5',g:'cards',target:'none',text:'Discard your hand, then draw that many cards plus 1.',fact:'Fire dispatchers juggle crews, aircraft and new fire reports all day.'},
+  // ---- Community ----
+  volunteer:{name:'Volunteer Firefighters',cost:1,cat:'Community',c:'#c9a227',g:'house',target:'none',note:'firesmart',text:'Gain 5 Preparedness, and 5 more if a crew or patrol is near a community.',fact:'Many small northern communities rely on volunteer fire departments.'},
+  shelter:{name:'Clean-Air Shelters',cost:1,cat:'Community',c:'#c9a227',g:'shield',target:'none',ex:1,note:'smoke',text:'Smoke costs no HP this turn.',fact:'Clean-air shelters with filtered air protect people during long smoke events.'},
+  // ---- Plans: stay in play until the end of the year ----
+  airboss:{name:'Air Attack Officer',cost:2,cat:'Plan',air:1,c:'#3b7fc4',g:'plane',target:'none',plan:1,rare:1,note:'bomber',text:'Plan: aircraft cards cost 1 less for the rest of the year.',fact:'An air attack officer circles above a fire and directs all the aircraft.'},
+  shuttle:{name:'Scooper Shuttle',cost:1,cat:'Plan',air:1,c:'#3b7fc4',g:'wave',target:'none',plan:1,note:'bomber',text:'Plan: after each Water Bomber, add a free Second Scoop to your hand.',fact:'Scooper planes can refill on a nearby lake every few minutes and keep shuttling.'},
+  scoop2:{name:'Second Scoop',cost:0,cat:'Suppress',air:1,c:'#3b7fc4',g:'plane',target:'fire',ex:1,token:1,note:'bomber',text:'Cut a fire by 1. Used up.'},
+  camp:{name:'Fire Camp',cost:1,cat:'Plan',crew:1,c:'#c0563a',g:'shovel',target:'none',plan:1,text:'Plan: stationed crews cut fires by 1 more for the rest of the year.',fact:'Fire camps feed, rest and supply crews so they can keep working for weeks.'},
+  radio:{name:'Radio Network',cost:1,cat:'Detect',crew:1,c:'#4f8a6a',g:'radio',target:'tower',note:'lces',text:'Permanent tower. Within 15 tiles, crews always escape and patrols catch 2 fires a turn.',fact:'Good communications are the C in LCES [19].'},
+  mosaic:{name:'Mosaic Planning',cost:1,cat:'Plan',c:'#4f9a4a',g:'leaf',target:'none',plan:1,note:'mosaic',text:'Plan: whenever you play a Prevent card on a tile, draw 1.',fact:'Planned burns and natural fires together make a patchwork of young and old forest.'},
+  model:{name:'Forecast Model',cost:1,cat:'Plan',c:'#6b6bb5',g:'bolt',target:'none',plan:1,text:'Plan: draw 1 extra card every turn for the rest of the year.',fact:'Fire behaviour models predict where a fire will run tomorrow.'},
+  ics:{name:'Incident Command',cost:2,cat:'Plan',c:'#6b6bb5',g:'cards',target:'none',plan:1,rare:1,text:'Plan: every 3rd card you play in a turn gives 1 budget.',fact:'The incident command system lets many agencies work as one team.'},
+  eplan:{name:'Emergency Plan',cost:2,cat:'Plan',c:'#c9a227',g:'shield',target:'none',plan:1,rare:1,text:'Plan: Preparedness is kept between turns for the rest of the year.',fact:'Communities with practised emergency plans recover faster from fire.'}
+};
+// Winter training upgrades: the card costs 1 less (if it costs anything) AND gets stronger. Cards not listed draw 1 extra card.
+const UPGRADES = {
+  crew:'Trained: cuts 1 more, and a stationed crew starts Experienced.',
+  hotshot:'Trained: cuts 1 more, and the crew starts Veteran.',
+  patrol:'Trained: catches 2 new fires per turn.',
+  bomber:'Trained: the 8 tiles around it cool by 2, not 1.',
+  rx:'Trained: safe up to High danger.',
+  brk:'Trained: the break is 3 tiles long.',
+  retard:'Trained: lasts 3 turns.',
+  burnout:'Trained: no spot-fire risk.',
+  evac:'Trained: +4 more Preparedness.',
+  heli:'Trained: cuts 2.'
+};
+const UPGRADE_DEFAULT = 'Trained: also draws 1 card.';
+// Combos: cards that are stronger when they work together on the map
+const COMBOS = {
+  burnout:'Combo: costs 0 next to a fuel break, lake or burned ground (an anchor point).',
+  rx:'Combo: next to a fuel break or lake, the escape risk is halved.',
+  crew:'Combo: cuts 1 more on a tile with retardant.',
+  hotshot:'Combo: cuts 1 more on a tile with retardant.',
+  patrol:'Combo: in view of a lookout, catches 1 more fire per turn.',
+  handline:'Combo: costs 0 next to an Experienced or Veteran crew.',
+  retard:'Combo: crews cut 1 more on retardant tiles.'
+};
+const CREW_RANKS = ['Rookie', 'Experienced', 'Veteran'];   // a stationed crew gains experience every season it survives
+const START_DECK = ['rx','patrol','patrol','crew','crew'];   // a small, basic deck: more cards come quickly in the first years
+const PRACTICE_DECK = ['crew','crew','crew','patrol','patrol','bomber','bomber','brk','rx','edu','evac'];
+// Reward rarities: 3 cards are offered after every fire season
+const COMMON = ['patrol','crew','bomber','retard','brk','rx','burnout','aspen','peat','edu','evac','sprink','heli','handline','drone','sat','volunteer','dispatch'];
+const UNCOMMON = ['hotshot','birddog','fuelmap','smart','look','aid','brief','shelter','shuttle','camp','radio','mosaic','model'];
+const RARE = ['superlook','airboss','ics','eplan'];
+const POOL = COMMON.concat(UNCOMMON);
+
+// Allies. All allies are fictional roles, not real people.
+const ALLIES = {
+  lightres:{name:'Lightning Fire Researcher',role:'Fire & lightning scientist',look:{hair:'#5a3a22',skin:'#e8c09a',shirt:'#3b7fc4'},
+    text:'Studies how lightning ignites boreal fires. One fewer lightning strike each turn, and every strike is 25% less likely to start a fire.'},
+  forecaster:{name:'Fire Weather Forecaster',role:'Meteorologist',look:{hair:'#1a1414',skin:'#8a5634',shirt:'#6b6bb5',long:1},text:'See tomorrow\'s weather. Draw 1 extra card on Very high or Extreme days.'},
+  keeper:{name:'Indigenous Fire Steward',role:'Cultural burning',look:{hair:'#1e1a18',skin:'#b07a50',shirt:'#a8323a',long:1},text:'Prescribed Burns cost 0 and are safe up to High danger. First Nations and Métis peoples have cared for land with fire for thousands of years, and many communities lead cultural burning today after colonial fire bans suppressed it for decades [17].'},
+  ialead:{name:'Initial Attack Leader',role:'Crew boss',look:{hair:'#8a3a1a',skin:'#f0c8a0',shirt:'#c0563a',hat:1},text:'Your first Ground Crew each turn costs 0.'},
+  peatsci:{name:'Peatland Ecologist',role:'Wetland scientist',look:{hair:'#1a1210',skin:'#6a4228',shirt:'#4f8a8a',long:1},text:'Peat burns half as easily. Fewer zombie fires survive the winter.'},
+  smartco:{name:'FireSmart Coordinator',role:'Community planner',look:{hair:'#888',skin:'#d8a880',shirt:'#c9a227'},text:'+10 max HP and heal 10. Communities take 2 less damage from each fire.'},
+  pilot:{name:'Superscooper Pilot',role:'Air attack',look:{hair:'#2a2a2a',skin:'#8a5a3a',shirt:'#3b7fc4',hat:1},text:'Water Bombers always cost 1.'},
+  ecolog:{name:'Forest Ecologist',role:'Boreal researcher',look:{hair:'#d8c890',skin:'#f0c8a0',shirt:'#4f9a4a',long:1},text:'Aspen never burns hotter than strength 1. Plant Aspen also draws a card.'},
+  remote:{name:'Remote-Sensing Analyst',role:'Satellite hotspot detection',look:{hair:'#141010',skin:'#5a3a26',shirt:'#6b6bb5'},text:'Draw 1 extra card every turn.'},
+  manager:{name:'Fire Centre Manager',role:'Operations',look:{hair:'#aaa',skin:'#c08060',shirt:'#5a5a5a'},text:'+1 budget every turn.'}
+};

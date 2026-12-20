@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boreal Fire Seasons: field notes wiki</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0d1a14;--panel:#16291f;--panel2:#1e3628;--line:#2f4d3b;--ink:#e9efe6;--mute:#b4c6b8;--fire:#ff7a1a;--ember:#ffd23f;--px:"VT323",monospace}
+html.cjk{--px:"VT323","Noto Sans SC","Microsoft YaHei","PingFang SC","Hiragino Sans GB",sans-serif}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:20px/1.2 var(--px)}
+a{color:#8fd3ff}
+.wrap{max-width:1300px;margin:0 auto;padding:18px 18px 40px}
+header{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:baseline;justify-content:space-between}
+h1{font-size:40px;font-weight:400;margin:0}h1 span{color:var(--fire)}
+.intro{color:var(--mute);margin:6px 0 14px;max-width:820px}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 16px}
+nav button{font:20px var(--px);color:var(--ink);background:var(--panel2);border:2px solid var(--line);padding:4px 12px;cursor:pointer;min-height:38px}
+nav button.on{border-color:var(--ember);color:var(--ember)}
+input[type=search]{font:20px var(--px);background:var(--panel);color:var(--ink);border:2px solid var(--line);padding:4px 10px;min-height:38px;width:260px}
+h2{font-size:30px;font-weight:400;color:var(--ember);margin:22px 0 8px;border-bottom:2px solid var(--line);padding-bottom:4px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:14px}
+.note{background:var(--panel);border:2px solid var(--line);padding:12px;display:flex;flex-direction:column;gap:8px}
+.note:hover,.note:focus-within{border-color:var(--ember)}
+.note canvas{width:100%;aspect-ratio:192/108;image-rendering:pixelated;border:3px solid var(--line);background:#14201a;display:block}
+.note .hint{position:absolute;right:8px;bottom:8px;background:#0a120ecc;color:#ffe9b0;padding:1px 8px;font-size:17px;pointer-events:none}
+.note .fig{position:relative}
+.note.playing .hint{display:none}
+.note h3{font-size:28px;font-weight:400;margin:0}
+.note .cap{font-size:17px;color:var(--mute);line-height:1.1}
+.note p{margin:0;font-size:21px;line-height:1.2}
+sup.ref{font-size:.7em;line-height:0}sup.ref a{text-decoration:none;padding:0 1px}
+ol.refs{font-size:17px;color:var(--mute);margin:4px 0 0;padding-left:26px;line-height:1.1;border-top:1px dashed var(--line);padding-top:6px}
+.allrefs{font-size:19px;color:var(--mute);padding-left:34px}
+.allrefs li{margin:3px 0}
+.back{font-size:22px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Boreal <span>Fire</span> Seasons: <span style="color:inherit" data-t>field notes</span></h1>
+    <a class="back" href="index.html" data-t>← Back to the game</a>
+  </header>
+  <p class="intro" data-t>Every explainer in the game, with its animation. Hover over a note (or tap it, or tab to it) to play the animation. Numbers in the text link to the sources listed under each note and at the bottom of this page.</p>
+  <nav id="nav"><input type="search" id="q" placeholder="Search notes…" aria-label="Search notes" data-tp></nav>
+  <div id="list"></div>
+  <h2 id="refs" data-t>References</h2>
+  <ol class="allrefs" id="allrefs"></ol>
+</div>
+<script src="js/data.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/lang/es.js"></script>
+<script src="js/lang/fr.js"></script>
+<script src="js/lang/de.js"></script>
+<script src="js/lang/it.js"></script>
+<script src="js/lang/zh.js"></script>
+<script src="js/lang/sv.js"></script>
+<script src="js/lang/nb.js"></script>
+<script>applyLang(); document.addEventListener('DOMContentLoaded', () => { const q = document.getElementById('q'); if (q) { q.placeholder = T('Search notes…'); q.setAttribute('aria-label', T('Search notes')); } });</script>
+<script src="js/art.js"></script>
+<script src="js/diagrams.js"></script>
+<script>
+{
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const cite = t => esc(t).replace(/\[(\d+)\]/g, (m, n) => REFS[n] ? `<sup class="ref"><a href="${REFS[n].u}" target="_blank" rel="noopener" title="${esc(REFS[n].t)}">${n}</a></sup>` : m);
+  const refList = t => { const ns = [...new Set((t.match(/\[(\d+)\]/g) || []).map(m => +m.slice(1, -1)))].filter(n => REFS[n]).sort((a, b) => a - b);
+    return ns.length ? `<ol class="refs">${ns.map(n => `<li value="${n}"><a href="${REFS[n].u}" target="_blank" rel="noopener">${esc(REFS[n].t)}</a></li>`).join('')}</ol>` : ''; };
+  // group the notes so the wiki reads like a small textbook
+  const GROUPS = [
+    ['Fire weather', ['fwi', 'wind', 'heat', 'drought', 'climate']],
+    ['How fires start', ['lightning', 'human', 'arson']],
+    ['How fires behave', ['crown', 'spot', 'pyrocb', 'zombie', 'smoke']],
+    ['Forest and fuel', ['f_spruce', 'f_pine', 'f_aspen', 'f_peat', 'f_grass', 'fuel', 'regrowth', 'mosaic', 'peat', 'aspen']],
+    ['Fighting and preventing fire', ['ia', 'bomber', 'rxburn', 'firesmart']]
+  ];
+  const listed = new Set(GROUPS.flatMap(g => g[1]));
+  const rest = Object.keys(NOTES).filter(k => !listed.has(k));
+  if (rest.length) GROUPS.push(['More', rest]);
+  const list = document.getElementById('list'), nav = document.getElementById('nav');
+  list.innerHTML = GROUPS.map(([g, ks], gi) => `<h2 id="g${gi}">${esc(T(g))}</h2><div class="grid">${ks.filter(k => NOTES[k]).map(k => {
+    const [title, text, d, cap] = NOTES[k];
+    return `<article class="note" data-k="${k}" data-d="${d}" tabindex="0" data-search="${esc((title + ' ' + text).toLowerCase())}">
+      <div class="fig"><canvas width="192" height="108"></canvas><span class="hint">▶ ${T('hover to play')}</span></div>
+      ${cap ? `<div class="cap">${esc(cap)}</div>` : ''}
+      <h3>${esc(title)}</h3><p>${cite(text)}</p>${refList(text)}</article>`;
+  }).join('')}</div>`).join('');
+  nav.insertAdjacentHTML('afterbegin', GROUPS.map(([g], gi) => `<button data-g="g${gi}">${esc(T(g))}</button>`).join('') + `<button data-g="refs">${T('References')}</button>`);
+  nav.addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (b) document.getElementById(b.dataset.g).scrollIntoView({ behavior: 'smooth' }); });
+  document.getElementById('allrefs').innerHTML = REFS.map((r, i) => r ? `<li value="${i}"><a href="${r.u}" target="_blank" rel="noopener">${esc(r.t)}</a></li>` : '').join('');
+  document.getElementById('q').addEventListener('input', e => {
+    const q = e.target.value.trim().toLowerCase();
+    document.querySelectorAll('.note').forEach(n => n.hidden = q && !n.dataset.search.includes(q));
+  });
+
+  // each diagram shows a still frame; hovering (or focusing, or tapping) plays it from the start
+  const notes = [...document.querySelectorAll('.note')];
+  const draw = (n, t) => { const cv = n.querySelector('canvas'), x = cv.getContext('2d'); x.imageSmoothingEnabled = false; try { DIAGRAMS[n.dataset.d](x, t); } catch (err) { } };
+  let active = null, t0 = 0;
+  const start = n => { if (active === n) return; if (active) stop(active); active = n; t0 = performance.now(); n.classList.add('playing'); };
+  const stop = n => { n.classList.remove('playing'); if (active === n) active = null; draw(n, 1800); };
+  notes.forEach(n => {
+    n.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') start(n); });
+    n.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') stop(n); });
+    n.addEventListener('focus', () => start(n));
+    n.addEventListener('blur', () => stop(n));
+    n.addEventListener('click', e => { if (!e.target.closest('a')) active === n ? stop(n) : start(n); });
+  });
+  const still = () => notes.forEach(n => draw(n, 1800));
+  still(); document.fonts && document.fonts.ready.then(still);
+  let last = 0;
+  (function loop(now) {
+    if (active && now - last > 80) { last = now; draw(active, now - t0); }
+    requestAnimationFrame(loop);
+  })(0);
+}
+</script>
+</body>
+</html>
