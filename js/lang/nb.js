@@ -498,7 +498,10 @@ I18N.nb = {
 "PyroCb warning: {n} touching crown fires with intense fire around them will build a thunderstorm (3 lightning strikes and wild wind).": "PyroCb-varsel: {n} sammenhengende kronebranner med intens brann rundt seg vil danne et tordenvær (3 lyn og vill vind).",
 "PyroCb watch: {n} crown fires touch. If 2 more intense fires burn right around them, they build their own thunderstorm.": "PyroCb-vakt: {n} kronebranner henger sammen. Brenner 2 intense branner til rett rundt dem, lager de sitt eget tordenvær.",
 "Note {i} of {n}": "Notat {i} av {n}",
-"Calm forest music": "Rolig skogsmusikk"
+"Calm forest music": "Rolig skogsmusikk",
+"Wave {w} reached: {d} is now unlocked!": "Bølge {w} nådd: {d} er nå låst opp!",
+"Wave {w} reached on the hardest level. Well done!": "Bølge {w} nådd på vanskeligste nivå. Godt jobbet!",
+"Reach wave {w} on {d} to unlock": "Nå bølge {w} på {d} for å låse opp"
 },
 "cards": {
 "patrol": [

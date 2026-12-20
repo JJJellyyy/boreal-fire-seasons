@@ -202,3 +202,4 @@ body.ov #piles{white-space:normal;line-height:1.05}.card h4.long{font-size:18px}
 #hand .card.xtra:hover p,#hand .card.xtra.sel p,#hand .card.xtra:focus p{font-size:16px;line-height:1.05}
 .notenav{display:flex;gap:8px;align-items:center;margin-left:auto}
 .sndset{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;align-items:center;margin:6px 0}
+.diffs button.locked,.pick.locked{opacity:.55;cursor:not-allowed;filter:grayscale(.6)}

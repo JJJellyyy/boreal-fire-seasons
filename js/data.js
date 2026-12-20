@@ -17,6 +17,7 @@ const DIFFS = {
   hard:{name:'Hard',size:[28,17],towns:4},
   vhard:{name:'Very hard',size:[34,20],towns:5}
 };
+const UNLOCK_WAVE = 15;   // reach this wave on a difficulty to unlock the next one (everyone starts on Easy)
 const RADIO_R = 15;   // radio tower range in tiles
 
 const D8 = [[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1]];

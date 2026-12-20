@@ -498,7 +498,10 @@ I18N.zh = {
 "PyroCb warning: {n} touching crown fires with intense fire around them will build a thunderstorm (3 lightning strikes and wild wind).": "火积云警报：{n} 处相连的树冠火周围有高强度火，将形成雷暴（3 次雷击和狂风）。",
 "PyroCb watch: {n} crown fires touch. If 2 more intense fires burn right around them, they build their own thunderstorm.": "火积云观察：{n} 处树冠火相连。如果紧挨着它们再有 2 处高强度火，就会形成自己的雷暴。",
 "Note {i} of {n}": "第 {i} 条，共 {n} 条",
-"Calm forest music": "宁静的森林音乐"
+"Calm forest music": "宁静的森林音乐",
+"Wave {w} reached: {d} is now unlocked!": "已到达第 {w} 波：{d} 已解锁！",
+"Wave {w} reached on the hardest level. Well done!": "在最难难度到达第 {w} 波。干得好！",
+"Reach wave {w} on {d} to unlock": "在{d}难度到达第 {w} 波即可解锁"
 },
 "cards": {
 "patrol": [

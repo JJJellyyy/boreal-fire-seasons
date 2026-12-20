@@ -17,6 +17,8 @@ function refList(...texts) {
   const ns = [...new Set(texts.join(' ').match(/\[(\d+)\]/g)?.map(m => +m.slice(1, -1)) || [])].filter(n => REFS[n]).sort((a, b) => a - b);
   return ns.length ? `<ol class="refs">${ns.map(n => `<li value="${n}"><a href="${REFS[n].u}" target="_blank" rel="noopener">${esc(REFS[n].t)}</a></li>`).join('')}</ol>` : '';
 }
+function unlocked() { return Math.max(0, Math.min(Object.keys(DIFFS).length - 1, store.get('unlocked', 0))); }   // highest difficulty index opened
+function curDiff() { const ks = Object.keys(DIFFS), d = store.get('diff', 'easy'); return ks.indexOf(d) >= 0 && ks.indexOf(d) <= unlocked() ? d : ks[unlocked()]; }
 function openNote(k) { if (!S.seen[k]) { S.seen[k] = 1; S.notes.unshift(k); } openModal({ kind: 'note', k, manual: 1 }); }
 function langPicker() { return `<label class="toggle">🌐 ${T('Language')} <select id="langSel">${Object.entries(LANGS).filter(([k]) => k === 'en' || I18N[k]).map(([k, n]) => `<option value="${k}" ${k === LANG ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`; }
 function toast(s) { const e = $('toast'); e.textContent = s; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 2200); }
@@ -32,6 +34,10 @@ GAME.hooks.push((type, data) => {
     if (S.modal && S.modal.kind === 'note' && S.modal.list) { if (!S.modal.list.includes(data)) { S.modal.list.push(data); S.noteShownN = (S.noteShownN || 0) + 1; renderModal(); } return; }   // joins the open pop-up as another page
     if ((S.noteForce || NOTE_NOW.includes(data)) && !noteQueue.length && !(S.modal && S.modal.kind === 'note')) { S.explainKey = key; noteQueue.push(data); S.notePend = (S.notePend || []).filter(k => k !== data); }
     else S.notePend = (S.notePend || []).concat(data);   // shown in the next explainer pop-up, as an extra page
+  }
+  if (type === 'unlock') {
+    const ks = Object.keys(DIFFS), i = ks.indexOf(data), have = store.get('unlocked', 0);
+    if (i + 1 > have) { store.set('unlocked', i + 1); const nx = ks[i + 1]; toast(nx ? T('Wave {w} reached: {d} is now unlocked!', { w: UNLOCK_WAVE, d: T(DIFFS[nx].name) }) : T('Wave {w} reached on the hardest level. Well done!', { w: UNLOCK_WAVE })); log(nx ? T('Wave {w} reached: {d} is now unlocked!', { w: UNLOCK_WAVE, d: T(DIFFS[nx].name) }) : T('Wave {w} reached on the hardest level. Well done!', { w: UNLOCK_WAVE })); }
   }
   if (type === 'turnEnd') RENDER.play(S.events);
   if (type === 'season' && S.events.length) RENDER.play(S.events.slice());
@@ -245,8 +251,8 @@ function renderModal() {
       <div class="choices">
         <button class="pick" data-act="practice"><h4>${T('Practice year')}${done ? '' : ' ' + T('(recommended)')}</h4><p>${T('A short guided year that introduces one idea at a time.')}</p></button>
         <div class="pick diffpick"><h4>${T('Start a run: Seasons')}</h4><p>${T('A fixed region. Crews and patrols you station stay for good, but their cards leave your deck. A boss every 2 seasons. Pick a difficulty: a bigger region has more forest and more communities to protect.')}</p>
-          <div class="diffs">${Object.entries(DIFFS).map(([k, d]) => `<button data-act="run" data-mode="season" data-diff="${k}"${k === store.get('diff', 'medium') ? ' class="cur"' : ''}><b>${T(d.name)}</b><span>${T('{w}×{h} km, {n} communities', { w: d.size[0], h: d.size[1], n: d.towns })}</span></button>`).join('')}</div></div>
-        <button class="pick" data-act="run" data-mode="grow"><h4>${T('Start a run: Growing region')}</h4><p>${T('The region grows every year. Stationed crews and patrols stay for good, but their cards leave your deck.')}</p></button>
+          <div class="diffs">${Object.entries(DIFFS).map(([k, d], i) => i > unlocked() ? `<button class="locked" disabled title="${esc(T('Reach wave {w} on {d} to unlock', { w: UNLOCK_WAVE, d: T(Object.values(DIFFS)[i - 1].name) }))}"><b>🔒 ${T(d.name)}</b><span>${T('Reach wave {w} on {d} to unlock', { w: UNLOCK_WAVE, d: T(Object.values(DIFFS)[i - 1].name) })}</span>` : `<button data-act="run" data-mode="season" data-diff="${k}"${k === curDiff() ? ' class="cur"' : ''}><b>${T(d.name)}</b><span>${T('{w}×{h} km, {n} communities', { w: d.size[0], h: d.size[1], n: d.towns })}</span></button>`).join('')}</div></div>
+        ${unlocked() >= 1 ? `<button class="pick" data-act="run" data-mode="grow"><h4>${T('Start a run: Growing region')}</h4><p>${T('The region grows every year. Stationed crews and patrols stay for good, but their cards leave your deck.')}</p></button>` : `<button class="pick locked" disabled><h4>🔒 ${T('Start a run: Growing region')}</h4><p>${T('Reach wave {w} on {d} to unlock', { w: UNLOCK_WAVE, d: T(DIFFS.easy.name) })}</p></button>`}
       </div>`;
   } else if (md.kind === 'bosspick') {   // pick next season's boss: standard, or harder with a better reward
     const a = BOSS_ORDER[(S.bossN || 0) % BOSS_ORDER.length], h = altBoss();
@@ -339,8 +345,8 @@ $('modal').addEventListener('click', e => {
   const a = b.dataset.act;
   if (a === 'practice') { startPractice(); return; }
   if (a === 'run') {
-    const mode = b.dataset.mode || store.get('mode', 'season'); store.set('mode', mode);
-    const diff = b.dataset.diff || store.get('diff', 'medium'); store.set('diff', diff);
+    let mode = b.dataset.mode || store.get('mode', 'season'); if (mode === 'grow' && unlocked() < 1) mode = 'season'; store.set('mode', mode);
+    const diff = b.dataset.diff || curDiff(); store.set('diff', diff);
     TUT.stop(); S.modal = null; noteQueue = []; pendingModal = null; newRun({ mode, diff }); S.modal = null; $('overlay').classList.remove('on'); RENDER.invalidate();
     if (!store.get('howtoSeen', false)) { store.set('howtoSeen', true); openModal({ kind: 'howto', first: 1 }); } else render();
     return;

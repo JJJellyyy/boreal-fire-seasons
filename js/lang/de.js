@@ -498,7 +498,10 @@ I18N.de = {
 "PyroCb warning: {n} touching crown fires with intense fire around them will build a thunderstorm (3 lightning strikes and wild wind).": "PyroCb-Warnung: {n} sich berührende Kronenfeuer mit intensivem Feuer ringsum werden ein Gewitter bilden (3 Blitze und wilder Wind).",
 "PyroCb watch: {n} crown fires touch. If 2 more intense fires burn right around them, they build their own thunderstorm.": "PyroCb-Beobachtung: {n} Kronenfeuer berühren sich. Brennen 2 weitere intensive Feuer direkt daneben, bilden sie ihr eigenes Gewitter.",
 "Note {i} of {n}": "Notiz {i} von {n}",
-"Calm forest music": "Ruhige Waldmusik"
+"Calm forest music": "Ruhige Waldmusik",
+"Wave {w} reached: {d} is now unlocked!": "Welle {w} erreicht: {d} ist jetzt freigeschaltet!",
+"Wave {w} reached on the hardest level. Well done!": "Welle {w} auf der schwersten Stufe erreicht. Gut gemacht!",
+"Reach wave {w} on {d} to unlock": "Erreiche Welle {w} auf {d}, um freizuschalten"
 },
 "cards": {
 "patrol": [

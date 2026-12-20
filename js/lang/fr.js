@@ -498,7 +498,10 @@ I18N.fr = {
 "PyroCb warning: {n} touching crown fires with intense fire around them will build a thunderstorm (3 lightning strikes and wild wind).": "Alerte pyroCb : {n} feux de cimes qui se touchent, entourés de feu intense, vont former un orage (3 éclairs et un vent déchaîné).",
 "PyroCb watch: {n} crown fires touch. If 2 more intense fires burn right around them, they build their own thunderstorm.": "Veille pyroCb : {n} feux de cimes se touchent. Si 2 feux intenses de plus brûlent juste autour, ils forment leur propre orage.",
 "Note {i} of {n}": "Note {i} sur {n}",
-"Calm forest music": "Musique calme de la forêt"
+"Calm forest music": "Musique calme de la forêt",
+"Wave {w} reached: {d} is now unlocked!": "Vague {w} atteinte : {d} est maintenant débloqué !",
+"Wave {w} reached on the hardest level. Well done!": "Vague {w} atteinte au niveau le plus difficile. Bravo !",
+"Reach wave {w} on {d} to unlock": "Atteins la vague {w} en {d} pour débloquer"
 },
 "cards": {
 "patrol": [

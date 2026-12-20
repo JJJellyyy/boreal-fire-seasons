@@ -498,7 +498,10 @@ I18N.es = {
 "PyroCb warning: {n} touching crown fires with intense fire around them will build a thunderstorm (3 lightning strikes and wild wind).": "Aviso de pyroCb: {n} incendios de copas en contacto, con fuego intenso alrededor, formarán una tormenta (3 rayos y viento salvaje).",
 "PyroCb watch: {n} crown fires touch. If 2 more intense fires burn right around them, they build their own thunderstorm.": "Vigilancia de pyroCb: se tocan {n} incendios de copas. Si arden 2 fuegos intensos más justo a su alrededor, crean su propia tormenta.",
 "Note {i} of {n}": "Nota {i} de {n}",
-"Calm forest music": "Música tranquila del bosque"
+"Calm forest music": "Música tranquila del bosque",
+"Wave {w} reached: {d} is now unlocked!": "¡Oleada {w} alcanzada: {d} ya está desbloqueado!",
+"Wave {w} reached on the hardest level. Well done!": "Oleada {w} alcanzada en el nivel más difícil. ¡Bien hecho!",
+"Reach wave {w} on {d} to unlock": "Llega a la oleada {w} en {d} para desbloquear"
 },
 "cards": {
 "patrol": [

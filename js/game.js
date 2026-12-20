@@ -259,7 +259,7 @@ function burnStep(burning) {
 function newRun(opts = {}) {
   S = { practice: !!opts.practice, year: opts.practice ? 0 : 1, si: 0, turn: 0, hp: 50, maxHp: 50, energy: 0, maxEnergy: 3, block: 0, deck: [], draw: [], hand: [], discard: [], exhaust: [],
     grid: [], weather: null, next: null, markers: [], allies: [], humanMod: 0, wave: 1, seen: {}, notes: [], logs: [], boss: null, charge: 0, iaFree: 0,
-    diff: DIFFS[opts.diff] ? opts.diff : 'medium', stats: { burned: 0 }, ys: { wild: 0, rx: 0 }, hist: [], events: [], ver: 1, modal: null, orient: 0, mapW: MAP_START[0], mapH: MAP_START[1], mode: opts.mode === 'grow' ? 'grow' : 'season' };
+    diff: DIFFS[opts.diff] ? opts.diff : 'easy', stats: { burned: 0 }, ys: { wild: 0, rx: 0 }, hist: [], events: [], ver: 1, modal: null, orient: 0, mapW: MAP_START[0], mapH: MAP_START[1], mode: opts.mode === 'grow' ? 'grow' : 'season' };
   S.deck = (opts.practice ? PRACTICE_DECK : START_DECK).map(k => ({ id: uid++, k }));
   if (S.mode === 'grow' || S.practice) setMapSize(...MAP_START); else setMapSize(...DIFFS[S.diff].size);
   S.mapW = W; S.mapH = H;
@@ -437,6 +437,7 @@ function endSeason() {
   if (s.plan) { log(T('Planning is over. The fire season begins.')); S.si++; startSeason(); return; }
   S.await = 1;
   S.wave += S.practice ? 0 : 1;
+  if (!S.practice && S.mode === 'season' && S.wave === UNLOCK_WAVE) emit('unlock', S.diff);   // the next difficulty opens up
   const yearEnd = !S.practice && S.si === seasons().length - 1;
   if (yearEnd) {   // crews and patrols that made it through the year gain experience
     for (const t of S.grid) if (t.crew) { const r0 = crewRank(t); t.cxp = (t.cxp || 0) + 1; S.events.push({ type: 'rankup', x: t.x, y: t.y, r: crewRank(t), up: crewRank(t) > r0 }); log(crewRank(t) > r0 ? T('A crew survived the year and is now {r}: it cuts fires by 1 more and marches {n} tiles a turn.', { r: T(CREW_RANKS[crewRank(t)]), n: crewSteps(t) }) : T('A crew survived another year: it now marches {n} tiles a turn.', { n: crewSteps(t) })); }

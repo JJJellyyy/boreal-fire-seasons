@@ -498,7 +498,10 @@ I18N.sv = {
 "PyroCb warning: {n} touching crown fires with intense fire around them will build a thunderstorm (3 lightning strikes and wild wind).": "PyroCb-varning: {n} sammanhängande kronbränder med intensiv brand runt omkring bildar ett åskväder (3 blixtar och vild vind).",
 "PyroCb watch: {n} crown fires touch. If 2 more intense fires burn right around them, they build their own thunderstorm.": "PyroCb-bevakning: {n} kronbränder hänger ihop. Om 2 intensiva bränder till brinner precis runt dem bildar de ett eget åskväder.",
 "Note {i} of {n}": "Anteckning {i} av {n}",
-"Calm forest music": "Lugn skogsmusik"
+"Calm forest music": "Lugn skogsmusik",
+"Wave {w} reached: {d} is now unlocked!": "Våg {w} nådd: {d} är nu upplåst!",
+"Wave {w} reached on the hardest level. Well done!": "Våg {w} nådd på svåraste nivån. Bra jobbat!",
+"Reach wave {w} on {d} to unlock": "Nå våg {w} på {d} för att låsa upp"
 },
 "cards": {
 "patrol": [
