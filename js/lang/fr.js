@@ -501,7 +501,19 @@ I18N.fr = {
 "Calm forest music": "Musique calme de la forêt",
 "Wave {w} reached: {d} is now unlocked!": "Vague {w} atteinte : {d} est maintenant débloqué !",
 "Wave {w} reached on the hardest level. Well done!": "Vague {w} atteinte au niveau le plus difficile. Bravo !",
-"Reach wave {w} on {d} to unlock": "Atteins la vague {w} en {d} pour débloquer"
+"Reach wave {w} on {d} to unlock": "Atteins la vague {w} en {d} pour débloquer",
+"all cards": "toutes les cartes",
+"Every card in the game: what it does, what it costs, how training (upgrading) makes it stronger, its combos, and the real-world fact behind it.": "Toutes les cartes du jeu : ce qu'elles font, leur coût, comment la formation (amélioration) les rend plus fortes, leurs combos et le fait réel derrière chacune.",
+"Search cards…": "Rechercher des cartes…",
+"Search cards": "Rechercher des cartes",
+"Common": "Commune",
+"Uncommon": "Peu commune",
+"Rare": "Rare",
+"Token": "Jeton",
+"Starting deck": "Deck de départ",
+"Only made by other cards": "Créée uniquement par d'autres cartes",
+"It also costs 1 less.": "Elle coûte aussi 1 de moins.",
+"All cards": "Toutes les cartes"
 },
 "cards": {
 "patrol": [

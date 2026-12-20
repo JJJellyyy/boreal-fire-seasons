@@ -501,7 +501,19 @@ I18N.it = {
 "Calm forest music": "Musica calma della foresta",
 "Wave {w} reached: {d} is now unlocked!": "Ondata {w} raggiunta: {d} è ora sbloccato!",
 "Wave {w} reached on the hardest level. Well done!": "Ondata {w} raggiunta al livello più difficile. Ben fatto!",
-"Reach wave {w} on {d} to unlock": "Raggiungi l'ondata {w} in {d} per sbloccare"
+"Reach wave {w} on {d} to unlock": "Raggiungi l'ondata {w} in {d} per sbloccare",
+"all cards": "tutte le carte",
+"Every card in the game: what it does, what it costs, how training (upgrading) makes it stronger, its combos, and the real-world fact behind it.": "Tutte le carte del gioco: cosa fanno, quanto costano, come l'addestramento (miglioramento) le rende più forti, le loro combo e il fatto reale dietro ognuna.",
+"Search cards…": "Cerca carte…",
+"Search cards": "Cerca carte",
+"Common": "Comune",
+"Uncommon": "Non comune",
+"Rare": "Rara",
+"Token": "Segnalino",
+"Starting deck": "Mazzo iniziale",
+"Only made by other cards": "Creata solo da altre carte",
+"It also costs 1 less.": "Costa anche 1 in meno.",
+"All cards": "Tutte le carte"
 },
 "cards": {
 "patrol": [

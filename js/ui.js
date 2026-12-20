@@ -246,7 +246,7 @@ function renderModal() {
     el.innerHTML = `<h2>Boreal Fire Seasons</h2>
       <p>${T('You look after a stretch of Canadian boreal forest and the communities living in it. Every season is a wave of fire weather. Survive as many as you can, using crews, aircraft, prevention and people.')}</p>
       <div class="langpick">${langPicker()}</div>
-      <p class="mute"><a href="wiki.html" target="_blank" rel="noopener">${T('Field notes wiki')}</a>: ${T('every explainer and animation in one place.')}</p>
+      <p class="mute"><a href="wiki.html" target="_blank" rel="noopener">${T('Field notes wiki')}</a>: ${T('every explainer and animation in one place.')} · <a href="cards.html" target="_blank" rel="noopener">${T('All cards')}</a></p>
       <p class="mute">${T('Prototype. Move with WASD or the arrow keys, scroll to zoom.')} ${best ? T('Best run: wave {n}.', { n: best }) : ''}</p>
       <div class="choices">
         <button class="pick" data-act="practice"><h4>${T('Practice year')}${done ? '' : ' ' + T('(recommended)')}</h4><p>${T('A short guided year that introduces one idea at a time.')}</p></button>
@@ -282,7 +282,7 @@ function renderModal() {
     el.innerHTML = `<h2>${T('Field notes')}</h2><p class="mute">${T('You have discovered {a} of {b}. Locked notes unlock when they happen in play.', { a: Object.keys(S.seen).length, b: Object.keys(NOTES).length })}</p>
       <div class="codex">${Object.keys(NOTES).map(k => S.seen[k] ? `<button data-note="${k}">${esc(NOTES[k][0])}</button>` : `<button class="locked" disabled>???</button>`).join('')}</div>
       <details><summary>${T('All references')}</summary>${refList(REFS.map((r, i) => r ? '[' + i + ']' : '').join(' '))}</details>
-      <div class="modalfoot"><span><button data-act="how">${T('How to play')}</button> <a href="wiki.html" target="_blank" rel="noopener">${T('Open the field notes wiki (all explainers)')}</a></span><button data-act="close">${T('Close')}</button></div>`;
+      <div class="modalfoot"><span><button data-act="how">${T('How to play')}</button> <a href="wiki.html" target="_blank" rel="noopener">${T('Open the field notes wiki (all explainers)')}</a> <a href="cards.html" target="_blank" rel="noopener">${T('All cards')}</a></span><button data-act="close">${T('Close')}</button></div>`;
   } else if (md.kind === 'howto') {
     el.innerHTML = `<h2>${T('How to play')}</h2>
       <div class="how">${HOWTO.map(([h, p], i) => `<div class="${md.hl === i ? 'hl' : ''}"><h4>${esc(h)}</h4><p>${esc(p)}</p></div>`).join('')}</div>

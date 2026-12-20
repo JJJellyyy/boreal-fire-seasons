@@ -501,7 +501,19 @@ I18N.es = {
 "Calm forest music": "Música tranquila del bosque",
 "Wave {w} reached: {d} is now unlocked!": "¡Oleada {w} alcanzada: {d} ya está desbloqueado!",
 "Wave {w} reached on the hardest level. Well done!": "Oleada {w} alcanzada en el nivel más difícil. ¡Bien hecho!",
-"Reach wave {w} on {d} to unlock": "Llega a la oleada {w} en {d} para desbloquear"
+"Reach wave {w} on {d} to unlock": "Llega a la oleada {w} en {d} para desbloquear",
+"all cards": "todas las cartas",
+"Every card in the game: what it does, what it costs, how training (upgrading) makes it stronger, its combos, and the real-world fact behind it.": "Todas las cartas del juego: qué hacen, cuánto cuestan, cómo la formación (mejora) las hace más fuertes, sus combos y el dato real detrás de cada una.",
+"Search cards…": "Buscar cartas…",
+"Search cards": "Buscar cartas",
+"Common": "Común",
+"Uncommon": "Poco común",
+"Rare": "Rara",
+"Token": "Ficha",
+"Starting deck": "Mazo inicial",
+"Only made by other cards": "Solo la crean otras cartas",
+"It also costs 1 less.": "Además cuesta 1 menos.",
+"All cards": "Todas las cartas"
 },
 "cards": {
 "patrol": [

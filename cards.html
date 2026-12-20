@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boreal Fire Seasons: all cards</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0d1a14;--panel:#16291f;--panel2:#1e3628;--line:#2f4d3b;--ink:#e9efe6;--mute:#b4c6b8;--fire:#ff7a1a;--ember:#ffd23f;--px:"VT323",monospace}
+html.cjk{--px:"VT323","Noto Sans SC","Microsoft YaHei","PingFang SC","Hiragino Sans GB",sans-serif}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:20px/1.2 var(--px)}
+a{color:#8fd3ff}
+.wrap{max-width:1300px;margin:0 auto;padding:18px 18px 40px}
+header{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:baseline;justify-content:space-between}
+h1{font-size:40px;font-weight:400;margin:0}h1 span{color:var(--fire)}
+.intro{color:var(--mute);margin:6px 0 14px;max-width:820px}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 16px}
+nav button{font:20px var(--px);color:var(--ink);background:var(--panel2);border:2px solid var(--line);padding:4px 12px;cursor:pointer;min-height:38px}
+nav button.on{border-color:var(--ember);color:var(--ember)}
+input[type=search]{font:20px var(--px);background:var(--panel);color:var(--ink);border:2px solid var(--line);padding:4px 10px;min-height:38px;width:260px}
+h2{font-size:30px;font-weight:400;color:var(--ember);margin:22px 0 8px;border-bottom:2px solid var(--line);padding-bottom:4px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:14px}
+.note{background:var(--panel);border:2px solid var(--line);padding:12px;display:flex;flex-direction:column;gap:8px}
+.note:hover,.note:focus-within{border-color:var(--ember)}
+.note canvas{width:100%;aspect-ratio:192/108;image-rendering:pixelated;border:3px solid var(--line);background:#14201a;display:block}
+.note .hint{position:absolute;right:8px;bottom:8px;background:#0a120ecc;color:#ffe9b0;padding:1px 8px;font-size:17px;pointer-events:none}
+.note .fig{position:relative}
+.note.playing .hint{display:none}
+.note h3{font-size:28px;font-weight:400;margin:0}
+.note .cap{font-size:17px;color:var(--mute);line-height:1.1}
+.note p{margin:0;font-size:21px;line-height:1.2}
+sup.ref{font-size:.7em;line-height:0}sup.ref a{text-decoration:none;padding:0 1px}
+ol.refs{font-size:17px;color:var(--mute);margin:4px 0 0;padding-left:26px;line-height:1.1;border-top:1px dashed var(--line);padding-top:6px}
+.allrefs{font-size:19px;color:var(--mute);padding-left:34px}
+.allrefs li{margin:3px 0}
+.back{font-size:22px}
+
+.grid{grid-template-columns:repeat(auto-fill,minmax(330px,1fr))}
+.cardw{background:#efe6cf;color:#1d2a22;border:3px solid #1d2a22;box-shadow:0 0 0 3px var(--c,#5b8f5e) inset;padding:12px;display:flex;flex-direction:column;gap:7px;position:relative}
+.cardw .top{display:flex;gap:10px;align-items:center}
+.cardw .cost{flex:none;width:34px;height:34px;display:grid;place-items:center;background:#ffd23f;border:2px solid #1d2a22;font-size:26px}
+.cardw h3{font-size:28px;font-weight:400;margin:0;line-height:1}
+.cardw .ty{font-size:18px;color:#4a5a4e}
+.cardw canvas{width:192px;height:144px;image-rendering:pixelated;border:2px solid #1d2a22;align-self:center}
+.cardw p{margin:0;font-size:21px;line-height:1.15}
+.cardw .combo{color:#2f6a8a;font-size:19px}
+.cardw .upg{color:#2f7a3a;font-size:19px;font-weight:bold}
+.cardw .fact{font-size:18px;color:#4a5a4e;border-top:1px dashed #9a8e70;padding-top:6px}
+.cardw .tags{display:flex;flex-wrap:wrap;gap:5px}
+.cardw .tag{font-size:16px;padding:0 6px;border:1px solid #9a8e70;background:#f7f0dc}
+.cardw .tag.rare{background:#ffe08a}.cardw .tag.start{background:#cfe8c8}
+.cardw a{color:#1f5f9a}
+.cardw .note{all:unset;font-size:18px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Boreal <span>Fire</span> Seasons: <span style="color:inherit" data-t>all cards</span></h1>
+    <span class="back"><a href="index.html" data-t>← Back to the game</a> · <a href="wiki.html" data-t>Field notes wiki</a></span>
+  </header>
+  <p class="intro" data-t>Every card in the game: what it does, what it costs, how training (upgrading) makes it stronger, its combos, and the real-world fact behind it.</p>
+  <nav id="nav"><input type="search" id="q" placeholder="Search cards…" aria-label="Search cards" data-tp></nav>
+  <div id="list"></div>
+</div>
+<script src="js/data.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/lang/es.js"></script>
+<script src="js/lang/fr.js"></script>
+<script src="js/lang/de.js"></script>
+<script src="js/lang/it.js"></script>
+<script src="js/lang/zh.js"></script>
+<script src="js/lang/sv.js"></script>
+<script src="js/lang/nb.js"></script>
+<script>applyLang(); document.addEventListener('DOMContentLoaded', () => { const q = document.getElementById('q'); if (q) { q.placeholder = T('Search cards…'); q.setAttribute('aria-label', T('Search cards')); } });</script>
+<script src="js/art.js"></script>
+<script src="js/cardart.js"></script>
+<script>
+{
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const cite = t => esc(t).replace(/\[(\d+)\]/g, (m, n) => REFS[n] ? `<sup class="ref"><a href="${REFS[n].u}" target="_blank" rel="noopener" title="${esc(REFS[n].t)}">${n}</a></sup>` : m);
+  const GROUPS = ['Suppress', 'Prevent', 'Detect', 'Community', 'Plan'];
+  const rarity = k => RARE.includes(k) ? 'Rare' : UNCOMMON.includes(k) ? 'Uncommon' : COMMON.includes(k) ? 'Common' : CARDS[k].token ? 'Token' : 'Common';
+  const keys = Object.keys(CARDS);
+  const card = k => {
+    const d = CARDS[k], up = UPGRADES[k] || UPGRADE_DEFAULT, combo = COMBOS[k];
+    const tags = [`<span class="tag ${rarity(k) === 'Rare' ? 'rare' : ''}">${d.rare ? '★ ' : ''}${T(rarity(k))}</span>`];
+    if (START_DECK.includes(k)) tags.push(`<span class="tag start">${T('Starting deck')}</span>`);
+    if (d.air) tags.push(`<span class="tag">${T('Aircraft')}</span>`);
+    if (d.crew) tags.push(`<span class="tag">${T('Crew')}</span>`);
+    if (d.plan) tags.push(`<span class="tag">${T('1 year')}</span>`); else if (d.ex) tags.push(`<span class="tag">${T('used up')}</span>`);
+    if (d.token) tags.push(`<span class="tag">${T('Only made by other cards')}</span>`);
+    const note = d.note && NOTES[d.note] ? `<span class="note">${T('Field note')}: <a href="wiki.html">${esc(NOTES[d.note][0])}</a></span>` : '';
+    return `<article class="cardw" style="--c:${d.c}" data-search="${esc((d.name + ' ' + d.text + ' ' + (d.fact || '')).toLowerCase())}">
+      <div class="top"><div class="cost" title="${esc(T('cost'))}">${d.cost}</div><div><h3>${esc(d.name)}</h3><div class="ty">${esc(T(d.cat))}</div></div></div>
+      <canvas data-g="${d.g}"></canvas>
+      <div class="tags">${tags.join('')}</div>
+      <p>${cite(d.text)}</p>
+      ${combo ? `<p class="combo">${esc(T(combo))}</p>` : ''}
+      <p class="upg">${esc(T(up))}${d.cost > 0 ? ' ' + esc(T('It also costs 1 less.')) : ''}</p>
+      ${d.fact ? `<div class="fact">${cite(d.fact)}</div>` : ''}${note}
+    </article>`;
+  };
+  const groups = GROUPS.map(g => [g, keys.filter(k => CARDS[k].cat === g)]).concat([['More', keys.filter(k => !GROUPS.includes(CARDS[k].cat))]]).filter(g => g[1].length);
+  document.getElementById('list').innerHTML = groups.map(([g, ks], gi) => `<h2 id="g${gi}">${esc(T(g))} <span style="color:var(--mute);font-size:22px">(${ks.length})</span></h2><div class="grid">${ks.map(card).join('')}</div>`).join('');
+  document.getElementById('nav').insertAdjacentHTML('afterbegin', groups.map(([g], gi) => `<button data-g="g${gi}">${esc(T(g))}</button>`).join(''));
+  document.getElementById('nav').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (b) document.getElementById(b.dataset.g).scrollIntoView({ behavior: 'smooth' }); });
+  document.getElementById('q').addEventListener('input', e => { const q = e.target.value.trim().toLowerCase(); document.querySelectorAll('.cardw').forEach(n => n.hidden = q && !n.dataset.search.includes(q)); });
+  const art = () => document.querySelectorAll('canvas[data-g]').forEach(cv => CARDART.draw(cv, cv.dataset.g));
+  art();
+}
+</script>
+</body>
+</html>

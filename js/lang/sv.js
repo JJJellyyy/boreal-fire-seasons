@@ -501,7 +501,19 @@ I18N.sv = {
 "Calm forest music": "Lugn skogsmusik",
 "Wave {w} reached: {d} is now unlocked!": "Våg {w} nådd: {d} är nu upplåst!",
 "Wave {w} reached on the hardest level. Well done!": "Våg {w} nådd på svåraste nivån. Bra jobbat!",
-"Reach wave {w} on {d} to unlock": "Nå våg {w} på {d} för att låsa upp"
+"Reach wave {w} on {d} to unlock": "Nå våg {w} på {d} för att låsa upp",
+"all cards": "alla kort",
+"Every card in the game: what it does, what it costs, how training (upgrading) makes it stronger, its combos, and the real-world fact behind it.": "Alla kort i spelet: vad de gör, vad de kostar, hur utbildning (uppgradering) gör dem starkare, deras kombos och det verkliga faktumet bakom dem.",
+"Search cards…": "Sök kort…",
+"Search cards": "Sök kort",
+"Common": "Vanligt",
+"Uncommon": "Ovanligt",
+"Rare": "Sällsynt",
+"Token": "Token",
+"Starting deck": "Startlek",
+"Only made by other cards": "Skapas bara av andra kort",
+"It also costs 1 less.": "Det kostar också 1 mindre.",
+"All cards": "Alla kort"
 },
 "cards": {
 "patrol": [

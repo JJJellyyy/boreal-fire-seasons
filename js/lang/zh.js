@@ -501,7 +501,19 @@ I18N.zh = {
 "Calm forest music": "宁静的森林音乐",
 "Wave {w} reached: {d} is now unlocked!": "已到达第 {w} 波：{d} 已解锁！",
 "Wave {w} reached on the hardest level. Well done!": "在最难难度到达第 {w} 波。干得好！",
-"Reach wave {w} on {d} to unlock": "在{d}难度到达第 {w} 波即可解锁"
+"Reach wave {w} on {d} to unlock": "在{d}难度到达第 {w} 波即可解锁",
+"all cards": "全部卡牌",
+"Every card in the game: what it does, what it costs, how training (upgrading) makes it stronger, its combos, and the real-world fact behind it.": "游戏中的每一张卡牌：它的作用、费用、培训（升级）如何让它更强、它的组合，以及背后的真实知识。",
+"Search cards…": "搜索卡牌…",
+"Search cards": "搜索卡牌",
+"Common": "普通",
+"Uncommon": "罕见",
+"Rare": "稀有",
+"Token": "衍生物",
+"Starting deck": "初始牌组",
+"Only made by other cards": "只能由其他卡牌生成",
+"It also costs 1 less.": "费用也减 1。",
+"All cards": "全部卡牌"
 },
 "cards": {
 "patrol": [

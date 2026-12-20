@@ -501,7 +501,19 @@ I18N.de = {
 "Calm forest music": "Ruhige Waldmusik",
 "Wave {w} reached: {d} is now unlocked!": "Welle {w} erreicht: {d} ist jetzt freigeschaltet!",
 "Wave {w} reached on the hardest level. Well done!": "Welle {w} auf der schwersten Stufe erreicht. Gut gemacht!",
-"Reach wave {w} on {d} to unlock": "Erreiche Welle {w} auf {d}, um freizuschalten"
+"Reach wave {w} on {d} to unlock": "Erreiche Welle {w} auf {d}, um freizuschalten",
+"all cards": "alle Karten",
+"Every card in the game: what it does, what it costs, how training (upgrading) makes it stronger, its combos, and the real-world fact behind it.": "Alle Karten des Spiels: was sie tun, was sie kosten, wie eine Schulung (Verbesserung) sie stärker macht, ihre Kombos und die echte Tatsache dahinter.",
+"Search cards…": "Karten suchen…",
+"Search cards": "Karten suchen",
+"Common": "Häufig",
+"Uncommon": "Ungewöhnlich",
+"Rare": "Selten",
+"Token": "Marke",
+"Starting deck": "Startdeck",
+"Only made by other cards": "Nur von anderen Karten erzeugt",
+"It also costs 1 less.": "Sie kostet außerdem 1 weniger.",
+"All cards": "Alle Karten"
 },
 "cards": {
 "patrol": [
