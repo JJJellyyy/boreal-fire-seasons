@@ -464,6 +464,8 @@ const RENDER = (() => {
     for (const k of [q, (q + .5) % 1]) { wx.globalAlpha = .7 * (1 - k); wx.strokeStyle = '#8fe0ff'; wx.beginPath(); wx.ellipse(x + 4, top - 26, 6 + k * TW * 2.2, 3 + k * TH * 1.4, 0, Math.PI * 1.05, Math.PI * 1.95); wx.stroke(); }
     wx.globalAlpha = 1;
   }
+  const DIG = { 1: ['010', '110', '010', '010', '111'], 2: ['110', '001', '010', '100', '111'], 3: ['110', '001', '010', '001', '110'] };
+  function digit(x, y, n, col) { (DIG[n] || []).forEach((r, j) => { for (let i = 0; i < 3; i++) if (r[i] === '1') P(wx, x + i, y + j, 1, 1, col); }); }   // tiny 3x5 pixel digits
   function drawWalkie(x, y, now, seed = 0) {   // little handheld radio that blinks green, with a crackle of signal
     x = Math.round(x); y = Math.round(y);
     P(wx, x, y - 6, 1, 3, '#2a2a2a'); P(wx, x - 1, y - 3, 3, 5, '#1e1e1e'); P(wx, x, y - 2, 1, 1, Math.floor(now / 500 + seed) % 2 ? '#5fff7a' : '#2a6a34'); P(wx, x, y, 1, 1, '#5a5a5a');
@@ -1085,6 +1087,9 @@ const RENDER = (() => {
         P(wx, ox + TW - 12, oy + 3, 2, 2, on ? '#ffd23f' : '#ff7a1a'); P(wx, ox + TW - 8, oy + 6, 2, 2, on ? '#ff7a1a' : '#ffd23f'); P(wx, ox + TW - 11, oy + 8, 1, 1, '#ffe8a0');
         wx.globalAlpha = 1;
       }
+      // fire level badge on every burning tile: 1 low intensity (yellow), 2 high intensity (orange), 3 crown fire (red)
+      for (const t of S.grid) if (t.fire > 0) { const x = tileX(t.x) + 2, y = tileY(t.y) + 2, col = ['', '#ffd23f', '#ff8a2a', '#ff3a2a'][t.fire];
+        P(wx, x - 1, y - 1, 9, 11, '#0a0a0a'); P(wx, x, y, 7, 9, col); P(wx, x + 1, y + 1, 5, 7, '#1a0e08'); digit(x + 2, y + 2, t.fire, col); }
       // fires about to crown: a small red up-arrow over the flames
       for (const t of crCache) { const x = tcx(t.x) + 12, y = tileY(t.y) + 2 - (Math.floor(now / 350) % 2); P(wx, x, y, 1, 1, '#ff3a2a'); P(wx, x - 1, y + 1, 3, 1, '#ff3a2a'); P(wx, x - 2, y + 2, 5, 1, '#ff3a2a'); P(wx, x - 1, y + 3, 3, 3, '#ff3a2a'); }
       // pyroCb outlook: 3+ touching crown fires next turn -> thunderstorm. Outline the cluster in violet

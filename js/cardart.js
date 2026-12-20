@@ -224,6 +224,32 @@ const CARDART = (() => {
     frame(C.frame);
   };
 
+  S.heli = () => {                                  // helitack: a red helicopter with an orange bucket on a long line, dumping on a spot fire
+    sky(C.skySmoke, 0, 30);
+    smoke(48, 26, 60, 4, 6, 3, 7, C.smoke, 6);
+    spruces(30, 2, 64, 5, 8, ART.PAL.haze1, 13, 4);
+    ground(29, 48, C.grass[1], [C.grass[0], C.grass[2]], 0.1, 7);
+    // small lake in the left foreground (where the bucket was filled)
+    for (let y = 40; y < 48; y++) { const w = R(16 + (y - 40) * 1.2); P(0, y, w, 1, C.water[y < 42 ? 2 : 1]); px(w, y, C.soil[2]); }
+    // burning spruces on the right
+    spruces(36, 30, 64, 7, 11, SP, 27, 4);
+    fire(48, 38, 14, 9, 9);
+    // helicopter (body, bubble window, tail boom, skids, rotor)
+    const hx = 22, hy = 7;
+    P(hx, hy, 11, 6, '#d8322a'); P(hx, hy + 5, 11, 1, '#9a2220'); P(hx + 7, hy + 1, 4, 3, '#bfe6ff'); px(hx + 7, hy + 1, '#eef8ff');
+    P(hx - 11, hy + 2, 11, 2, '#c02a24'); P(hx - 12, hy - 1, 2, 5, '#c02a24'); P(hx - 12, hy + 1, 1, 1, '#eeeeee');
+    P(hx + 1, hy + 7, 10, 1, '#3a3a3a'); px(hx + 3, hy + 6, '#3a3a3a'); px(hx + 9, hy + 6, '#3a3a3a');
+    P(hx + 5, hy - 2, 1, 2, '#3a3a3a'); P(hx - 8, hy - 3, 28, 1, '#cfd4d8');
+    // long line and the orange bucket, tipping water onto the flames
+    for (let y = hy + 8; y < 27; y++) px(hx + 6 + R((y - hy - 8) * 0.9), y, '#2a2a2a');
+    const bx = hx + 22, by = 27;
+    P(bx - 3, by, 7, 5, '#f08a24'); P(bx - 3, by, 7, 1, '#ffb050'); P(bx - 2, by + 5, 5, 1, '#c86a14');
+    const rc = rnd(23);
+    for (let y = by + 6; y < 40; y++) { const t = (y - by - 6) / 14, w = R(3 + t * 8); for (let i = 0; i < w; i++) if (rc() < 0.8 - t * 0.3) px(bx - R(w / 2) + i, y, rc() < 0.4 ? C.water[4] : '#a8d8ea'); }
+    for (let i = 0; i < 24; i++) px(42 + Math.floor(rc() * 16), 32 + Math.floor(rc() * 5), rc() < .5 ? '#eef2f0' : '#cfd8d8');   // steam
+    frame(C.frame);
+  };
+
   S.shovel = () => {                                 // ground crew digging a fireguard
     sky(C.skySmoke, 0, 22);
     smoke(56, 20, 50, 2, 5, 3, 6, C.smoke, 4);

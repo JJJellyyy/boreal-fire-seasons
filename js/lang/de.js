@@ -513,7 +513,27 @@ I18N.de = {
 "Starting deck": "Startdeck",
 "Only made by other cards": "Nur von anderen Karten erzeugt",
 "It also costs 1 less.": "Sie kostet außerdem 1 weniger.",
-"All cards": "Alle Karten"
+"All cards": "Alle Karten",
+"This fire: {f} ({a}) → {g} ({b}).": "Dieses Feuer: {f} ({a}) → {g} ({b}).",
+"out": "aus",
+"Crown fires are cut 1 less, so this card does nothing here.": "Kronenfeuer werden um 1 weniger geschwächt, diese Karte bewirkt hier also nichts.",
+"Station a {c} here for the rest of the game (the card leaves your deck for good). Each turn it marches toward the nearest fire and cuts it by {n} (crown fire by {m}).": "Stationiere hier einen {c} für den Rest des Spiels (die Karte verlässt dein Deck für immer). Jeden Zug rückt er zum nächsten Feuer vor und schwächt es um {n} (Kronenfeuer um {m}).",
+"It also cools {n} burning tile(s) nearby.": "Kühlt außerdem {n} brennende(s) Feld(er) in der Nähe.",
+"Evacuation plan in place: fire reaching a community costs no HP this turn.": "Evakuierungsplan steht: Feuer, das eine Gemeinde erreicht, kostet diesen Zug keine HP.",
+"Volunteer firefighters knock down {n} fire(s) near communities.": "Freiwillige Feuerwehr schwächt {n} Feuer nahe den Gemeinden.",
+"Evacuation plan: fire reaching a community costs no HP this turn.": "Evakuierungsplan: Feuer, das eine Gemeinde erreicht, kostet diesen Zug keine HP.",
+"Evacuation plan": "Evakuierungsplan",
+"Fire levels on the map": "Feuerstufen auf der Karte",
+"Crown fires are cut 1 less by every card and crew.": "Kronenfeuer werden von jeder Karte und jedem Trupp um 1 weniger geschwächt.",
+"Fire levels: 1 is low intensity (a surface fire), 2 is high intensity, 3 is a crown fire in the treetops. Crown fires are cut 1 less by every card and crew. More fuel means stronger fires and more embers.": "Feuerstufen: 1 ist geringe Intensität (ein Bodenfeuer), 2 hohe Intensität, 3 ein Kronenfeuer in den Baumkronen. Kronenfeuer werden von jeder Karte und jedem Trupp um 1 weniger geschwächt. Mehr Brennstoff heißt stärkere Feuer und mehr Glut.",
+"Ground crews never go onto the flames: they set up camp <b>next to</b> a fire. Tiles you can use are <b>outlined in yellow</b>. Click a tile right beside the burning one. When the turn ends, the crew marches onto the fire and cuts it.": "Bodentrupps gehen nie in die Flammen: Sie schlagen ihr Lager <b>neben</b> einem Feuer auf. Nutzbare Felder sind <b>gelb umrandet</b>. Klicke ein Feld direkt neben dem brennenden. Am Zugende rückt der Trupp auf das Feuer vor und schwächt es.",
+"Low intensity": "Geringe Intensität",
+"High intensity": "Hohe Intensität",
+"Crown fire": "Kronenfeuer",
+"No fire": "Kein Feuer",
+"Trained: the crew starts Experienced (cuts 1 more and marches 2 tiles a turn).": "Geschult: Der Trupp startet Erfahren (schwächt um 1 mehr und rückt 2 Felder pro Zug vor).",
+"Trained: the crew starts Veteran (cuts 2 more and marches 3 tiles a turn).": "Geschult: Der Trupp startet als Veteran (schwächt um 2 mehr und rückt 3 Felder pro Zug vor).",
+"Trained: smoke costs no HP this turn either.": "Geschult: Auch Rauch kostet diesen Zug keine HP."
 },
 "cards": {
 "patrol": [
@@ -523,7 +543,7 @@ I18N.de = {
 ],
 "crew": [
 "Bodentrupp",
-"Senkt ein Feuer um 2 (Krone um 1). Oder stationieren: rückt 1 Feld pro Zug zum Feuer vor.",
+"Stationiere ihn auf einem Feld ohne Feuer. Jeden Zug rückt er 1 Feld zum nächsten Feuer vor und schwächt es um 2 (Kronenfeuer um 1).",
 "Trupps graben Brandschutzlinien bis auf den Mineralboden rund um ein Feuer und werden oft schon dort bereitgestellt, wo Feuer erwartet werden."
 ],
 "bomber": [
@@ -543,7 +563,7 @@ I18N.de = {
 ],
 "rx": [
 "Kontrolliertes Brennen",
-"Brennt den Unterwuchs dieses Felds und gleicher Nachbarn ab: nie wieder Kronenfeuer. Sicher bei geringer/mäßiger Gefahr.",
+"Brennt den Unterwuchs dieses Felds und gleicher Nachbarn ab: Sie können nie zu einem Kronenfeuer werden. Sicher bei geringer/mäßiger Gefahr.",
 ""
 ],
 "burnout": [
@@ -573,7 +593,7 @@ I18N.de = {
 ],
 "evac": [
 "Evakuierungsplan",
-"Erhalte 8 Vorbereitung: Sie fängt in diesem Zug Schaden ab.",
+"Diesen Zug kostet Feuer, das eine Gemeinde erreicht, keine HP.",
 "Warnungen, freie Fluchtrouten und geübte Pläne schützen Menschen, wenn das Feuer näher kommt."
 ],
 "sprink": [
@@ -613,7 +633,7 @@ I18N.de = {
 ],
 "hotshot": [
 "Elitetrupp",
-"Senkt ein Feuer um 3 (Kronenfeuer um 2) und bleibt im Einsatz. Oder stationieren. Marschiert zum Feuer.",
+"Stationiere ihn auf einem Feld ohne Feuer. Jeden Zug rückt er zum nächsten Feuer vor und schwächt es um 3 (Kronenfeuer um 2).",
 "Elitetrupps für den Erstangriff werden per Flugzeug oder Fahrzeug zu den schwierigsten Stellen eines Feuers gebracht."
 ],
 "handline": [
@@ -643,7 +663,7 @@ I18N.de = {
 ],
 "volunteer": [
 "Freiwillige Feuerwehr",
-"Erhalte 5 Vorbereitung, und 5 mehr, wenn ein Trupp oder eine Streife nahe einer Gemeinde ist.",
+"Schwächt jedes Feuer bis 2 Felder um eine Gemeinde um 1.",
 "Viele kleine Gemeinden im Norden sind auf freiwillige Feuerwehren angewiesen."
 ],
 "shelter": [
@@ -693,7 +713,7 @@ I18N.de = {
 ],
 "eplan": [
 "Notfallplan",
-"Plan: Vorbereitung bleibt für den Rest des Jahres von Zug zu Zug erhalten.",
+"Plan: Feuer, das eine Gemeinde erreicht, kostet für den Rest des Jahres nur die Hälfte der HP.",
 "Gemeinden mit geübten Notfallplänen erholen sich schneller von einem Feuer."
 ]
 },
@@ -950,12 +970,17 @@ I18N.de = {
 "Bodentrupps",
 "Waldbrandeinsatzkräfte greifen den Rand eines Feuers mit Handwerkzeugen, Pumpen und Schläuchen an. Sie kratzen eine Schutzlinie bis auf den nackten Mineralboden, damit das Feuer dort nichts mehr zu verbrennen findet [20]. Trupps können Bodenfeuer sicher bekämpfen, aber keine Kronenfeuer, und jeder Trupp arbeitet nach LCES: Beobachter, Kommunikation, Fluchtwege und Sicherheitszonen [19]. In diesem Spiel bleibt ein stationierter Trupp dauerhaft und rückt jeden Zug zum nächsten Feuer vor.",
 "Ein Trupp kratzt eine Schutzlinie bis auf den nackten Boden. Das Bodenfeuer erreicht sie und erlischt."
+],
+"heli": [
+"Hubschrauber-Löscheinsatz",
+"Beim Hubschrauber-Löscheinsatz wird Feuer aus Hubschraubern bekämpft. Ein Hubschrauber trägt einen Löschbehälter an einem langen Seil, füllt ihn in einem See oder Speicher nahe dem Feuer und lässt das Wasser genau auf den Feuerrand fallen, in enger Zusammenarbeit mit den Einsatzkräften am Boden [21][22]. Ein Behälter fasst viel weniger als ein Löschflugzeug, je nach Hubschrauber etwa 700 bis 2.600 Liter [21], aber eine nahe Schöpfstelle erlaubt viele schnelle Abwürfe. Hubschrauber bringen auch Einsatzkräfte und Ausrüstung zu abgelegenen Feuern [22]. In diesem Spiel schwächt der Hubschrauber mit Löschbehälter ein Feuer um 1 und ist im Umkreis von 3 km um einen See kostenlos.",
+"Der Hubschrauber taucht seinen Behälter in den See, trägt ihn zum Feuer und lässt das Wasser fallen."
 ]
 },
 "howto": [
 [
 "Ziel",
-"Überstehe so viele Saisons wie möglich. Ein Jahr hat vier Saisons mit je einem Zug: Frühjahrsplanung (kein Feuer bricht aus), Frühsommer, Hochsommer und Spätsommer, danach eine Winterbilanz. Ab dem 2. Jahr ist jede 2. Saison ein Boss. Nach jeder Feuersaison nimmst du eine Karte in dein Deck auf, sodass dein Deck zu einer Strategie wird: Luftangriff, Bodentrupps, kontrolliertes Brennen, Aufklärung oder Vorbereitung der Gemeinden. Was du verbrennst oder räumst, prägt den Wald noch viele Jahre."
+"Überstehe so viele Saisons wie möglich. Ein Jahr hat vier Saisons mit je einem Zug: Frühjahrsplanung (kein Feuer bricht aus), Frühsommer, Hochsommer und Spätsommer, danach eine Winterbilanz. Ab dem 2. Jahr ist jede 2. Saison ein Boss. Nach jeder Feuersaison nimmst du eine Karte in dein Deck auf, sodass dein Deck zu einer Strategie wird: Luftangriff, Bodentrupps, kontrolliertes Brennen, Aufklärung oder Schutz der Gemeinden. Was du verbrennst oder räumst, prägt den Wald noch viele Jahre."
 ],
 [
 "LP",
@@ -984,6 +1009,14 @@ I18N.de = {
 [
 "Eine Karte spielen",
 "Klicke eine Karte an, dann ein hervorgehobenes Feld. Der farbige Bereich zeigt, was getroffen wird. Bestätige mit Enter, der Schaltfläche Bestätigen oder einem zweiten Klick auf das Feld. Bewege dich mit WASD oder den Pfeiltasten, ziehe zum Verschieben und zoome mit dem Mausrad."
+],
+[
+"Feuerstufen",
+"Jedes brennende Feld zeigt seine Stufe in einem kleinen Kasten. 1 (gelb) ist ein Bodenfeuer geringer Intensität, 2 (orange) ein Feuer hoher Intensität und 3 (rot) ein Kronenfeuer, das nur Wälder mit genug Brennstoff erreichen. Karten und Trupps schwächen ein Feuer um Stufen, Kronenfeuer aber um 1 weniger. Wähle eine Löschkarte und zeige auf ein Feuer, um genau zu sehen, was daraus wird."
+],
+[
+"Bodentrupps",
+"Bodentrupps gehen nie in die Flammen: Stationiere sie auf einem Feld ohne Feuer, am besten neben Stellen, wo es brennt oder brennen wird. Sie bleiben dauerhaft, rücken jeden Zug zum nächsten Feuer vor und schwächen es. Ihre Karte verlässt dein Deck, denn der Trupp steht jetzt auf der Karte."
 ]
 ],
 "seasons": [

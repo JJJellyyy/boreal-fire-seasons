@@ -513,7 +513,27 @@ I18N.it = {
 "Starting deck": "Mazzo iniziale",
 "Only made by other cards": "Creata solo da altre carte",
 "It also costs 1 less.": "Costa anche 1 in meno.",
-"All cards": "Tutte le carte"
+"All cards": "Tutte le carte",
+"This fire: {f} ({a}) → {g} ({b}).": "Questo incendio: {f} ({a}) → {g} ({b}).",
+"out": "spento",
+"Crown fires are cut 1 less, so this card does nothing here.": "Gli incendi di chioma sono ridotti di 1 in meno, quindi qui questa carta non fa nulla.",
+"Station a {c} here for the rest of the game (the card leaves your deck for good). Each turn it marches toward the nearest fire and cuts it by {n} (crown fire by {m}).": "Metti di stanza una {c} qui per il resto della partita (la carta lascia il mazzo per sempre). Ogni turno avanza verso l'incendio più vicino e lo riduce di {n} (incendio di chioma di {m}).",
+"It also cools {n} burning tile(s) nearby.": "Raffredda anche {n} casella/e in fiamme vicine.",
+"Evacuation plan in place: fire reaching a community costs no HP this turn.": "Piano di evacuazione attivo: il fuoco che raggiunge una comunità non costa PS in questo turno.",
+"Volunteer firefighters knock down {n} fire(s) near communities.": "I vigili del fuoco volontari riducono {n} incendio/i vicino alle comunità.",
+"Evacuation plan: fire reaching a community costs no HP this turn.": "Piano di evacuazione: il fuoco che raggiunge una comunità non costa PS in questo turno.",
+"Evacuation plan": "Piano di evacuazione",
+"Fire levels on the map": "Livelli di fuoco sulla mappa",
+"Crown fires are cut 1 less by every card and crew.": "Gli incendi di chioma sono ridotti di 1 in meno da ogni carta e squadra.",
+"Fire levels: 1 is low intensity (a surface fire), 2 is high intensity, 3 is a crown fire in the treetops. Crown fires are cut 1 less by every card and crew. More fuel means stronger fires and more embers.": "Livelli di fuoco: 1 è bassa intensità (un incendio di superficie), 2 è alta intensità, 3 è un incendio di chioma tra le cime degli alberi. Gli incendi di chioma sono ridotti di 1 in meno da ogni carta e squadra. Più combustibile significa incendi più forti e più braci.",
+"Ground crews never go onto the flames: they set up camp <b>next to</b> a fire. Tiles you can use are <b>outlined in yellow</b>. Click a tile right beside the burning one. When the turn ends, the crew marches onto the fire and cuts it.": "Le squadre a terra non vanno mai sulle fiamme: montano il campo <b>accanto</b> a un incendio. Le caselle utilizzabili sono <b>bordate di giallo</b>. Clicca una casella proprio accanto a quella che brucia. A fine turno la squadra avanza sull'incendio e lo riduce.",
+"Low intensity": "Bassa intensità",
+"High intensity": "Alta intensità",
+"Crown fire": "Incendio di chioma",
+"No fire": "Nessun incendio",
+"Trained: the crew starts Experienced (cuts 1 more and marches 2 tiles a turn).": "Addestrata: la squadra parte Esperta (riduce di 1 in più e avanza di 2 caselle per turno).",
+"Trained: the crew starts Veteran (cuts 2 more and marches 3 tiles a turn).": "Addestrata: la squadra parte Veterana (riduce di 2 in più e avanza di 3 caselle per turno).",
+"Trained: smoke costs no HP this turn either.": "Addestrata: anche il fumo non costa PS in questo turno."
 },
 "cards": {
 "patrol": [
@@ -523,7 +543,7 @@ I18N.it = {
 ],
 "crew": [
 "Squadra a terra",
-"Riduce un incendio di 2 (chioma: 1). Oppure schierala: avanza di 1 casella per turno verso il fuoco.",
+"Mettila di stanza su una casella senza fuoco. Ogni turno avanza di 1 casella verso l'incendio più vicino e lo riduce di 2 (incendio di chioma di 1).",
 "Le squadre scavano linee tagliafuoco fino al suolo minerale intorno a un incendio e spesso vengono posizionate in anticipo dove si attendono incendi."
 ],
 "bomber": [
@@ -543,7 +563,7 @@ I18N.it = {
 ],
 "rx": [
 "Fuoco prescritto",
-"Brucia il sottobosco di questa casella e delle vicine uguali: mai più incendi di chioma. Sicuro con pericolo basso/moderato.",
+"Brucia il sottobosco di questa casella e delle vicine uguali: non potranno mai diventare un incendio di chioma. Sicuro con pericolo Basso/Moderato.",
 ""
 ],
 "burnout": [
@@ -573,7 +593,7 @@ I18N.it = {
 ],
 "evac": [
 "Piano di evacuazione",
-"Ottieni 8 di preparazione: assorbe i danni in questo turno.",
+"In questo turno, il fuoco che raggiunge una comunità non costa PS.",
 "Allerte, vie sgombre e piani provati proteggono le persone quando il fuoco si avvicina."
 ],
 "sprink": [
@@ -604,7 +624,7 @@ I18N.it = {
 "heli": [
 "Elicottero con benna",
 "Riduce un incendio di 1 e pesca 1. Gratis entro 3 km da un lago.",
-"Gli elicotteri con una benna appesa a un lungo cavo prendono acqua da laghi e stagni proprio accanto all'incendio."
+"Gli elicotteri con un secchio appeso a un lungo cavo prelevano acqua da laghi e stagni proprio accanto all'incendio."
 ],
 "birddog": [
 "Aereo guida",
@@ -613,7 +633,7 @@ I18N.it = {
 ],
 "hotshot": [
 "Squadra d'élite",
-"Riduce un incendio di 3 (di chioma di 2) e resta schierata. O posizionala. Marcia verso il fuoco.",
+"Mettila di stanza su una casella senza fuoco. Ogni turno avanza verso l'incendio più vicino e lo riduce di 3 (incendio di chioma di 2).",
 "Le squadre d'élite di primo attacco vengono portate in aereo o su strada nei punti più difficili di un incendio."
 ],
 "handline": [
@@ -643,7 +663,7 @@ I18N.it = {
 ],
 "volunteer": [
 "Vigili del fuoco volontari",
-"Ottieni 5 di preparazione, e altri 5 se una squadra o pattuglia è vicino a una comunità.",
+"Riduce di 1 ogni incendio entro 2 caselle da una comunità.",
 "Molte piccole comunità del nord contano su corpi di vigili del fuoco volontari."
 ],
 "shelter": [
@@ -693,7 +713,7 @@ I18N.it = {
 ],
 "eplan": [
 "Piano d'emergenza",
-"Piano: la preparazione si conserva da un turno all'altro per il resto dell'anno.",
+"Piano: il fuoco che raggiunge una comunità costa metà dei PS per il resto dell'anno.",
 "Le comunità con piani d'emergenza provati si riprendono prima da un incendio."
 ]
 },
@@ -950,12 +970,17 @@ I18N.it = {
 "Squadre a terra",
 "I vigili del fuoco forestali attaccano il bordo di un incendio con attrezzi manuali, pompe e manichette. Raschiano una linea tagliafuoco fino al suolo minerale nudo, così al fuoco non resta nulla da bruciare quando la raggiunge [20]. Le squadre possono combattere in sicurezza gli incendi di superficie, ma non gli incendi di chioma, e ogni squadra lavora secondo LCES: vedette, comunicazioni, vie di fuga e zone sicure [19]. In questo gioco una squadra di stanza resta per sempre e avanza ogni turno verso l'incendio più vicino.",
 "Una squadra raschia una linea fino al suolo nudo. L'incendio di superficie la raggiunge e si spegne."
+],
+"heli": [
+"Elitrasporto antincendio",
+"L'attacco con elicotteri significa combattere il fuoco dagli elicotteri. Un elicottero porta un secchio appeso a un lungo cavo, lo riempie in un lago o bacino vicino all'incendio e sgancia l'acqua con precisione sul bordo del fuoco, lavorando a stretto contatto con le squadre a terra [21][22]. Un secchio contiene molto meno di un aereo antincendio, circa 700-2.600 litri a seconda dell'elicottero [21], ma un punto di prelievo vicino permette molti sganci rapidi. Gli elicotteri portano anche vigili del fuoco e attrezzature agli incendi isolati [22]. In questo gioco il Secchio da elicottero riduce un incendio di 1 ed è gratis entro 3 km da un lago.",
+"L'elicottero immerge il secchio nel lago, lo porta sopra l'incendio e lo sgancia."
 ]
 },
 "howto": [
 [
 "Obiettivo",
-"Supera più stagioni possibile. Un anno ha quattro stagioni di un turno: pianificazione primaverile (nessun incendio), inizio estate, piena estate e fine estate, poi un bilancio invernale. Dal secondo anno, una stagione su 2 è un boss. Dopo ogni stagione degli incendi aggiungi una carta al mazzo, che diventa così una strategia: attacco aereo, squadre a terra, fuoco prescritto, informazioni o preparazione delle comunità. Ciò che bruci o sgomberi plasma la foresta per molti anni."
+"Supera più stagioni possibile. Un anno ha quattro stagioni di un turno: pianificazione primaverile (nessun incendio), inizio estate, piena estate e fine estate, poi un bilancio invernale. Dal secondo anno, una stagione su 2 è un boss. Dopo ogni stagione degli incendi aggiungi una carta al mazzo, che diventa così una strategia: attacco aereo, squadre a terra, fuoco prescritto, informazioni o protezione delle comunità. Ciò che bruci o sgomberi plasma la foresta per molti anni."
 ],
 [
 "PV",
@@ -984,6 +1009,14 @@ I18N.it = {
 [
 "Giocare una carta",
 "Clicca una carta, poi una casella evidenziata. L'area colorata mostra cosa colpirà. Conferma con Invio, con il pulsante Conferma o cliccando di nuovo la casella. Muoviti con WASD o le frecce, trascina per spostarti e usa la rotella per lo zoom."
+],
+[
+"Livelli di fuoco",
+"Ogni casella in fiamme mostra il suo livello in un riquadro. 1 (giallo) è un incendio di superficie a bassa intensità, 2 (arancione) è ad alta intensità e 3 (rosso) è un incendio di chioma, che solo le foreste con abbastanza combustibile possono raggiungere. Carte e squadre riducono un incendio di alcuni livelli, ma gli incendi di chioma sono ridotti di 1 in meno. Scegli una carta antincendio e passa sopra un incendio per vedere esattamente cosa diventerà."
+],
+[
+"Squadre a terra",
+"Le squadre a terra non vanno mai sulle fiamme: mettile di stanza su una casella senza fuoco, meglio accanto a dove ci sono o ci saranno incendi. Restano per sempre, avanzano ogni turno verso l'incendio più vicino e lo riducono. La loro carta lascia il mazzo, perché ora la squadra è sulla mappa."
 ]
 ],
 "seasons": [

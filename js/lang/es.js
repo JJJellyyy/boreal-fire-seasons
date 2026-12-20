@@ -513,7 +513,27 @@ I18N.es = {
 "Starting deck": "Mazo inicial",
 "Only made by other cards": "Solo la crean otras cartas",
 "It also costs 1 less.": "Además cuesta 1 menos.",
-"All cards": "Todas las cartas"
+"All cards": "Todas las cartas",
+"This fire: {f} ({a}) → {g} ({b}).": "Este fuego: {f} ({a}) → {g} ({b}).",
+"out": "apagado",
+"Crown fires are cut 1 less, so this card does nothing here.": "Los fuegos de copas se reducen 1 menos, así que esta carta no hace nada aquí.",
+"Station a {c} here for the rest of the game (the card leaves your deck for good). Each turn it marches toward the nearest fire and cuts it by {n} (crown fire by {m}).": "Aposta una {c} aquí para el resto de la partida (la carta sale de tu mazo para siempre). Cada turno avanza hacia el fuego más cercano y lo reduce {n} (fuego de copas {m}).",
+"It also cools {n} burning tile(s) nearby.": "También enfría {n} casilla(s) en llamas cercanas.",
+"Evacuation plan in place: fire reaching a community costs no HP this turn.": "Plan de evacuación activo: el fuego que llegue a una comunidad no cuesta PV este turno.",
+"Volunteer firefighters knock down {n} fire(s) near communities.": "Los bomberos voluntarios reducen {n} fuego(s) cerca de las comunidades.",
+"Evacuation plan: fire reaching a community costs no HP this turn.": "Plan de evacuación: el fuego que llegue a una comunidad no cuesta PV este turno.",
+"Evacuation plan": "Plan de evacuación",
+"Fire levels on the map": "Niveles de fuego en el mapa",
+"Crown fires are cut 1 less by every card and crew.": "Los fuegos de copas se reducen 1 menos con cada carta y brigada.",
+"Fire levels: 1 is low intensity (a surface fire), 2 is high intensity, 3 is a crown fire in the treetops. Crown fires are cut 1 less by every card and crew. More fuel means stronger fires and more embers.": "Niveles de fuego: 1 es baja intensidad (fuego de superficie), 2 es alta intensidad, 3 es un fuego de copas en las copas de los árboles. Los fuegos de copas se reducen 1 menos con cada carta y brigada. Más combustible significa fuegos más fuertes y más brasas.",
+"Ground crews never go onto the flames: they set up camp <b>next to</b> a fire. Tiles you can use are <b>outlined in yellow</b>. Click a tile right beside the burning one. When the turn ends, the crew marches onto the fire and cuts it.": "Las brigadas nunca van sobre las llamas: montan el campamento <b>junto a</b> un incendio. Las casillas que puedes usar tienen <b>borde amarillo</b>. Haz clic en una casilla justo al lado de la que arde. Al terminar el turno, la brigada avanza sobre el fuego y lo reduce.",
+"Low intensity": "Baja intensidad",
+"High intensity": "Alta intensidad",
+"Crown fire": "Fuego de copas",
+"No fire": "Sin fuego",
+"Trained: the crew starts Experienced (cuts 1 more and marches 2 tiles a turn).": "Mejorada: la brigada empieza Experimentada (reduce 1 más y avanza 2 casillas por turno).",
+"Trained: the crew starts Veteran (cuts 2 more and marches 3 tiles a turn).": "Mejorada: la brigada empieza Veterana (reduce 2 más y avanza 3 casillas por turno).",
+"Trained: smoke costs no HP this turn either.": "Mejorada: el humo tampoco cuesta PV este turno."
 },
 "cards": {
 "patrol": [
@@ -523,7 +543,7 @@ I18N.es = {
 ],
 "crew": [
 "Cuadrilla",
-"Reduce un incendio en 2 (de copas en 1). O destácala: avanza 1 casilla por turno hacia el fuego.",
+"Apóstala en una casilla sin fuego. Cada turno avanza 1 casilla hacia el fuego más cercano y lo reduce 2 (fuego de copas 1).",
 "Las cuadrillas cavan líneas de defensa hasta el suelo mineral alrededor de un incendio y a menudo se colocan de antemano donde se esperan incendios."
 ],
 "bomber": [
@@ -543,7 +563,7 @@ I18N.es = {
 ],
 "rx": [
 "Quema prescrita",
-"Quema el sotobosque de esta casilla y vecinas iguales: ya nunca tendrán fuego de copas. Segura con peligro bajo/moderado.",
+"Quema el sotobosque de esta casilla y de las vecinas iguales: nunca podrán convertirse en fuego de copas. Segura con peligro Bajo/Moderado.",
 ""
 ],
 "burnout": [
@@ -573,7 +593,7 @@ I18N.es = {
 ],
 "evac": [
 "Plan de evacuación",
-"Gana 8 de preparación: absorbe daño este turno.",
+"Este turno, el fuego que llegue a una comunidad no cuesta PV.",
 "Las alertas, las rutas despejadas y los planes ensayados protegen a la gente cuando el fuego se acerca."
 ],
 "sprink": [
@@ -604,7 +624,7 @@ I18N.es = {
 "heli": [
 "Helicóptero con cubo",
 "Reduce un incendio en 1 y roba 1. Gratis a menos de 3 km de un lago.",
-"Los helicópteros con un cubo colgado de un cable largo cogen agua de lagos y charcas junto al incendio."
+"Los helicópteros con un cubo colgado de un cable largo cargan agua de lagos y estanques junto al fuego."
 ],
 "birddog": [
 "Avión guía",
@@ -613,7 +633,7 @@ I18N.es = {
 ],
 "hotshot": [
 "Cuadrilla de élite",
-"Reduce un incendio en 3 (de copas en 2) y se queda desplegada. O destácala. Avanza hacia el fuego.",
+"Apóstala en una casilla sin fuego. Cada turno avanza hacia el fuego más cercano y lo reduce 3 (fuego de copas 2).",
 "Las cuadrillas de élite de ataque inicial se trasladan en avión o en vehículo a las partes más difíciles de un incendio."
 ],
 "handline": [
@@ -643,7 +663,7 @@ I18N.es = {
 ],
 "volunteer": [
 "Bomberos voluntarios",
-"Gana 5 de preparación, y 5 más si hay una cuadrilla o patrulla cerca de una comunidad.",
+"Reduce 1 cada fuego a 2 casillas o menos de una comunidad.",
 "Muchas pequeñas comunidades del norte dependen de cuerpos de bomberos voluntarios."
 ],
 "shelter": [
@@ -693,7 +713,7 @@ I18N.es = {
 ],
 "eplan": [
 "Plan de emergencia",
-"Plan: la preparación se conserva entre turnos el resto del año.",
+"Plan: el fuego que llegue a una comunidad cuesta la mitad de PV durante el resto del año.",
 "Las comunidades con planes de emergencia ensayados se recuperan antes de un incendio."
 ]
 },
@@ -950,12 +970,17 @@ I18N.es = {
 "Brigadas terrestres",
 "Los bomberos forestales atacan el borde de un incendio con herramientas manuales, bombas y mangueras. Raspan una línea de defensa hasta el suelo mineral desnudo, para que al fuego no le quede nada que quemar cuando llega a la línea [20]. Las brigadas pueden combatir con seguridad fuegos de superficie, pero no fuegos de copas, y toda brigada trabaja con LCES: vigías, comunicaciones, rutas de escape y zonas seguras [19]. En este juego una brigada apostada se queda para siempre y avanza cada turno hacia el fuego más cercano.",
 "Una brigada raspa una línea hasta el suelo desnudo. El fuego de superficie llega a ella y se apaga."
+],
+"heli": [
+"Helibalde",
+"El ataque con helicópteros consiste en combatir el fuego desde helicópteros. Un helicóptero lleva un cubo colgado de un cable largo, lo llena en un lago o embalse cerca del fuego y suelta el agua con precisión sobre el borde del incendio, trabajando junto a los bomberos de tierra [21][22]. Un cubo lleva mucho menos que un avión cisterna, entre unos 700 y 2.600 litros según el helicóptero [21], pero un punto de carga cercano permite muchas descargas rápidas. Los helicópteros también llevan bomberos y equipo a incendios remotos [22]. En este juego el Helibalde reduce un fuego 1 y es gratis a menos de 3 km de un lago.",
+"El helicóptero sumerge el cubo en el lago, lo lleva hasta el fuego y lo suelta."
 ]
 },
 "howto": [
 [
 "Objetivo",
-"Aguanta todas las temporadas que puedas. Un año tiene cuatro temporadas de un turno: planificación de primavera (no empieza ningún incendio), principios de verano, pleno verano y finales de verano, y después un balance de invierno. A partir del año 2, cada 2.ª temporada hay un jefe. Tras cada temporada de incendios añades una carta a tu mazo, así que tu mazo se convierte en una estrategia: ataque aéreo, cuadrillas, quemas prescritas, información o preparación comunitaria. Lo que quemas o despejas da forma al bosque durante muchos años."
+"Aguanta todas las temporadas que puedas. Un año tiene cuatro temporadas de un turno: planificación de primavera (no empieza ningún incendio), principios de verano, pleno verano y finales de verano, y después un balance de invierno. A partir del año 2, cada 2.ª temporada hay un jefe. Tras cada temporada de incendios añades una carta a tu mazo, así que tu mazo se convierte en una estrategia: ataque aéreo, cuadrillas, quemas prescritas, información o protección de las comunidades. Lo que quemas o despejas da forma al bosque durante muchos años."
 ],
 [
 "PV",
@@ -984,6 +1009,14 @@ I18N.es = {
 [
 "Jugar una carta",
 "Haz clic en una carta y luego en una casilla resaltada. La zona coloreada muestra a qué afectará. Confirma con Intro, con el botón Confirmar o haciendo clic otra vez en la casilla. Muévete con WASD o las flechas, arrastra para desplazarte y usa la rueda para hacer zoom."
+],
+[
+"Niveles de fuego",
+"Cada casilla en llamas muestra su nivel en un recuadro. 1 (amarillo) es un fuego de superficie de baja intensidad, 2 (naranja) es de alta intensidad y 3 (rojo) es un fuego de copas, que solo alcanzan los bosques con suficiente combustible. Las cartas y brigadas reducen un fuego en niveles, pero los fuegos de copas se reducen 1 menos. Elige una carta de fuego y pasa el ratón sobre un fuego para ver exactamente en qué se convertirá."
+],
+[
+"Brigadas terrestres",
+"Las brigadas nunca van sobre las llamas: apóstalas en una casilla sin fuego, mejor junto a donde hay o habrá fuegos. Se quedan para siempre, avanzan cada turno hacia el fuego más cercano y lo reducen. Su carta sale de tu mazo, porque la brigada ya está en el mapa."
 ]
 ],
 "seasons": [

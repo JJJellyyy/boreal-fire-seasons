@@ -513,7 +513,27 @@ I18N.zh = {
 "Starting deck": "初始牌组",
 "Only made by other cards": "只能由其他卡牌生成",
 "It also costs 1 less.": "费用也减 1。",
-"All cards": "全部卡牌"
+"All cards": "全部卡牌",
+"This fire: {f} ({a}) → {g} ({b}).": "这处火：{f}（{a}）→ {g}（{b}）。",
+"out": "熄灭",
+"Crown fires are cut 1 less, so this card does nothing here.": "树冠火少削弱 1，所以这张牌在这里没有效果。",
+"Station a {c} here for the rest of the game (the card leaves your deck for good). Each turn it marches toward the nearest fire and cuts it by {n} (crown fire by {m}).": "在这里驻守一支{c}，直到游戏结束（这张牌永久离开牌组）。每回合它向最近的火前进并削弱 {n}（树冠火削弱 {m}）。",
+"It also cools {n} burning tile(s) nearby.": "同时为附近 {n} 处燃烧的格子降温。",
+"Evacuation plan in place: fire reaching a community costs no HP this turn.": "疏散预案已就位：本回合烧到社区的火不扣生命值。",
+"Volunteer firefighters knock down {n} fire(s) near communities.": "志愿消防员削弱了社区附近的 {n} 处火。",
+"Evacuation plan: fire reaching a community costs no HP this turn.": "疏散预案：本回合烧到社区的火不扣生命值。",
+"Evacuation plan": "疏散预案",
+"Fire levels on the map": "地图上的火势等级",
+"Crown fires are cut 1 less by every card and crew.": "每张牌和每支队伍对树冠火都少削弱 1。",
+"Fire levels: 1 is low intensity (a surface fire), 2 is high intensity, 3 is a crown fire in the treetops. Crown fires are cut 1 less by every card and crew. More fuel means stronger fires and more embers.": "火势等级：1 是低强度（地表火），2 是高强度，3 是树梢上的树冠火。每张牌和每支队伍对树冠火都少削弱 1。燃料越多，火越强，飞火越多。",
+"Ground crews never go onto the flames: they set up camp <b>next to</b> a fire. Tiles you can use are <b>outlined in yellow</b>. Click a tile right beside the burning one. When the turn ends, the crew marches onto the fire and cuts it.": "地面队从不进入火焰中：他们在火的<b>旁边</b>扎营。可用的格子有<b>黄色边框</b>。点击紧挨着燃烧格的一格。回合结束时，队伍会走到火上并削弱它。",
+"Low intensity": "低强度",
+"High intensity": "高强度",
+"Crown fire": "树冠火",
+"No fire": "无火",
+"Trained: the crew starts Experienced (cuts 1 more and marches 2 tiles a turn).": "已培训：队伍起始即为熟练（多削弱 1，每回合走 2 格）。",
+"Trained: the crew starts Veteran (cuts 2 more and marches 3 tiles a turn).": "已培训：队伍起始即为老兵（多削弱 2，每回合走 3 格）。",
+"Trained: smoke costs no HP this turn either.": "已培训：本回合烟雾也不扣生命值。"
 },
 "cards": {
 "patrol": [
@@ -523,7 +543,7 @@ I18N.zh = {
 ],
 "crew": [
 "地面队",
-"使一处火强度 -2（树冠火 -1）。或驻扎：每回合向火前进 1 格。",
+"驻守在没有火的格子上。每回合向最近的火前进 1 格并削弱 2（树冠火削弱 1）。",
 "地面队在火场周围挖出直达矿质土的防火线，也常被预先部署在预计会起火的地方。"
 ],
 "bomber": [
@@ -543,7 +563,7 @@ I18N.zh = {
 ],
 "rx": [
 "计划烧除",
-"烧除这一格及相同类型相邻格的林下可燃物：此后永远不会发生树冠火。低/中等火险时安全。",
+"烧除本格及相同相邻格的林下植被：它们再也不会变成树冠火。火险低/中等时安全。",
 ""
 ],
 "burnout": [
@@ -573,7 +593,7 @@ I18N.zh = {
 ],
 "evac": [
 "撤离计划",
-"获得 8 点准备度：本回合吸收伤害。",
+"本回合烧到社区的火不扣生命值。",
 "预警、畅通的路线和演练过的计划，能在火逼近时保护人们的安全。"
 ],
 "sprink": [
@@ -613,7 +633,7 @@ I18N.zh = {
 ],
 "hotshot": [
 "精英地面队",
-"将火势降低 3（树冠火降低 2），之后留在现场。或驻扎待命。会向火点行进。",
+"驻守在没有火的格子上。每回合向最近的火前进并削弱 3（树冠火削弱 2）。",
 "精英初期扑救队会被空运或车运到火场最难的地方。"
 ],
 "handline": [
@@ -643,7 +663,7 @@ I18N.zh = {
 ],
 "volunteer": [
 "志愿消防员",
-"获得 5 点准备度；如果有地面队或巡逻队在社区附近，再获得 5 点。",
+"社区 2 格以内的每处火削弱 1。",
 "许多北方小社区依靠志愿消防队。"
 ],
 "shelter": [
@@ -693,7 +713,7 @@ I18N.zh = {
 ],
 "eplan": [
 "应急预案",
-"计划：今年剩余时间，准备度在回合之间保留。",
+"计划：本年剩余时间里，烧到社区的火只扣一半生命值。",
 "演练过应急预案的社区能更快从火灾中恢复。"
 ]
 },
@@ -950,12 +970,17 @@ I18N.zh = {
 "地面扑火队",
 "森林消防员用手工工具、水泵和水带攻击火场边缘。他们把防火线一直刮到裸露的矿质土层，这样火烧到线前就没有东西可烧了 [20]。扑火队可以安全地扑救地表火，但不能扑救树冠火，而且每支队伍都遵循 LCES：瞭望员、通讯、逃生路线和安全区 [19]。在本游戏中，驻守的队伍会永久留下，每回合向最近的火前进。",
 "一支队伍把防火线刮到裸土。地表火烧到线前便熄灭了。"
+],
+"heli": [
+"直升机扑火",
+"直升机扑火就是用直升机灭火。直升机用长绳吊着一个水桶，在火场附近的湖泊或水库取水，然后把水精准地投到火线边缘，与地面消防员密切配合 [21][22]。一个水桶的水量比灭火飞机少得多，根据直升机不同约为 700 到 2,600 升 [21]，但取水点近就能快速多次投放。直升机还会把消防员和装备运到偏远的火场 [22]。在本游戏中，直升机吊桶削弱一处火 1，在湖泊 3 公里内免费。",
+"直升机把水桶浸入湖中，运到火上方再倒下。"
 ]
 },
 "howto": [
 [
 "目标",
-"尽可能多地挺过季节。一年有四个各一回合的季节：春季规划（不会起火）、初夏、盛夏和夏末，然后是冬季总结。从第 2 年起，每第 2 个季节是首领。每个火灾季之后，你会向牌组加入一张牌，牌组会逐渐形成一种策略：空中扑救、地面队、计划烧除、情报或社区准备。你烧掉或清理的东西，会在之后多年塑造这片森林。"
+"尽可能多地挺过季节。一年有四个各一回合的季节：春季规划（不会起火）、初夏、盛夏和夏末，然后是冬季总结。从第 2 年起，每第 2 个季节是首领。每个火灾季之后，你会向牌组加入一张牌，牌组会逐渐形成一种策略：空中扑救、地面队、计划烧除、情报或保护社区。你烧掉或清理的东西，会在之后多年塑造这片森林。"
 ],
 [
 "生命值",
@@ -984,6 +1009,14 @@ I18N.zh = {
 [
 "打出卡牌",
 "点击一张牌，再点击一个高亮的格子。彩色区域显示会影响哪里。用回车、“确认”按钮或再次点击该格确认。用 WASD 或方向键移动，拖动平移，滚轮缩放。"
+],
+[
+"火势等级",
+"每个燃烧的格子都会在小方框里显示等级。1（黄色）是低强度地表火，2（橙色）是高强度火，3（红色）是树冠火，只有燃料足够的森林才会出现。卡牌和队伍按等级削弱火，但树冠火少削弱 1。选一张灭火牌并把鼠标移到火上，就能准确看到它会变成什么。"
+],
+[
+"地面扑火队",
+"地面队从不进入火焰中：把他们驻守在没有火的格子上，最好紧挨着已有或将会有火的地方。他们会永久留下，每回合向最近的火前进并削弱它。他们的牌会离开牌组，因为队伍现在在地图上。"
 ]
 ],
 "seasons": [

@@ -513,7 +513,27 @@ I18N.fr = {
 "Starting deck": "Deck de départ",
 "Only made by other cards": "Créée uniquement par d'autres cartes",
 "It also costs 1 less.": "Elle coûte aussi 1 de moins.",
-"All cards": "Toutes les cartes"
+"All cards": "Toutes les cartes",
+"This fire: {f} ({a}) → {g} ({b}).": "Ce feu : {f} ({a}) → {g} ({b}).",
+"out": "éteint",
+"Crown fires are cut 1 less, so this card does nothing here.": "Les feux de cimes sont réduits de 1 de moins, donc cette carte n'a aucun effet ici.",
+"Station a {c} here for the rest of the game (the card leaves your deck for good). Each turn it marches toward the nearest fire and cuts it by {n} (crown fire by {m}).": "Poste une {c} ici pour le reste de la partie (la carte quitte ton paquet pour de bon). Chaque tour, elle avance vers le feu le plus proche et le réduit de {n} (feu de cimes de {m}).",
+"It also cools {n} burning tile(s) nearby.": "Elle refroidit aussi {n} case(s) en feu à proximité.",
+"Evacuation plan in place: fire reaching a community costs no HP this turn.": "Plan d'évacuation en place : le feu qui atteint une communauté ne coûte pas de PV ce tour.",
+"Volunteer firefighters knock down {n} fire(s) near communities.": "Les pompiers volontaires réduisent {n} feu(x) près des communautés.",
+"Evacuation plan: fire reaching a community costs no HP this turn.": "Plan d'évacuation : le feu qui atteint une communauté ne coûte pas de PV ce tour.",
+"Evacuation plan": "Plan d'évacuation",
+"Fire levels on the map": "Niveaux de feu sur la carte",
+"Crown fires are cut 1 less by every card and crew.": "Les feux de cimes sont réduits de 1 de moins par chaque carte et équipe.",
+"Fire levels: 1 is low intensity (a surface fire), 2 is high intensity, 3 is a crown fire in the treetops. Crown fires are cut 1 less by every card and crew. More fuel means stronger fires and more embers.": "Niveaux de feu : 1 est de faible intensité (feu de surface), 2 de forte intensité, 3 est un feu de cimes dans la cime des arbres. Les feux de cimes sont réduits de 1 de moins par chaque carte et équipe. Plus de combustible signifie des feux plus forts et plus de braises.",
+"Ground crews never go onto the flames: they set up camp <b>next to</b> a fire. Tiles you can use are <b>outlined in yellow</b>. Click a tile right beside the burning one. When the turn ends, the crew marches onto the fire and cuts it.": "Les équipes au sol ne vont jamais sur les flammes : elles installent leur camp <b>à côté</b> d'un feu. Les cases utilisables sont <b>entourées de jaune</b>. Clique sur une case juste à côté de celle qui brûle. À la fin du tour, l'équipe avance sur le feu et le réduit.",
+"Low intensity": "Faible intensité",
+"High intensity": "Forte intensité",
+"Crown fire": "Feu de cimes",
+"No fire": "Pas de feu",
+"Trained: the crew starts Experienced (cuts 1 more and marches 2 tiles a turn).": "Formée : l'équipe commence Expérimentée (réduit de 1 de plus et avance de 2 cases par tour).",
+"Trained: the crew starts Veteran (cuts 2 more and marches 3 tiles a turn).": "Formée : l'équipe commence Vétéran (réduit de 2 de plus et avance de 3 cases par tour).",
+"Trained: smoke costs no HP this turn either.": "Formée : la fumée ne coûte pas non plus de PV ce tour."
 },
 "cards": {
 "patrol": [
@@ -523,7 +543,7 @@ I18N.fr = {
 ],
 "crew": [
 "Équipe au sol",
-"Réduit un feu de 2 (cimes : 1). Ou postez-la : elle avance d'1 case par tour vers le feu.",
+"Poste-la sur une case sans feu. Chaque tour, elle avance d'1 case vers le feu le plus proche et le réduit de 2 (feu de cimes de 1).",
 "Les équipes creusent des lignes d'arrêt jusqu'au sol minéral autour d'un feu, et sont souvent prépositionnées là où des feux sont attendus."
 ],
 "bomber": [
@@ -543,7 +563,7 @@ I18N.fr = {
 ],
 "rx": [
 "Brûlage dirigé",
-"Brûle le sous-bois de cette case et des voisines identiques : plus jamais de feu de cimes. Sans danger par danger faible ou modéré.",
+"Brûle le sous-bois de cette case et des cases voisines identiques : elles ne pourront jamais devenir un feu de cimes. Sûr par danger Faible/Modéré.",
 ""
 ],
 "burnout": [
@@ -573,7 +593,7 @@ I18N.fr = {
 ],
 "evac": [
 "Plan d'évacuation",
-"Gagnez 8 de préparation : elle absorbe les dégâts ce tour-ci.",
+"Ce tour, le feu qui atteint une communauté ne coûte pas de PV.",
 "Alertes, itinéraires dégagés et plans répétés protègent les gens quand le feu approche."
 ],
 "sprink": [
@@ -604,7 +624,7 @@ I18N.fr = {
 "heli": [
 "Hélicoptère et godet",
 "Réduit un feu de 1 et piochez 1. Gratuit à moins de 3 km d'un lac.",
-"Les hélicoptères avec un godet au bout d'un long câble puisent l'eau des lacs et des étangs juste à côté du feu."
+"Les hélicoptères avec un seau au bout d'un long câble puisent l'eau dans les lacs et étangs tout près du feu."
 ],
 "birddog": [
 "Avion guide",
@@ -613,7 +633,7 @@ I18N.fr = {
 ],
 "hotshot": [
 "Équipe d'élite",
-"Réduit un feu de 3 (cimes : 2), puis reste déployée. Ou postez-la. Marche vers le feu.",
+"Poste-la sur une case sans feu. Chaque tour, elle avance vers le feu le plus proche et le réduit de 3 (feu de cimes de 2).",
 "Les équipes d'élite d'attaque initiale sont amenées par air ou par route sur les parties les plus difficiles d'un feu."
 ],
 "handline": [
@@ -643,7 +663,7 @@ I18N.fr = {
 ],
 "volunteer": [
 "Pompiers volontaires",
-"Gagnez 5 de préparation, et 5 de plus si une équipe ou patrouille est près d'une communauté.",
+"Réduit de 1 chaque feu à 2 cases ou moins d'une communauté.",
 "Beaucoup de petites communautés du Nord comptent sur des pompiers volontaires."
 ],
 "shelter": [
@@ -693,7 +713,7 @@ I18N.fr = {
 ],
 "eplan": [
 "Plan d'urgence",
-"Plan : la préparation est conservée d'un tour à l'autre pour le reste de l'année.",
+"Plan : le feu qui atteint une communauté coûte moitié moins de PV pour le reste de l'année.",
 "Les communautés qui ont répété leur plan d'urgence se remettent plus vite d'un feu."
 ]
 },
@@ -950,12 +970,17 @@ I18N.fr = {
 "Équipes au sol",
 "Les pompiers forestiers attaquent le bord d'un feu avec des outils manuels, des pompes et des tuyaux. Ils grattent une ligne d'arrêt jusqu'au sol minéral nu, pour que le feu n'ait plus rien à brûler en l'atteignant [20]. Les équipes peuvent combattre sans danger les feux de surface, mais pas les feux de cimes, et chaque équipe applique LCES : guetteurs, communications, voies d'évacuation et zones de sécurité [19]. Dans ce jeu, une équipe postée reste pour de bon et avance chaque tour vers le feu le plus proche.",
 "Une équipe gratte une ligne jusqu'au sol nu. Le feu de surface l'atteint et s'éteint."
+],
+"heli": [
+"Héliattaque",
+"L'héliattaque, c'est combattre le feu depuis des hélicoptères. Un hélicoptère porte un seau au bout d'un long câble, le remplit dans un lac ou un réservoir proche du feu et largue l'eau avec précision sur le bord du feu, en travaillant étroitement avec les pompiers au sol [21][22]. Un seau contient bien moins qu'un avion-citerne, environ 700 à 2 600 litres selon l'hélicoptère [21], mais un point d'eau proche permet de nombreux largages rapides. Les hélicoptères transportent aussi des pompiers et du matériel vers les feux isolés [22]. Dans ce jeu, le Seau héliporté réduit un feu de 1 et est gratuit à moins de 3 km d'un lac.",
+"L'hélicoptère plonge son seau dans le lac, le porte au-dessus du feu et le largue."
 ]
 },
 "howto": [
 [
 "Objectif",
-"Tenez le plus de saisons possible. Une année compte quatre saisons d'un tour : planification du printemps (aucun feu ne démarre), début d'été, plein été et fin d'été, puis un bilan d'hiver. À partir de l'année 2, une saison sur 2 est un boss. Après chaque saison des feux, vous ajoutez une carte à votre paquet, qui devient peu à peu une stratégie : attaque aérienne, équipes au sol, brûlage dirigé, renseignement ou préparation des communautés. Ce que vous brûlez ou dégagez façonne la forêt pour de nombreuses années."
+"Tenez le plus de saisons possible. Une année compte quatre saisons d'un tour : planification du printemps (aucun feu ne démarre), début d'été, plein été et fin d'été, puis un bilan d'hiver. À partir de l'année 2, une saison sur 2 est un boss. Après chaque saison des feux, vous ajoutez une carte à votre paquet, qui devient peu à peu une stratégie : attaque aérienne, équipes au sol, brûlage dirigé, renseignement ou protection des communautés. Ce que vous brûlez ou dégagez façonne la forêt pour de nombreuses années."
 ],
 [
 "PV",
@@ -984,6 +1009,14 @@ I18N.fr = {
 [
 "Jouer une carte",
 "Cliquez sur une carte, puis sur une case en surbrillance. La zone colorée montre ce qui sera touché. Confirmez avec Entrée, le bouton Confirmer ou en cliquant à nouveau sur la case. Déplacez-vous avec WASD ou les flèches, faites glisser pour vous déplacer et zoomez avec la molette."
+],
+[
+"Niveaux de feu",
+"Chaque case en feu affiche son niveau dans un petit cadre. 1 (jaune) est un feu de surface de faible intensité, 2 (orange) un feu de forte intensité et 3 (rouge) un feu de cimes, que seules les forêts avec assez de combustible peuvent atteindre. Les cartes et les équipes réduisent un feu de plusieurs niveaux, mais les feux de cimes sont réduits de 1 de moins. Choisis une carte de lutte et survole un feu pour voir exactement ce qu'il deviendra."
+],
+[
+"Équipes au sol",
+"Les équipes au sol ne vont jamais sur les flammes : poste-les sur une case sans feu, idéalement à côté de là où il y a ou aura des feux. Elles restent pour de bon, avancent chaque tour vers le feu le plus proche et le réduisent. Leur carte quitte ton paquet, car l'équipe est maintenant sur la carte."
 ]
 ],
 "seasons": [

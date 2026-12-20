@@ -513,7 +513,27 @@ I18N.nb = {
 "Starting deck": "Startkortstokk",
 "Only made by other cards": "Lages bare av andre kort",
 "It also costs 1 less.": "Det koster også 1 mindre.",
-"All cards": "Alle kort"
+"All cards": "Alle kort",
+"This fire: {f} ({a}) → {g} ({b}).": "Denne brannen: {f} ({a}) → {g} ({b}).",
+"out": "slukket",
+"Crown fires are cut 1 less, so this card does nothing here.": "Kronebranner dempes 1 mindre, så dette kortet gjør ingenting her.",
+"Station a {c} here for the rest of the game (the card leaves your deck for good). Each turn it marches toward the nearest fire and cuts it by {n} (crown fire by {m}).": "Stasjoner et {c} her resten av spillet (kortet forlater kortstokken for godt). Hver tur går det mot nærmeste brann og demper den med {n} (kronebrann med {m}).",
+"It also cools {n} burning tile(s) nearby.": "Det kjøler også {n} brennende rute(r) i nærheten.",
+"Evacuation plan in place: fire reaching a community costs no HP this turn.": "Evakueringsplan klar: brann som når et lokalsamfunn koster ingen HP denne turen.",
+"Volunteer firefighters knock down {n} fire(s) near communities.": "Frivillige brannfolk demper {n} brann(er) nær lokalsamfunn.",
+"Evacuation plan: fire reaching a community costs no HP this turn.": "Evakueringsplan: brann som når et lokalsamfunn koster ingen HP denne turen.",
+"Evacuation plan": "Evakueringsplan",
+"Fire levels on the map": "Brannivåer på kartet",
+"Crown fires are cut 1 less by every card and crew.": "Kronebranner dempes 1 mindre av hvert kort og lag.",
+"Fire levels: 1 is low intensity (a surface fire), 2 is high intensity, 3 is a crown fire in the treetops. Crown fires are cut 1 less by every card and crew. More fuel means stronger fires and more embers.": "Brannivåer: 1 er lav intensitet (en overflatebrann), 2 er høy intensitet, 3 er en kronebrann i tretoppene. Kronebranner dempes 1 mindre av hvert kort og lag. Mer brensel betyr sterkere branner og mer glør.",
+"Ground crews never go onto the flames: they set up camp <b>next to</b> a fire. Tiles you can use are <b>outlined in yellow</b>. Click a tile right beside the burning one. When the turn ends, the crew marches onto the fire and cuts it.": "Bakkemannskap går aldri inn i flammene: de slår leir <b>ved siden av</b> en brann. Ruter du kan bruke har <b>gul kant</b>. Klikk på en rute rett ved siden av den som brenner. Når turen slutter, går laget inn på brannen og demper den.",
+"Low intensity": "Lav intensitet",
+"High intensity": "Høy intensitet",
+"Crown fire": "Kronebrann",
+"No fire": "Ingen brann",
+"Trained: the crew starts Experienced (cuts 1 more and marches 2 tiles a turn).": "Trent: laget starter som Erfarent (demper 1 til og går 2 ruter per tur).",
+"Trained: the crew starts Veteran (cuts 2 more and marches 3 tiles a turn).": "Trent: laget starter som Veteran (demper 2 til og går 3 ruter per tur).",
+"Trained: smoke costs no HP this turn either.": "Trent: heller ikke røyk koster HP denne turen."
 },
 "cards": {
 "patrol": [
@@ -523,7 +543,7 @@ I18N.nb = {
 ],
 "crew": [
 "Brannlag",
-"Senk en brann med 2 (kronebrann med 1). Eller plasser det: det marsjerer 1 rute per runde mot brann.",
+"Stasjoner på en rute uten brann. Hver tur går det 1 rute mot nærmeste brann og demper den med 2 (kronebrann med 1).",
 "Lagene graver branngater ned til bar mineraljord rundt en brann, og plasseres ofte ut på forhånd der branner ventes."
 ],
 "bomber": [
@@ -543,7 +563,7 @@ I18N.nb = {
 ],
 "rx": [
 "Planlagt brenning",
-"Brenn undervegetasjonen på ruten og like naboer: aldri mer kronebrann. Trygt ved lav/moderat fare.",
+"Brenn undervegetasjonen på denne ruten og like naboruter: de kan aldri bli en kronebrann. Trygt ved lav/moderat fare.",
 ""
 ],
 "burnout": [
@@ -573,7 +593,7 @@ I18N.nb = {
 ],
 "evac": [
 "Evakueringsplan",
-"Få 8 beredskap: den tar opp skade denne runden.",
+"Denne turen koster brann som når et lokalsamfunn ingen HP.",
 "Varsler, frie veier og innøvde planer holder folk trygge når brannen kommer nær."
 ],
 "sprink": [
@@ -613,7 +633,7 @@ I18N.nb = {
 ],
 "hotshot": [
 "Elitelag",
-"Senk en brann med 3 (kronebrann med 2) og bli værende. Eller plasser det. Marsjerer mot brann.",
+"Stasjoner på en rute uten brann. Hver tur går det mot nærmeste brann og demper den med 3 (kronebrann med 2).",
 "Elitelag for førsteinnsats flys eller kjøres til de vanskeligste delene av en brann."
 ],
 "handline": [
@@ -643,7 +663,7 @@ I18N.nb = {
 ],
 "volunteer": [
 "Frivillige brannfolk",
-"Få 5 beredskap, og 5 til hvis et lag eller en patrulje er nær et lokalsamfunn.",
+"Demp hver brann innen 2 ruter fra et lokalsamfunn med 1.",
 "Mange små lokalsamfunn i nord er avhengige av frivillige brannkorps."
 ],
 "shelter": [
@@ -693,7 +713,7 @@ I18N.nb = {
 ],
 "eplan": [
 "Beredskapsplan",
-"Plan: beredskap beholdes mellom rundene resten av året.",
+"Plan: brann som når et lokalsamfunn koster halve HP resten av året.",
 "Lokalsamfunn med innøvde beredskapsplaner kommer seg raskere etter brann."
 ]
 },
@@ -950,12 +970,17 @@ I18N.nb = {
 "Bakkemannskap",
 "Skogbrannmannskaper angriper kanten av en brann med håndverktøy, pumper og slanger. De skraper en branngate ned til bar mineraljord, slik at brannen ikke har noe igjen å brenne når den når linjen [20]. Lag kan trygt bekjempe overflatebranner, men ikke kronebranner, og hvert lag jobber etter LCES: utkikk, kommunikasjon, rømningsveier og sikre soner [19]. I dette spillet blir et stasjonert lag for godt og går hver tur mot nærmeste brann.",
 "Et lag skraper en branngate ned til bar jord. Overflatebrannen når den og slukner."
+],
+"heli": [
+"Helikopterslukking",
+"Helikopterslukking betyr å bekjempe brann fra helikoptre. Et helikopter bærer en bøtte i et langt tau, fyller den i en innsjø eller et magasin nær brannen og slipper vannet presist på brannkanten, i tett samarbeid med mannskapene på bakken [21][22]. En bøtte rommer mye mindre enn et vannbomberfly, omtrent 700 til 2 600 liter avhengig av helikopteret [21], men et nært øsested gir mange raske slipp. Helikoptre frakter også brannfolk og utstyr til avsidesliggende branner [22]. I dette spillet demper Helikopterbøtta en brann med 1 og er gratis innen 3 km fra en innsjø.",
+"Helikopteret dypper bøtta i innsjøen, bærer den over brannen og slipper vannet."
 ]
 },
 "howto": [
 [
 "Mål",
-"Overlev så mange sesonger du kan. Et år har fire sesonger på én runde hver: vårplanlegging (ingen branner starter), forsommer, midtsommer og sensommer, og så en vinteroppsummering. Fra år 2 er annenhver sesong en boss. Etter hver brannsesong legger du et kort i kortstokken, så kortstokken vokser til en strategi: luftangrep, brannlag, planlagte brenninger, informasjon eller samfunnsberedskap. Det du brenner eller rydder, former skogen i mange år framover."
+"Overlev så mange sesonger du kan. Et år har fire sesonger på én runde hver: vårplanlegging (ingen branner starter), forsommer, midtsommer og sensommer, og så en vinteroppsummering. Fra år 2 er annenhver sesong en boss. Etter hver brannsesong legger du et kort i kortstokken, så kortstokken vokser til en strategi: luftangrep, brannlag, planlagte brenninger, informasjon eller vern av lokalsamfunn. Det du brenner eller rydder, former skogen i mange år framover."
 ],
 [
 "HP",
@@ -984,6 +1009,14 @@ I18N.nb = {
 [
 "Spille et kort",
 "Klikk på et kort og så på en markert rute. Det fargede området viser hva det treffer. Bekreft med Enter, Bekreft-knappen eller ved å klikke på ruten igjen. Beveg deg med WASD eller piltastene, dra for å panorere og rull for å zoome."
+],
+[
+"Brannivåer",
+"Hver brennende rute viser nivået sitt i en liten boks. 1 (gul) er en overflatebrann med lav intensitet, 2 (oransje) er en brann med høy intensitet og 3 (rød) er en kronebrann, som bare skoger med nok brensel kan nå. Kort og lag demper en brann med et antall nivåer, men kronebranner dempes 1 mindre. Velg et slukkekort og hold over en brann for å se nøyaktig hva den blir."
+],
+[
+"Bakkemannskap",
+"Bakkemannskap går aldri inn i flammene: stasjoner dem på en rute uten brann, helst ved siden av der det brenner eller vil brenne. De blir for godt, går hver tur mot nærmeste brann og demper den. Kortet deres forlater kortstokken, fordi laget nå er på kartet."
 ]
 ],
 "seasons": [

@@ -257,7 +257,7 @@ function burnStep(burning) {
 
 // ---------- run / turns ----------
 function newRun(opts = {}) {
-  S = { practice: !!opts.practice, year: opts.practice ? 0 : 1, si: 0, turn: 0, hp: 50, maxHp: 50, energy: 0, maxEnergy: 3, block: 0, deck: [], draw: [], hand: [], discard: [], exhaust: [],
+  S = { practice: !!opts.practice, year: opts.practice ? 0 : 1, si: 0, turn: 0, hp: 50, maxHp: 50, energy: 0, maxEnergy: 3, deck: [], draw: [], hand: [], discard: [], exhaust: [],
     grid: [], weather: null, next: null, markers: [], allies: [], humanMod: 0, wave: 1, seen: {}, notes: [], logs: [], boss: null, charge: 0, iaFree: 0,
     diff: DIFFS[opts.diff] ? opts.diff : 'easy', stats: { burned: 0 }, ys: { wild: 0, rx: 0 }, hist: [], events: [], ver: 1, modal: null, orient: 0, mapW: MAP_START[0], mapH: MAP_START[1], mode: opts.mode === 'grow' ? 'grow' : 'season' };
   S.deck = (opts.practice ? PRACTICE_DECK : START_DECK).map(k => ({ id: uid++, k }));
@@ -347,7 +347,7 @@ function startTurn() {
   if (S.pyroWind) { S.weather.ws = 3; S.weather.windTo = S.pyroWind - 1; S.pyroWind = 0; }
   if (S.weather.ws >= 2 && !season().plan) note('wind');
   S.energy = energyMax() + (has('manager') ? 1 : 0);
-  if (!pw('eplan')) S.block = 0;
+  S.evac = 0;
   S.iaFree = has('ialead') ? 1 : 0; for (const t of S.grid) t.dousedT = 0; S.sel = null; S.pending = null;
   S.airFree = 0; S.prevFree = 0; S.playsT = 0; S.noSmoke = 0;
   genMarkers();
@@ -416,14 +416,14 @@ function endTurn() {
     dmg += d; if (d) hitTowns.push([t.x, t.y, d]);
     t.fire = 0;
   }
+  if (S.evac) dmg = 0; else if (pw('eplan')) dmg = Math.ceil(dmg / 2);
   if (S.practice) dmg = Math.ceil(dmg / 2);
   const nb = S.grid.filter(t => t.fire > 0).length, smoke = S.noSmoke ? 0 : Math.floor(nb / (10 * sizeK()));
   if (smoke) note('smoke');
-  let total = dmg + smoke; const absorbed = Math.min(S.block, total);
-  total -= absorbed; S.hp -= total; S.ys.dmg = (S.ys.dmg || 0) + total;
+  const total = dmg + smoke; S.hp -= total; S.ys.dmg = (S.ys.dmg || 0) + total;
   if (S.crewLoss) { S.hp -= S.crewLoss; S.events.push({ type: 'hurt', d: S.crewLoss, label: 'crew lost' }); S.crewLoss = 0; }
   for (const [x, y, d] of hitTowns) S.events.push({ type: 'town', x, y, d });
-  if (dmg || smoke) log(T('Fire reaches communities ({d}) and smoke spreads ({s}).', { d: dmg, s: smoke }) + ' ' + (absorbed ? T('{n} absorbed by preparedness.', { n: absorbed }) + ' ' : '') + '-' + total + ' HP.');
+  if (dmg || smoke) log(T('Fire reaches communities ({d}) and smoke spreads ({s}).', { d: dmg, s: smoke }) + ' -' + total + ' HP.');
   if (total > 0) S.events.push({ type: 'hurt', d: total });
   burnStep(burning);
   for (const t of S.grid) { if (t.retard > 0) t.retard--; if (S.turn >= 1 && t.zFresh && t.fire === 0) t.zFresh = 0; }
@@ -536,6 +536,10 @@ function costWhy(card, t) {
 // can this card be cheaper somewhere on the map right now?
 function canDiscount(card) { return ['Suppress', 'Prevent'].includes(CARDS[card.k].cat) && S.grid.some(o => o.tower) || (card.k === 'bomber' && !has('pilot')) || card.k === 'heli'; }
 function nearWater(t, d) { return S.grid.some(o => o.type === 'water' && cheb(o, t) <= d); }
+// fire levels, named so players can tell them apart: 1 low intensity, 2 high intensity, 3 crown fire
+const FIRE_LV = ['No fire', 'Low intensity', 'High intensity', 'Crown fire'];
+function cutTo(f, n) { return f === 3 ? Math.max(0, 3 - (n - 1)) : Math.max(0, f - n); }
+function fireCutText(t, n) { const a = t.fire, b = n >= 9 ? 0 : cutTo(a, n); return T('This fire: {f} ({a}) → {g} ({b}).', { f: T(FIRE_LV[a]), a, g: T(b ? FIRE_LV[b] : 'out'), b }) + (a === 3 && b === 3 ? ' ' + T('Crown fires are cut 1 less, so this card does nothing here.') : ''); }
 function cut(t, n) { t.fire = t.fire === 3 ? Math.max(0, 3 - (n - 1)) : Math.max(0, t.fire - n); }
 function superNear(t) { return S.grid.some(o => o.bigTower && cheb(o, t) <= o.tower); }
 function rxRisk(card) { const f = S.weather.fwi, safe = (has('keeper') ? 2 : 1) + (card && card.up ? 1 : 0); return f <= safe ? 0 : f === safe + 1 ? .35 : .7; }
@@ -553,7 +557,7 @@ function validTarget(k, t) {
     case 'lookout': return t.tower > 0 && !t.bigTower;
     case 'crewfire': return t.fire > 0 && S.grid.some(o => (o.crew || o.patrol) && cheb(o, t) <= 1);
     case 'post': return !['water', 'town'].includes(t.type) && !t.patrol && !t.crew;
-    case 'crewpost': return t.type !== 'water' && (t.fire > 0 || (t.type !== 'town' && !t.crew && !t.patrol));
+    case 'crewpost': return t.type !== 'water' && t.type !== 'town' && !t.fire && !t.crew && !t.patrol;   // crews set up camp next to fires, never on the flames
   }
   return false;
 }
@@ -587,8 +591,9 @@ function impactOf(k, t) {
 function describePlay(card, t) {
   const k = card.k, d = CARDS[k], a = areaOf(k, t);
   switch (k) {
-    case 'crew': return t.fire ? T(['', 'Ground Crew on a small fire: strength {a} → {b}.', 'Ground Crew on an intense fire: strength {a} → {b}.', 'Ground Crew on a crown fire: strength {a} → {b}.'][t.fire], { a: t.fire, b: t.fire === 3 ? 2 : Math.max(0, t.fire - 2) }) : T('Station a Ground Crew here for the rest of the game (the card leaves your deck for good). Each turn it marches 1 tile toward the nearest fire and fights it. Keep an escape route: water, burned ground or a lookout.');
-    case 'bomber': return T('Water Bomber: puts out this fire and cools {n} burning tile(s) nearby.', { n: a.filter(n => n !== t && n.fire > 0).length });
+    case 'crew': case 'hotshot': return T('Station a {c} here for the rest of the game (the card leaves your deck for good). Each turn it marches toward the nearest fire and cuts it by {n} (crown fire by {m}).', { c: d.name, n: k === 'hotshot' ? 3 : 2, m: k === 'hotshot' ? 2 : 1 });
+    case 'heli': case 'scoop2': case 'handline': return fireCutText(t, k === 'heli' && card.up ? 2 : 1);
+    case 'bomber': return fireCutText(t, 9) + ' ' + T('It also cools {n} burning tile(s) nearby.', { n: a.filter(n => n !== t && n.fire > 0).length });
     case 'rx': { const r = rxRisk(card) * (anchored(t) ? .5 : 1); return T('Prescribed burn on {n} tile(s) of {f}.', { n: a.length, f: lc(FT[t.type].name) }) + ' ' + (r ? T('{p}% chance it escapes in this weather!', { p: Math.round(r * 100) }) : T('Weather is inside the prescription: safe.')); }
     case 'brk': return T('Fuel break across {n} tile(s). Press R to rotate.', { n: a.length });
     case 'retard': return T('Retardant on {n} tiles.', { n: a.length });
@@ -611,7 +616,7 @@ function play(card, t) {
   const fx = { type: 'card', k, x: t?.x, y: t?.y, area: t ? areaOf(k, t, S.orient, card.up).map(n => [n.x, n.y]) : [] };
   fx.before = fx.area.map(([x, y]) => tile(x, y).fire);   // fire strengths before the card, so the close-up can show them going out
   switch (k) {
-    case 'hotshot': case 'crew': if (t.fire > 0) { fx.f0 = t.fire; scorch(t); cut(t, (k === 'hotshot' ? 3 : 2) + (card.up ? 1 : 0) + (t.retard ? 1 : 0)); if (k === 'hotshot' && !t.crew) { t.crew = 1; t.crewP = 1; t.cxp = card.up ? 2 : 0; fx.station = 1; log(T('The hotshot crew stays on the fire line for good and marches to the next fire.')); } } else { t.crew = 1; t.crewP = k === 'hotshot' ? 1 : 0; t.cxp = card.up ? (k === 'hotshot' ? 2 : 1) : 0; fx.station = 1; log(T('A ground crew is stationed here for good. Each turn it marches toward the nearest fire and fights it.')); } break;
+    case 'hotshot': case 'crew': { t.crew = 1; t.crewP = k === 'hotshot' ? 1 : 0; t.cxp = card.up ? (k === 'hotshot' ? 2 : 1) : 0; fx.station = 1; log(T('A ground crew is stationed here for good. Each turn it marches toward the nearest fire and fights it.')); } break;
     case 'bomber': scorch(t); t.fire = 0; t.retard = Math.max(t.retard, 1); for (const n of nbrs(t)) n.fire = Math.max(0, n.fire - (card.up ? 2 : 1)); break;
     case 'retard': for (const n of areaOf(k, t)) n.retard = card.up ? 3 : 2; break;
     case 'brk': for (const n of areaOf(k, t, S.orient, card.up)) { n.type = 'brk'; n.fuel = 0; } break;
@@ -627,7 +632,7 @@ function play(card, t) {
     case 'peat': for (const n of areaOf(k, t)) n.wet = 1; break;
     case 'edu': S.markers = S.markers.filter(m => m.kind === 'lightning'); if (S.preview) S.preview.m = S.markers; S.humanMod++; break;
     case 'smart': for (const o of areaOf(k, t)) o.prot = 1; break;
-    case 'evac': S.block += card.up ? 12 : 8; break;
+    case 'evac': S.evac = 1; if (card.up) S.noSmoke = 1; log(T('Evacuation plan in place: fire reaching a community costs no HP this turn.')); break;
     case 'sprink': for (const n of areaOf(k, t)) n.wetS = 1; break;
     case 'radio': t.radioT = 1; log(T('A radio tower now links every crew and patrol within {n} tiles.', { n: RADIO_R })); break;
     case 'look': t.tower = 2; log(T('A fire lookout tower now watches over the area around it.')); break;
@@ -641,7 +646,7 @@ function play(card, t) {
     case 'fuelmap': S.prevFree = 1; draw(1); break;
     case 'sat': draw(2); if (S.grid.some(o => o.fire > 0)) S.energy++; break;
     case 'dispatch': { const n = S.hand.length; S.discard.push(...S.hand.filter(c => !CARDS[c.k].token)); S.hand = []; draw(n + 1); break; }
-    case 'volunteer': S.block += 5 + (S.grid.some(o => (o.crew || o.patrol) && S.grid.some(tw => tw.type === 'town' && cheb(tw, o) <= 2)) ? 5 : 0); break;
+    case 'volunteer': { let n = 0; for (const o of S.grid) if (o.fire > 0 && S.grid.some(tw => tw.type === 'town' && cheb(tw, o) <= 2)) { cut(o, 1); n++; } log(T('Volunteer firefighters knock down {n} fire(s) near communities.', { n })); break; }
     case 'shelter': S.noSmoke = 1; log(T('Clean-air shelters open: smoke will not cost HP this turn.')); break;
     case 'patrol': t.patrol = 1; t.pyr = 0; t.patrolUp = card.up ? 1 : 0; log(T('A ground patrol starts walking its beat. It stays for good.')); break;
   }

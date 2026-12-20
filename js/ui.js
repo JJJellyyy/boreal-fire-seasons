@@ -63,7 +63,7 @@ function render() {
     chip('', 'season', T('Year and season, and which turn of the season this is. End a turn and fires spread.'), `${S.practice ? '' : T('Year') + ' <b>' + S.year + '</b> · '}${S.winter ? T('Winter') : s.name} · ${T('turn')} <b>${Math.min(S.turn, s.turns)}/${s.turns}</b>`, 4),
     chip('hp', 'hp', T('HP: how safe the communities are. Fire in a town, heavy smoke, or a damaged ecosystem lowers it. At 0 the run ends.'), `HP <b>${Math.max(0, S.hp)}/${S.maxHp}</b>`, 1),
     chip('', 'energy', T('Budget for playing cards: you get {n} fresh every turn and unspent budget is lost, so act on risks now.', { n: energyMax() }), `${T('Budget')} <b>${S.energy}</b>/${energyMax() + (has('manager') ? 1 : 0)}`, 2),
-    S.block ? chip('blk', 'energy', T('Preparedness absorbs damage this turn.'), `${T('Preparedness')} <b>${S.block}</b>`, 1) : '',
+    S.evac ? chip('blk', 'energy', T('Evacuation plan: fire reaching a community costs no HP this turn.'), T('Evacuation plan'), 1) : '',
     chip(ecoLow ? 'warn' : '', 'eco', T('Ecosystem health: a balanced mix of young ({y}), middle-aged ({m}) and old ({o}) forest, with plenty left standing. Below {min} at the end of a season costs HP.', { y: eco.young, m: eco.mid, o: eco.old, min: ECO_MIN }), `${T('Ecosystem')} <b>${eco.score}</b>${ecoLow ? ' (min ' + ECO_MIN + ')' : ''}`, 3)
   ].join('');
   const w = S.weather;
@@ -98,6 +98,7 @@ function render() {
     const cp = crewPlan().length; if (cp) L.push(`<li><i class="lg lg-crew"></i><span>${T('{n} stationed crew(s) will march toward fire (yellow footsteps).', { n: cp })}</span></li>`);
     if (S.bossPlan) L.push(`<li class="bad"><i class="lg lg-boss"></i><span>${T('Next season: {b}. It strikes first on the red tiles with the skull.', { b: `<b>${esc(BOSSES[S.bossPlan.boss].name)}</b>` })}</span></li>`);
     if (L.length) $('weather').insertAdjacentHTML('beforeend', `<div class="outlook"><h4>${T(plan ? 'When spring ends' : 'When you end the turn')}</h4><ul>${L.join('')}</ul></div>`);
+    if (S.grid.some(t => t.fire > 0)) $('weather').insertAdjacentHTML('beforeend', `<div class="firelv">${T('Fire levels on the map')}: ${[1, 2, 3].map(n => `<span class="fl fl${n}">${n}</span> ${T(FIRE_LV[n])}`).join(' · ')}<br><span class="mute">${T('Crown fires are cut 1 less by every card and crew.')}</span></div>`);
   }
   const bb = $('bossBox');
   if (S.boss) { bb.hidden = false; bb.innerHTML = `<h3>${T('Boss')}: ${BOSSES[S.boss].name}</h3><div class="mute" style="color:#f0c0c0">${BOSSES[S.boss].text}</div><div class="mute">${T('Turns left to survive: {n}.', { n: s.turns - S.turn + 1 })}</div>`; }
@@ -180,7 +181,7 @@ function renderConfirm() {
 function inspect(t) {
   if (!t) return;
   const f = FT[t.type], m = S.markers.find(m => m.x === t.x && m.y === t.y);
-  const fire = T(['none', 'surface fire', 'intense fire', 'CROWN FIRE'][t.fire]);
+  const fire = t.fire ? `<b style="color:${['', '#ffd23f', '#ff8a2a', '#ff4a3a'][t.fire]}">${T(FIRE_LV[t.fire])} (${t.fire})</b>` : T('none');
   $('insp').innerHTML = `<b>${f.name}</b>${isForest(t) && t.type !== 'grass' ? ', ' + T('about {n} years since fire', { n: t.age * 10 }) : ''}<br>
     ${T('Fuel')} ${'▮'.repeat(Math.ceil(t.fuel))}${'▯'.repeat(Math.max(0, 5 - Math.ceil(t.fuel)))} · ${T('Fire')}: ${fire}<br>
     <span class="mute">${f.desc}${t.prot ? ' ' + T('Protected by FireSmart.') : ''}${t.wet ? ' ' + T('Rewetted.') : ''}${t.retard ? ' ' + T('Covered in retardant.') : ''}${t.fuel0 && t.fuel < t.fuel0 * .7 ? ' ' + T('Partly burned: charred trees, less fuel.') : ''}${t.crew ? (crewInDanger(t) ? ' <b style="color:#ff6b6b">' + T('A ground crew is here and in danger: crown fire is close. Give them a way out: water, burned ground, or a lookout in view.') + '</b>' : ' ' + T('A ground crew is stationed here.')) : ''}${t.memorial ? ' ' + T('A cairn marks where a ground crew was lost.') : ''}${t.radioT ? ' ' + T('A radio tower stands here: crews within {n} tiles always get an escape warning.', { n: RADIO_R }) : ''}${t.tower ? ' ' + T('A fire lookout stands here: fire cards within {n} tiles cost 1 less.', { n: t.tower }) : lookoutNear(t) ? ' ' + T('In view of a fire lookout: fire cards here cost 1 less.') : ''}</span>
@@ -268,7 +269,7 @@ function renderModal() {
     if (t.patrol) extra.push(T('A ground patrol walks a {d}×{d} beat here and puts out 1 new fire per turn. Its beat grows every 2 years.', { d: patrolR(t) * 2 + 1 }));
     if (t.crew) extra.push(T('Crew: {r}. Marches {n} tiles a turn toward fire, 1 more for every year it survives.', { r: T(CREW_RANKS[crewRank(t)]), n: crewSteps(t) }));
     if (radioNear(t) && !t.radioT) extra.push(T('In radio range: crews here always get an escape warning.'));
-    extra.push(T('Fire strength: 1 is a surface fire, 2 an intense fire, 3 a crown fire. More fuel means stronger fires and more embers.'));
+    extra.push(T('Fire levels: 1 is low intensity (a surface fire), 2 is high intensity, 3 is a crown fire in the treetops. Crown fires are cut 1 less by every card and crew. More fuel means stronger fires and more embers.'));
     el.innerHTML = `<div class="explain"><div>${nt ? `<canvas id="diag" width="192" height="108"></canvas>${nt[3] ? `<div class="cap">${esc(nt[3])}</div>` : ''}` : ''}</div><div><div class="kicker">${T('Tile')} ${t.x + 1}, ${t.y + 1}</div><h2>${esc(f.name)}</h2><p>${info}</p>${extra.map(x => `<p class="mute">${x}</p>`).join('')}${nt ? `<h3>${esc(nt[0])}</h3><p>${cite(nt[1])}</p>` : ''}</div></div>${nt ? refList(nt[1]) : ''}
       <div class="modalfoot"><span class="mute">${T('Right-click any tile for details.')}</span><button class="primary" data-act="close">${T('Close')}</button></div>`;
     if (nt) { diagId = nt[2]; diagT0 = performance.now(); if (!S.seen[nk]) { S.seen[nk] = 1; S.notes.unshift(nk); } }
@@ -523,7 +524,7 @@ const TUT = (() => {
     { focus: '#viewwrap', get text() { return T('See the <b>person with a campfire</b> near a cabin? That is an <b>ignition marker</b>: a fire may start there when the turn ends. The little bar beside it shows the chance. Let\'s see what happens.') }, wait: 'next' },
     { focus: '#endBtn', get text() { return T('Press <b>End turn</b> (or the E key).') }, wait: 'turnStart' },
     { focus: '#hand', get text() { return T('A fire started! Pick the <b>Ground Crew</b> card from your hand (click it, or press its number key).') }, wait: 'select:crew', enter() { ensureInHand('crew', 2); } },
-    { focus: '#viewwrap', get text() { return T('Tiles you can target are <b>outlined in yellow</b>. Click the burning tile.') }, wait: 'pending' },
+    { focus: '#viewwrap', get text() { return T('Ground crews never go onto the flames: they set up camp <b>next to</b> a fire. Tiles you can use are <b>outlined in yellow</b>. Click a tile right beside the burning one. When the turn ends, the crew marches onto the fire and cuts it.') }, wait: 'pending' },
     { focus: '#confirm', get text() { return T('The coloured area shows exactly what the card will hit. Press <b>Confirm</b> or Enter. (Clicking the same tile again also confirms.)') }, wait: 'play:crew' },
     { show: ['energy'], focus: '[data-tut=energy]', get text() { return T('That cost <b>1 budget</b> (the yellow number on each card). You get a fresh budget <b>every turn</b>, and whatever you do not spend is lost. So waiting is never free: deal with ignition risks before they become fires.') }, wait: 'next' },
     { show: ['inspector'], focus: '[data-tut=inspector]', get text() { return T('Hover any tile to see it in the <b>Inspector</b>: forest type, how much fuel it holds, and how long since it last burned. The link there opens a short explainer about that forest type.') }, wait: 'next' },

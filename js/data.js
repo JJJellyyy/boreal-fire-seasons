@@ -86,12 +86,14 @@ const REFS = [
   {t:'University of Alberta (2021) Five things I\'ve learned about good fire: Amy Cardinal Christianson.', u:'https://www.ualberta.ca/en/newtrail/people/five-things-ive-learned-about-good-fire.html'},
   {t:'NWCG Fire Behavior Field Reference Guide (PMS 437). Spotting fire behavior.', u:'https://www.nwcg.gov/publications/pms437/crown-fire/spotting-fire-behavior'},
   {t:'NWCG S-131, Lookouts, Communications, Escape Routes and Safety Zones (LCES), student reference.', u:'https://training.nwcg.gov/dl/s131/s-131-lces-student-reference.pdf'},
-  {t:'InciWeb (US interagency wildfire information). Wildfire terminology: fire line, hand line.', u:'https://inciweb.wildfire.gov/terminology'}
+  {t:'InciWeb (US interagency wildfire information). Wildfire terminology: fire line, hand line.', u:'https://inciweb.wildfire.gov/terminology'},
+  {t:'National Interagency Fire Center (NIFC). Helicopters.', u:'https://www.nifc.gov/resources/aircraft/helicopters'},
+  {t:'Government of Alberta. How we fight wildfires.', u:'https://www.alberta.ca/how-we-fight-wildfires.aspx'}
 ];
 
 // Explainers ramp up from basic to advanced: an automatic note waits until enough simpler ones have been shown.
 // Tier 1 is basic (fire danger, what a crew does), tier 2 needs some context, tier 3 is advanced.
-const NOTE_TIER = { fwi:1, wind:1, crew:1, ia:1, human:1, lightning:1, bomber:1, rxburn:1, firesmart:1, aspen:1, peat:1,
+const NOTE_TIER = { fwi:1, wind:1, crew:1, heli:1, ia:1, human:1, lightning:1, bomber:1, rxburn:1, firesmart:1, aspen:1, peat:1,
   crown:2, spot:2, lces:2, smoke:2, regrowth:2, mosaic:2, heat:2, drought:2, arson:2, fuel:3, zombie:3, climate:3, pyrocb:3 };
 const NOTE_NOW = ['fwi', 'lces'];   // fire danger (the first thing to learn) and crew safety are never held back
 // Field notes: [title, text with [n] citations, diagram id, optional caption under the diagram]
@@ -115,6 +117,7 @@ const NOTES = {
   aspen:['Green firebreaks','Aspen and birch leaves hold a lot of water, and FireSmart guidance recommends these broadleaf trees because they burn far less readily than conifers [7]. Broadleaf stands slow fire down.','aspen'],
   smoke:['Smoke','Wildfire smoke harms health far from the flames. Smoke from Canada\'s record 2023 fire season drifted across North America and reached Europe [8].','smoke'],
   firesmart:['FireSmart','FireSmart divides the land around a home into zones: keep the first 1.5 m free of anything that burns, thin and clean up out to 10 m, and reduce fuel out to 30 m [7]. Fire-resistant roofs and clean gutters matter most [7].','firesmart'],
+  heli:['Helitack','Helitack means fighting fire from helicopters. A helicopter carries a bucket on a long line, fills it at a lake or reservoir close to the fire, and drops the water precisely on the fire\'s edge, working closely with firefighters on the ground [21][22]. A bucket holds much less than a water bomber, roughly 700 to 2,600 litres depending on the helicopter [21], but a nearby dip site means many quick drops. Helicopters also fly firefighters and equipment to remote fires [22]. In this game the Helitack Bucket cuts a fire by 1 and is free within 3 km of a lake.','heli','The helicopter dips its bucket in the lake, carries it over and drops it on the fire.'],
   bomber:['Superscooper','Canada\'s CL-415 water bomber skims a lake and scoops about 6,000 litres of water in seconds, then drops it on the fire [13]. Nearby lakes mean many more drops per hour.','bomber'],
   ia:['Initial attack','Fast first response keeps most wildfires small. In Canada only about 3% of fires grow beyond 200 hectares, yet those few cause about 97% of the area burned [3].','ia','Left bar: all fires, with the 3% that grow past 200 ha in red. Right bar: all area burned, with the 97% those few fires cause in red.'],
   climate:['A warming climate','Climate change is making fire seasons longer and extreme fire weather more common in Canada [8]. In this game every third year gets a little harsher.','climate'],
@@ -129,39 +132,41 @@ const NOTES = {
 
 // How-to-play pages (shown from the ? menu and at the start of a run)
 const HOWTO = [
-  ['Goal','Survive as many seasons as you can. A year has four one-turn seasons: spring planning (no fires start), early summer, midsummer and late summer, then a winter review. From year 2, every 2nd season is a boss. After every fire season you add a card to your deck, so your deck grows into a strategy: air attack, ground crews, prescribed burning, intel, or community preparedness. What you burn or clear shapes the forest for many years after.'],
+  ['Goal','Survive as many seasons as you can. A year has four one-turn seasons: spring planning (no fires start), early summer, midsummer and late summer, then a winter review. From year 2, every 2nd season is a boss. After every fire season you add a card to your deck, so your deck grows into a strategy: air attack, ground crews, prescribed burning, intel, or protecting communities. What you burn or clear shapes the forest for many years after.'],
   ['HP','HP is how safe the communities are. You lose HP when fire reaches a cabin, when there is a lot of smoke, and when ecosystem health is too low at the end of a season. At 0 HP the run ends.'],
   ['Budget','Every card costs budget (the yellow number). You get a fresh budget every turn (3 per turn) and unspent budget is lost when the turn ends. So use it: act on an ignition risk now rather than waiting to see if a fire starts.'],
   ['Ecosystem health','Ecosystem health (0 to 100) measures how healthy the forest is: a balanced mix of young, middle-aged and old forest, with plenty of forest left standing. Fuel breaks and burnouts lower it. If it is below '+ECO_MIN+' at the end of a season, you lose HP.'],
   ['Turns','Each turn, markers show where fires may start: a person with a campfire (human ignition) or a lightning bolt. Play cards, then end the turn. Ignitions happen, fires spread with the wind and grow when fire danger is High or worse. The prevailing wind keeps one direction for 3 years at a time, so you can plan fuel breaks against it. Spring is one planning turn: no fires start, and the markers already show where the first fire-season turn may ignite. Intense fires throw embers 2 tiles downwind, crown fires up to 3.'],
   ['Fire forecast','Tiles with an orange dashed outline and little flames will probably catch fire from their burning neighbours when you end the turn: 1 flame is a fair chance, 3 flames is very likely. Use it like reading an enemy\'s next move.'],
   ['Plans','Plan cards stay in play until winter and change how your other cards work, for example making aircraft cheaper or letting stationed crews hit harder. Active plans are listed on the right. Your deck is only reshuffled at the start of each year, so cards you play come back later in the year.'],
-  ['Playing a card','Click a card, then a highlighted tile. The coloured area shows what it will hit. Confirm with Enter, the Confirm button, or by clicking the tile again. Move around with WASD or the arrow keys, drag to pan, and scroll to zoom.']
+  ['Playing a card','Click a card, then a highlighted tile. The coloured area shows what it will hit. Confirm with Enter, the Confirm button, or by clicking the tile again. Move around with WASD or the arrow keys, drag to pan, and scroll to zoom.'],
+  ['Fire levels','Every burning tile shows its level in a small box. 1 (yellow) is a low-intensity surface fire, 2 (orange) is a high-intensity fire, and 3 (red) is a crown fire in the treetops, which only forests with enough fuel can reach. Cards and crews cut a fire by a number of levels, but crown fires are cut 1 less. Pick a fire card and hover a fire to see exactly what it will become.'],
+  ['Ground crews','Ground crews never go onto the flames: station them on a tile without fire, ideally next to where fires are or will be. They stay for good, march toward the nearest fire every turn and cut it. Their card leaves your deck, because the crew is now on the map.']
 ];
 
 const CARDS = {
   patrol:{name:'Ground Patrol',cost:1,cat:'Detect',crew:1,c:'#4f8a6a',g:'patrol',target:'post',note:'ia',text:'Patrol a 3×3 area. Puts out 1 new fire there per turn.',fact:'After lightning storms and on busy weekends, crews and rangers patrol to catch new fires while they are still tiny.'},
-  crew:{name:'Ground Crew',cost:1,cat:'Suppress',crew:1,c:'#c0563a',g:'shovel',target:'crewpost',note:'lces',text:'Cut a fire by 2 (crown by 1). Or station it: it marches 1 tile a turn toward fire.',fact:'Crews dig fireguards down to bare mineral soil around a fire, and are often pre-positioned where fires are expected.',note:'crew'},
+  crew:{name:'Ground Crew',cost:1,cat:'Suppress',crew:1,c:'#c0563a',g:'shovel',target:'crewpost',note:'lces',text:'Station on a tile without fire. Each turn it marches 1 tile toward the nearest fire and cuts it by 2 (crown fire by 1).',fact:'Crews dig fireguards down to bare mineral soil around a fire, and are often pre-positioned where fires are expected.',note:'crew'},
   bomber:{name:'Water Bomber',cost:2,cat:'Suppress',air:1,c:'#3b7fc4',g:'plane',target:'fire',aoe:'ring',text:'Put out a fire and cool the 8 tiles around it. Costs 1 less near a lake.',note:'bomber'},
   retard:{name:'Retardant Drop',cost:1,cat:'Suppress',air:1,c:'#b23a3a',g:'drop',target:'land',aoe:'plus',note:'bomber',text:'This tile and its 4 neighbours burn far less for 2 turns.',fact:'Long-term retardant is mostly fertiliser salts (ammonium phosphate) that slow burning [15].'},
   brk:{name:'Fuel Break',cost:1,cat:'Prevent',c:'#7a5a2b',g:'stripes',target:'unburned',aoe:'strip',note:'spot',text:'Clear a 2-tile strip (R rotates). Fire cannot burn it this year. Lowers ecosystem health.',fact:'Bulldozers and crews clear strips down to mineral soil ahead of a fire.'},
-  rx:{name:'Prescribed Burn',cost:1,cat:'Prevent',c:'#d9822b',g:'flame',target:'unburned',aoe:'match',text:'Underburn this tile and matching neighbours: they can never crown again. Safe at Low/Moderate danger.',note:'rxburn'},
+  rx:{name:'Prescribed Burn',cost:1,cat:'Prevent',c:'#d9822b',g:'flame',target:'unburned',aoe:'match',text:'Underburn this tile and matching neighbours: they can never become a crown fire. Safe at Low/Moderate danger.',note:'rxburn'},
   burnout:{name:'Burnout',cost:0,cat:'Prevent',c:'#d9822b',g:'flame',target:'nearfire',note:'spot',text:'Burn the fuel next to a fire so it starves. Small spot-fire risk.',fact:'Crews light burnouts from a road or river to starve an approaching fire.'},
   aspen:{name:'Plant Aspen',cost:1,cat:'Prevent',c:'#4f9a4a',g:'leaf',target:'young',text:'Turn regrowth, burned ground or a fuel break into young aspen.',note:'aspen'},
   peat:{name:'Rewet Peatland',cost:1,cat:'Prevent',c:'#4f8a8a',g:'wave',target:'peat',aoe:'peat',ex:1,text:'This peat and peat around it becomes hard to burn for good.',note:'peat'},
   edu:{name:'Community Education',cost:1,cat:'Community',c:'#c9a227',g:'people',target:'none',ex:1,text:'Remove human ignitions this turn, and 1 fewer every turn from now on.',note:'human'},
   smart:{name:'FireSmart Homes',cost:1,cat:'Community',c:'#c9a227',g:'house',target:'town',ex:1,text:'This community takes no fire damage for the rest of the run.',note:'firesmart'},
-  evac:{name:'Evacuation Plan',cost:1,cat:'Community',c:'#c9a227',g:'shield',target:'none',note:'smoke',text:'Gain 8 Preparedness: it absorbs damage this turn.',fact:'Alerts, clear routes and practised plans keep people safe when fire comes close.'},
+  evac:{name:'Evacuation Plan',cost:1,cat:'Community',c:'#c9a227',g:'shield',target:'none',note:'smoke',text:'This turn, fire that reaches a community costs no HP.',fact:'Alerts, clear routes and practised plans keep people safe when fire comes close.'},
   sprink:{name:'Sprinkler Line',cost:1,cat:'Community',c:'#3b7fc4',g:'drop2',target:'town',aoe:'ring',note:'firesmart',text:'Wet a community and its 8 neighbours until the season ends.',fact:'Structure protection crews set up sprinklers around homes ahead of a fire.'},
   look:{name:'Fire Lookout',cost:1,cat:'Detect',c:'#6b6bb5',g:'eye',target:'tower',ex:1,note:'ia',text:'Build a lookout tower. Fire cards played within 2 tiles of it cost 1 less.',fact:'Lookout towers, patrol planes and satellites spot fires while they are still tiny, so crews reach them sooner.'},
   superlook:{name:'Super Lookout',cost:1,cat:'Detect',c:'#6b6bb5',g:'eye',target:'lookout',ex:1,rare:1,note:'ia',text:'Upgrade a Fire Lookout: fire cards within 4 tiles cost 1 less, and new fires there are half as likely.',fact:'A tall tower on high ground can watch a huge stretch of forest.'},
   aid:{name:'Mutual Aid',cost:1,cat:'Detect',c:'#6b6bb5',g:'cards',target:'none',text:'Draw 3 cards.',fact:'Canada\'s provinces share crews and aircraft through a national centre, CIFFC [16].'},
   brief:{name:'Emergency Funding',cost:0,cat:'Detect',c:'#6b6bb5',g:'bolt',target:'none',ex:1,text:'+3 budget this turn. Draw 1.',fact:'Big fire seasons often need money beyond the planned budget.'},
   // ---- Air attack ----
-  heli:{name:'Helitack Bucket',cost:1,cat:'Suppress',air:1,c:'#3b7fc4',g:'plane',target:'fire',note:'bomber',text:'Cut a fire by 1 and draw 1. Free within 3 km of a lake.',fact:'Helicopters with a bucket on a long line dip water from lakes and ponds right next to a fire.'},
+  heli:{name:'Helitack Bucket',cost:1,cat:'Suppress',air:1,c:'#3b7fc4',g:'heli',target:'fire',note:'heli',text:'Cut a fire by 1 and draw 1. Free within 3 km of a lake.',fact:'Helicopters with a bucket on a long line dip water from lakes and ponds right next to a fire.'},
   birddog:{name:'Bird Dog Plane',cost:0,cat:'Detect',air:1,c:'#3b7fc4',g:'plane',target:'none',ex:1,text:'Your next aircraft card this turn costs 0. Draw 1.',fact:'A small lead plane, the "bird dog", guides water bombers onto the right line.'},
   // ---- Crews ----
-  hotshot:{name:'Hotshot Crew',cost:2,cat:'Suppress',crew:1,c:'#c0563a',g:'shovel',target:'crewpost',note:'ia',text:'Cut a fire by 3 (crown by 2), then stay deployed. Or station it. Marches to fire.',fact:'Elite initial-attack crews are flown or driven to the hardest parts of a fire.'},
+  hotshot:{name:'Hotshot Crew',cost:2,cat:'Suppress',crew:1,c:'#c0563a',g:'shovel',target:'crewpost',note:'ia',text:'Station on a tile without fire. Each turn it marches toward the nearest fire and cuts it by 3 (crown fire by 2).',fact:'Elite initial-attack crews are flown or driven to the hardest parts of a fire.'},
   handline:{name:'Hand Line',cost:0,cat:'Suppress',crew:1,c:'#c0563a',g:'shovel',target:'crewfire',text:'Cut a fire next to a stationed crew or patrol by 1. Draw 1.',fact:'A hand line is a fireguard dug with hand tools down to mineral soil.'},
   // ---- Fuel and burning ----
   drone:{name:'Ignition Drone',cost:1,cat:'Prevent',c:'#d9822b',g:'flame',target:'unburned',note:'rxburn',text:'Burn the forest floor on 1 tile, with half the escape risk. Draw 1.',fact:'Drones that drop small ignition spheres let crews light burns precisely and safely.'},
@@ -170,7 +175,7 @@ const CARDS = {
   sat:{name:'Satellite Hotspots',cost:1,cat:'Detect',c:'#6b6bb5',g:'eye',target:'none',text:'Draw 2. If any fire is burning, gain 1 budget.',fact:'Satellites detect the heat of new fires several times a day.'},
   dispatch:{name:'Dispatch Desk',cost:0,cat:'Detect',c:'#6b6bb5',g:'cards',target:'none',text:'Discard your hand, then draw that many cards plus 1.',fact:'Fire dispatchers juggle crews, aircraft and new fire reports all day.'},
   // ---- Community ----
-  volunteer:{name:'Volunteer Firefighters',cost:1,cat:'Community',c:'#c9a227',g:'house',target:'none',note:'firesmart',text:'Gain 5 Preparedness, and 5 more if a crew or patrol is near a community.',fact:'Many small northern communities rely on volunteer fire departments.'},
+  volunteer:{name:'Volunteer Firefighters',cost:1,cat:'Community',c:'#c9a227',g:'house',target:'none',note:'firesmart',text:'Cut every fire within 2 tiles of a community by 1.',fact:'Many small northern communities rely on volunteer fire departments.'},
   shelter:{name:'Clean-Air Shelters',cost:1,cat:'Community',c:'#c9a227',g:'shield',target:'none',ex:1,note:'smoke',text:'Smoke costs no HP this turn.',fact:'Clean-air shelters with filtered air protect people during long smoke events.'},
   // ---- Plans: stay in play until the end of the year ----
   airboss:{name:'Air Attack Officer',cost:2,cat:'Plan',air:1,c:'#3b7fc4',g:'plane',target:'none',plan:1,rare:1,note:'bomber',text:'Plan: aircraft cards cost 1 less for the rest of the year.',fact:'An air attack officer circles above a fire and directs all the aircraft.'},
@@ -181,19 +186,19 @@ const CARDS = {
   mosaic:{name:'Mosaic Planning',cost:1,cat:'Plan',c:'#4f9a4a',g:'leaf',target:'none',plan:1,note:'mosaic',text:'Plan: whenever you play a Prevent card on a tile, draw 1.',fact:'Planned burns and natural fires together make a patchwork of young and old forest.'},
   model:{name:'Forecast Model',cost:1,cat:'Plan',c:'#6b6bb5',g:'bolt',target:'none',plan:1,text:'Plan: draw 1 extra card every turn for the rest of the year.',fact:'Fire behaviour models predict where a fire will run tomorrow.'},
   ics:{name:'Incident Command',cost:2,cat:'Plan',c:'#6b6bb5',g:'cards',target:'none',plan:1,rare:1,text:'Plan: every 3rd card you play in a turn gives 1 budget.',fact:'The incident command system lets many agencies work as one team.'},
-  eplan:{name:'Emergency Plan',cost:2,cat:'Plan',c:'#c9a227',g:'shield',target:'none',plan:1,rare:1,text:'Plan: Preparedness is kept between turns for the rest of the year.',fact:'Communities with practised emergency plans recover faster from fire.'}
+  eplan:{name:'Emergency Plan',cost:2,cat:'Plan',c:'#c9a227',g:'shield',target:'none',plan:1,rare:1,text:'Plan: fire that reaches a community costs half the HP for the rest of the year.',fact:'Communities with practised emergency plans recover faster from fire.'}
 };
 // Winter training upgrades: the card costs 1 less (if it costs anything) AND gets stronger. Cards not listed draw 1 extra card.
 const UPGRADES = {
-  crew:'Trained: cuts 1 more, and a stationed crew starts Experienced.',
-  hotshot:'Trained: cuts 1 more, and the crew starts Veteran.',
+  crew:'Trained: the crew starts Experienced (cuts 1 more and marches 2 tiles a turn).',
+  hotshot:'Trained: the crew starts Veteran (cuts 2 more and marches 3 tiles a turn).',
   patrol:'Trained: catches 2 new fires per turn.',
   bomber:'Trained: the 8 tiles around it cool by 2, not 1.',
   rx:'Trained: safe up to High danger.',
   brk:'Trained: the break is 3 tiles long.',
   retard:'Trained: lasts 3 turns.',
   burnout:'Trained: no spot-fire risk.',
-  evac:'Trained: +4 more Preparedness.',
+  evac:'Trained: smoke costs no HP this turn either.',
   heli:'Trained: cuts 2.'
 };
 const UPGRADE_DEFAULT = 'Trained: also draws 1 card.';

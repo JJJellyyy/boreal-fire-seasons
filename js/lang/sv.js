@@ -513,7 +513,27 @@ I18N.sv = {
 "Starting deck": "Startlek",
 "Only made by other cards": "Skapas bara av andra kort",
 "It also costs 1 less.": "Det kostar också 1 mindre.",
-"All cards": "Alla kort"
+"All cards": "Alla kort",
+"This fire: {f} ({a}) → {g} ({b}).": "Den här branden: {f} ({a}) → {g} ({b}).",
+"out": "släckt",
+"Crown fires are cut 1 less, so this card does nothing here.": "Kronbränder dämpas 1 mindre, så det här kortet gör ingenting här.",
+"Station a {c} here for the rest of the game (the card leaves your deck for good). Each turn it marches toward the nearest fire and cuts it by {n} (crown fire by {m}).": "Stationera ett {c} här resten av spelet (kortet lämnar din lek för gott). Varje tur går det mot närmaste brand och dämpar den med {n} (kronbrand med {m}).",
+"It also cools {n} burning tile(s) nearby.": "Det kyler också {n} brinnande ruta/rutor i närheten.",
+"Evacuation plan in place: fire reaching a community costs no HP this turn.": "Evakueringsplan klar: brand som når ett samhälle kostar inga HP den här turen.",
+"Volunteer firefighters knock down {n} fire(s) near communities.": "Frivilliga brandmän dämpar {n} brand/bränder nära samhällen.",
+"Evacuation plan: fire reaching a community costs no HP this turn.": "Evakueringsplan: brand som når ett samhälle kostar inga HP den här turen.",
+"Evacuation plan": "Evakueringsplan",
+"Fire levels on the map": "Brandnivåer på kartan",
+"Crown fires are cut 1 less by every card and crew.": "Kronbränder dämpas 1 mindre av varje kort och lag.",
+"Fire levels: 1 is low intensity (a surface fire), 2 is high intensity, 3 is a crown fire in the treetops. Crown fires are cut 1 less by every card and crew. More fuel means stronger fires and more embers.": "Brandnivåer: 1 är låg intensitet (en markbrand), 2 är hög intensitet, 3 är en kronbrand i trädtopparna. Kronbränder dämpas 1 mindre av varje kort och lag. Mer bränsle betyder starkare bränder och mer glöd.",
+"Ground crews never go onto the flames: they set up camp <b>next to</b> a fire. Tiles you can use are <b>outlined in yellow</b>. Click a tile right beside the burning one. When the turn ends, the crew marches onto the fire and cuts it.": "Marklag går aldrig in i lågorna: de slår läger <b>bredvid</b> en brand. Rutor du kan använda har <b>gul kant</b>. Klicka på en ruta precis bredvid den som brinner. När turen slutar går laget in på branden och dämpar den.",
+"Low intensity": "Låg intensitet",
+"High intensity": "Hög intensitet",
+"Crown fire": "Kronbrand",
+"No fire": "Ingen brand",
+"Trained: the crew starts Experienced (cuts 1 more and marches 2 tiles a turn).": "Utbildad: laget börjar som Erfaret (dämpar 1 till och går 2 rutor per tur).",
+"Trained: the crew starts Veteran (cuts 2 more and marches 3 tiles a turn).": "Utbildad: laget börjar som Veteran (dämpar 2 till och går 3 rutor per tur).",
+"Trained: smoke costs no HP this turn either.": "Utbildad: inte heller rök kostar HP den här turen."
 },
 "cards": {
 "patrol": [
@@ -523,7 +543,7 @@ I18N.sv = {
 ],
 "crew": [
 "Brandlag",
-"Sänk en brand med 2 (kronbrand med 1). Eller placera det: det marscherar 1 ruta per tur mot branden.",
+"Stationera på en ruta utan brand. Varje tur går det 1 ruta mot närmaste brand och dämpar den med 2 (kronbrand med 1).",
 "Lagen gräver brandgator ner till bar mineraljord runt en brand och placeras ofta ut i förväg där bränder väntas."
 ],
 "bomber": [
@@ -543,7 +563,7 @@ I18N.sv = {
 ],
 "rx": [
 "Planerad bränning",
-"Bränn undervegetationen på rutan och liknande grannar: aldrig mer kronbrand. Säker vid låg/måttlig risk.",
+"Bränn undervegetationen på den här rutan och likadana grannrutor: de kan aldrig bli en kronbrand. Säkert vid låg/måttlig risk.",
 ""
 ],
 "burnout": [
@@ -573,7 +593,7 @@ I18N.sv = {
 ],
 "evac": [
 "Evakueringsplan",
-"Få 8 beredskap: den tar upp skada den här turen.",
+"Den här turen kostar brand som når ett samhälle inga HP.",
 "Larm, fria vägar och inövade planer håller människor säkra när branden kommer nära."
 ],
 "sprink": [
@@ -604,7 +624,7 @@ I18N.sv = {
 "heli": [
 "Helikopterhink",
 "Sänk en brand med 1 och dra 1. Gratis inom 3 km från en sjö.",
-"Helikoptrar med en hink i en lång lina hämtar vatten från sjöar och dammar alldeles intill branden."
+"Helikoptrar med en hink i en lång lina hämtar vatten ur sjöar och dammar alldeles intill branden."
 ],
 "birddog": [
 "Ledflygplan",
@@ -613,7 +633,7 @@ I18N.sv = {
 ],
 "hotshot": [
 "Elitlag",
-"Sänk en brand med 3 (kronbrand med 2) och stanna kvar. Eller placera det. Marscherar mot brand.",
+"Stationera på en ruta utan brand. Varje tur går det mot närmaste brand och dämpar den med 3 (kronbrand med 2).",
 "Elitlag för första insats flygs eller körs till de svåraste delarna av en brand."
 ],
 "handline": [
@@ -643,7 +663,7 @@ I18N.sv = {
 ],
 "volunteer": [
 "Frivilliga brandmän",
-"Få 5 beredskap, och 5 till om ett lag eller en patrull är nära ett samhälle.",
+"Dämpa varje brand inom 2 rutor från ett samhälle med 1.",
 "Många små samhällen i norr förlitar sig på frivilliga brandkårer."
 ],
 "shelter": [
@@ -693,7 +713,7 @@ I18N.sv = {
 ],
 "eplan": [
 "Krisplan",
-"Plan: beredskap sparas mellan turerna resten av året.",
+"Plan: brand som når ett samhälle kostar halva HP resten av året.",
 "Samhällen med inövade krisplaner återhämtar sig snabbare efter brand."
 ]
 },
@@ -950,12 +970,17 @@ I18N.sv = {
 "Marklag",
 "Skogsbrandmän angriper brandens kant med handverktyg, pumpar och slangar. De skrapar en brandgata ner till bar mineraljord, så att elden inte har något kvar att bränna när den når linjen [20]. Lag kan säkert bekämpa markbränder men inte kronbränder, och varje lag arbetar enligt LCES: utkikar, kommunikation, flyktvägar och säkerhetszoner [19]. I det här spelet stannar ett stationerat lag för gott och går varje tur mot närmaste brand.",
 "Ett lag skrapar en brandgata ner till bar jord. Markbranden når den och slocknar."
+],
+"heli": [
+"Helikopterbekämpning",
+"Helikopterbekämpning betyder att bekämpa brand från helikoptrar. En helikopter bär en hink i en lång lina, fyller den i en sjö eller damm nära branden och släpper vattnet precis på brandens kant, i nära samarbete med brandmännen på marken [21][22]. En hink rymmer mycket mindre än ett vattenbombarplan, ungefär 700 till 2 600 liter beroende på helikoptern [21], men en nära vattenkälla ger många snabba fällningar. Helikoptrar flyger också brandmän och utrustning till avlägsna bränder [22]. I det här spelet dämpar Helikopterhinken en brand med 1 och är gratis inom 3 km från en sjö.",
+"Helikoptern doppar hinken i sjön, bär den över branden och släpper vattnet."
 ]
 },
 "howto": [
 [
 "Mål",
-"Överlev så många säsonger du kan. Ett år har fyra säsonger på en tur var: vårplanering (inga bränder startar), försommar, högsommar och sensommar, och sedan ett vinterbokslut. Från år 2 är varannan säsong en boss. Efter varje brandsäsong lägger du till ett kort i leken, så leken växer till en strategi: flygbekämpning, brandlag, planerade bränningar, information eller samhällsberedskap. Det du bränner eller röjer formar skogen i många år framåt."
+"Överlev så många säsonger du kan. Ett år har fyra säsonger på en tur var: vårplanering (inga bränder startar), försommar, högsommar och sensommar, och sedan ett vinterbokslut. Från år 2 är varannan säsong en boss. Efter varje brandsäsong lägger du till ett kort i leken, så leken växer till en strategi: flygbekämpning, brandlag, planerade bränningar, information eller skydd av samhällen. Det du bränner eller röjer formar skogen i många år framåt."
 ],
 [
 "HP",
@@ -984,6 +1009,14 @@ I18N.sv = {
 [
 "Spela ett kort",
 "Klicka på ett kort och sedan på en markerad ruta. Det färgade området visar vad det träffar. Bekräfta med Enter, knappen Bekräfta eller genom att klicka på rutan igen. Rör dig med WASD eller piltangenterna, dra för att panorera och scrolla för att zooma."
+],
+[
+"Brandnivåer",
+"Varje brinnande ruta visar sin nivå i en liten ruta. 1 (gul) är en markbrand med låg intensitet, 2 (orange) är en brand med hög intensitet och 3 (röd) är en kronbrand, som bara skogar med tillräckligt bränsle kan nå. Kort och lag dämpar en brand med ett antal nivåer, men kronbränder dämpas 1 mindre. Välj ett släckkort och håll över en brand för att se exakt vad den blir."
+],
+[
+"Marklag",
+"Marklag går aldrig in i lågorna: stationera dem på en ruta utan brand, helst bredvid där det brinner eller kommer att brinna. De stannar för gott, går varje tur mot närmaste brand och dämpar den. Deras kort lämnar leken, eftersom laget nu finns på kartan."
 ]
 ],
 "seasons": [

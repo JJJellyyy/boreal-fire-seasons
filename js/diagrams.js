@@ -1587,9 +1587,38 @@ const DIAGRAMS = (() => {
     for (let j = 0; j < 2; j++) { const x = 80 + j * 12 + Math.round(dig * 12), sw = Math.floor(t / 220 + j) % 2; person(c, x, gy, '#f2c230', false, true); R(c, x + 4, gy - 10 + sw * 2, 1, 9, '#8a5a2e'); R(c, x + 3, gy - 2 + sw * 2, 3, 1, '#b8bcc0'); }
     if (out >= 1) check(c, lx + 6, gy - 20);
   }
+
+  // helitack: a helicopter dips its bucket in a lake (it fills), flies over and drops on the fire
+  function heliD(c, t) {
+    begin(c);
+    const p = ph(t, 6400), gy = 84;
+    sky(c, '#8cc6ea', '#e6f2f4', 0, gy);
+    far(c, gy - 16, '#5f8f6e');
+    ground(c, gy, '#5a8a3a', '#3a2a1a');
+    for (let y = gy; y < gy + 8; y++) R(c, 6, y, 56 - (y - gy) * 2, 1, y === gy ? '#8fd0f0' : '#3d82bf');   // the lake
+    for (let i = 0; i < 4; i++) tree(c, 'spruce', 130 + i * 15, gy, 18 + (i * 5) % 7, null, i + 4);
+    const out = ease(seg(p, 0.74, 0.92));
+    if (out < 1) for (let x = 128; x < 186; x += 6) lflame(c, x, gy, Math.round((7 + (x * 3) % 5) * (1 - out)), -0.2, t, x);
+    if (out > 0) smokeCol(c, 156, gy, 4, t, 2);
+    // flight path: hover over the lake, dip, climb, cross, drop, hold
+    const k1 = ease(seg(p, 0.08, 0.2)), dip = Math.sin(Math.PI * seg(p, 0.2, 0.42)), k2 = ease(seg(p, 0.44, 0.66));
+    const hx = Math.round(lerp(lerp(-20, 34, k1), 152, k2)), hy = 18, line = Math.round(30 + dip * 26);
+    const fill = seg(p, 0.28, 0.4), tip = p > 0.68 && p < 0.86, left = tip ? 1 - seg(p, 0.68, 0.84) : fill;
+    // helicopter
+    R(c, hx - 6, hy, 13, 7, '#d8322a'); R(c, hx - 6, hy + 6, 13, 1, '#9a2220'); R(c, hx + 2, hy + 1, 4, 3, '#bfe6ff');
+    R(c, hx - 18, hy + 2, 12, 2, '#c02a24'); R(c, hx - 19, hy - 1, 2, 5, '#c02a24'); R(c, hx - 5, hy + 8, 11, 1, '#3a3a3a');
+    const r = Math.floor(t / 50) % 2; R(c, hx - (r ? 16 : 8), hy - 2, r ? 32 : 16, 1, '#e4e8ea'); R(c, hx, hy - 1, 1, 1, '#3a3a3a');
+    // long line and bucket with its water level
+    R(c, hx, hy + 9, 1, line - 9, '#2a2a2a');
+    const by = hy + line; R(c, hx - 4, by, 9, 7, '#f08a24'); R(c, hx - 4, by, 9, 1, '#ffb050');
+    const h = Math.round(left * 5); if (h > 0 && !tip) R(c, hx - 3, by + 6 - h, 7, h, '#5fb0ff');
+    if (dip > 0.85) for (let i = 0; i < 5; i++) R(c, hx - 6 + Math.round(rnd(i + Math.floor(t / 90)) * 12), gy - 1 - Math.round(rnd(i * 7 + Math.floor(t / 90)) * 3), 1, 1, '#ffffff');
+    if (tip) for (let y = by + 7; y < gy; y += 2) for (let i = 0; i < 4; i++) if (rnd(y * 13 + i + Math.floor(t / 60)) < 0.7) R(c, hx - 4 + Math.round(rnd(y + i * 31 + Math.floor(t / 60)) * 9) + Math.round((y - by) * 0.1), y, 1, 2, i % 2 ? '#bfe6ff' : '#5fb0ff');
+    if (out >= 1) check(c, 156, gy - 26);
+  }
   return {
     fwi, wind, spot, lightning, human, crown, rxburn, regrowth, fuel, zombie, pyrocb, heat, drought,
-    arson, aspen: aspenD, crew: crewD, smoke, firesmart, bomber, ia, climate, mosaic, peat,
+    arson, aspen: aspenD, crew: crewD, heli: heliD, smoke, firesmart, bomber, ia, climate, mosaic, peat,
     f_spruce, f_pine, f_aspen, f_peat, f_grass
   };
 })();

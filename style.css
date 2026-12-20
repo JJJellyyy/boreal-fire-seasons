@@ -203,3 +203,5 @@ body.ov #piles{white-space:normal;line-height:1.05}.card h4.long{font-size:18px}
 .notenav{display:flex;gap:8px;align-items:center;margin-left:auto}
 .sndset{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;align-items:center;margin:6px 0}
 .diffs button.locked,.pick.locked{opacity:.55;cursor:not-allowed;filter:grayscale(.6)}
+.firelv{margin-top:8px;font-size:.92em;line-height:1.35}.firelv .fl{display:inline-block;min-width:16px;text-align:center;border:2px solid;background:#1a0e08;padding:0 2px;line-height:1.1}
+.firelv .fl1{color:#ffd23f;border-color:#ffd23f}.firelv .fl2{color:#ff8a2a;border-color:#ff8a2a}.firelv .fl3{color:#ff3a2a;border-color:#ff3a2a}
