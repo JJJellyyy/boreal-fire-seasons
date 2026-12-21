@@ -21,7 +21,7 @@ function setLang(code) {
 }
 function applyLang() {
   document.documentElement.lang = LANG === 'zh' ? 'zh-Hans' : LANG;
-  document.documentElement.classList.toggle('cjk', LANG === 'zh');
+  document.documentElement.classList.toggle('cjk', LANG === 'zh'); document.documentElement.classList.toggle('cyr', LANG === 'ru');   // VT323 has no Cyrillic: Russian falls back to PT Sans Narrow, a compact font made for Cyrillic
   const d = I18N[LANG];
   // static page text: <el data-t>English</el> and title/aria-label via data-tt
   const page = () => {

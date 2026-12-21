@@ -111,7 +111,10 @@ function igniteChance(t, kind) {
   if (!burnable(t)) return 0;
   if (S.forceIgnite || kind === 'arson') return 1;   // an arsonist does not give up: only a patrol stops these
   const w = season().plan && S.preview ? S.preview.w : S.weather;
-  let c = (kind === 'lightning' ? 0.45 : 0.6) * DRY[w.fwi] * Math.max(.5, flam(t)) + 0.1;
+  // the marker says a strike or a careless spark WILL land here; the chance is whether the fuel on the ground catches.
+  // Less fuel (young stand, prescribed burn, fuel break) or wetter fuel means a lower chance
+  const fuelK = t.type === 'town' ? .8 : Math.min(1, .15 + .17 * t.fuel) * (t.rxd > 0 ? .5 : 1);
+  let c = (kind === 'lightning' ? 0.5 : 0.65) * DRY[w.fwi] * Math.max(.3, flam(t)) * fuelK + 0.04;
   if (kind === 'lightning' && has('lightres')) c *= .75;
   if (superNear(t)) c *= .5;   // a super lookout spots smoke within minutes: most new starts are caught
   return clamp(c, 0, 1);
@@ -605,7 +608,24 @@ function impactOf(k, t) {
   }
   return null;
 }
+// ignition chance on the marker tiles a fuel card touches, before and after playing it (for the play preview)
+function markerChanceAfter(card, t) {
+  const k = card.k, area = areaOf(k, t, S.orient, card.up), out = [];
+  if (!['rx', 'brk', 'retard', 'sprink', 'peat', 'smart'].includes(k)) return out;
+  for (const m of S.markers) {
+    const n = area.find(a => a.x === m.x && a.y === m.y); if (!n || m.kind === 'arson') continue;
+    const before = igniteChance(n, m.kind), keep = { type: n.type, fuel: n.fuel, rxd: n.rxd, retard: n.retard, wetS: n.wetS, wet: n.wet, prot: n.prot };
+    if (k === 'rx') { n.rxd = 4; n.fuel = Math.min(n.fuel, 1); } else if (k === 'brk') { n.type = 'brk'; n.fuel = 0; } else if (k === 'retard') n.retard = 2;
+    else if (k === 'sprink') n.wetS = 1; else if (k === 'peat') n.wet = 5; else n.prot = 1;
+    const after = igniteChance(n, m.kind); Object.assign(n, keep); out.push([before, after]);
+  }
+  return out;
+}
 function describePlay(card, t) {
+  const base = describePlay0(card, t), mc = t && t.x !== undefined ? markerChanceAfter(card, t) : [];
+  return base + mc.map(([a, b]) => ' ' + T('Ignition marker here: chance it catches {a}% → {b}%.', { a: Math.round(a * 100), b: Math.round(b * 100) })).join('');
+}
+function describePlay0(card, t) {
   const k = card.k, d = CARDS[k], a = areaOf(k, t);
   switch (k) {
     case 'crew': case 'hotshot': return T('Station a {c} here for the rest of the game (the card leaves your deck for good). Each turn it marches toward the nearest fire and cuts it by {n} (crown fire by {m}).', { c: d.name, n: k === 'hotshot' ? 3 : 2, m: k === 'hotshot' ? 2 : 1 });

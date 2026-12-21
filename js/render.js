@@ -306,8 +306,10 @@ const RENDER = (() => {
       wx.drawImage(img, ox + 7, oy + TH - 18 - (on ? 1 : 0));
       if (m.kind === 'human') { P(wx, ox + 18, oy + TH - 6, 6, 1, '#6a4a2a'); P(wx, ox + 19, oy + TH - 9 - on, 4, 3, '#ff7a1a'); P(wx, ox + 20, oy + TH - 10 - on, 2, 2, '#ffd23f'); }
     }
-    P(wx, ox + 28, oy + 4, 9, 17, '#222'); const hh = Math.max(1, Math.round(15 * ch));
-    P(wx, ox + 29, oy + 5 + 15 - hh, 7, hh, ch > .6 ? '#e0322a' : ch > .35 ? '#f08a24' : '#f2c230');
+    // chance that the strike or spark actually catches in the fuel here, as a number (it drops after a prescribed burn, fuel break, ...)
+    const pc = Math.round(ch * 100), col = ch > .6 ? '#e0322a' : ch > .35 ? '#f08a24' : ch > .15 ? '#f2c230' : '#8fe08a', s = String(Math.min(99, pc));
+    const w = s.length * 4 + 5; P(wx, ox + TW - w - 2, oy + TH - 10, w + 1, 8, '#111'); P(wx, ox + TW - w - 1, oy + TH - 9, w - 1, 6, '#2a2a2a');
+    [...s].forEach((d, i) => digit(ox + TW - w + i * 4, oy + TH - 8, +d, col)); P(wx, ox + TW - 5, oy + TH - 8, 1, 1, col); P(wx, ox + TW - 3, oy + TH - 4, 1, 1, col); P(wx, ox + TW - 4, oy + TH - 7, 1, 3, col);   // tiny % sign
     if (on) { wx.strokeStyle = m.kind === 'lightning' ? '#ffe066' : '#ff7a1a'; wx.lineWidth = 1; wx.strokeRect(ox + .5, oy + .5, TW - 1, TH - 1); }
   }
   function drawSelection(time, ui) {
@@ -464,7 +466,7 @@ const RENDER = (() => {
     for (const k of [q, (q + .5) % 1]) { wx.globalAlpha = .7 * (1 - k); wx.strokeStyle = '#8fe0ff'; wx.beginPath(); wx.ellipse(x + 4, top - 26, 6 + k * TW * 2.2, 3 + k * TH * 1.4, 0, Math.PI * 1.05, Math.PI * 1.95); wx.stroke(); }
     wx.globalAlpha = 1;
   }
-  const DIG = { 1: ['010', '110', '010', '010', '111'], 2: ['110', '001', '010', '100', '111'], 3: ['110', '001', '010', '001', '110'] };
+  const DIG = { 0: ['111', '101', '101', '101', '111'], 1: ['010', '110', '010', '010', '111'], 2: ['110', '001', '010', '100', '111'], 3: ['110', '001', '010', '001', '110'], 4: ['101', '101', '111', '001', '001'], 5: ['111', '100', '110', '001', '110'], 6: ['011', '100', '111', '101', '111'], 7: ['111', '001', '010', '010', '010'], 8: ['111', '101', '111', '101', '111'], 9: ['111', '101', '111', '001', '110'] };
   function digit(x, y, n, col) { (DIG[n] || []).forEach((r, j) => { for (let i = 0; i < 3; i++) if (r[i] === '1') P(wx, x + i, y + j, 1, 1, col); }); }   // tiny 3x5 pixel digits
   function drawWalkie(x, y, now, seed = 0) {   // little handheld radio that blinks green, with a crackle of signal
     x = Math.round(x); y = Math.round(y);

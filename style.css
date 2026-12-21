@@ -1,6 +1,8 @@
 :root{color-scheme:dark;--bg:#0d1a14;--panel:#16291f;--panel2:#1e3628;--line:#2f4d3b;--ink:#e9efe6;--mute:#b4c6b8;--fire:#ff7a1a;--ember:#ffd23f;--water:#5fb4ff;--px:"VT323",monospace}
 html.cjk{--px:"VT323","Noto Sans SC","Microsoft YaHei","PingFang SC","Hiragino Sans GB",sans-serif}
 html.cjk body{font-size:18px;line-height:1.35}
+html.cyr{--px:"VT323","PT Sans Narrow",sans-serif}
+html.cyr body{font-size:16px;line-height:1.25}
 .langpick select{font:inherit;background:var(--panel2);color:var(--ink);border:2px solid var(--line);padding:2px 6px;margin-left:6px}
 .langpick{margin:6px 0}
 *{box-sizing:border-box;min-width:0}
