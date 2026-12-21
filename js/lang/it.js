@@ -384,6 +384,13 @@ I18N.it = {
 "The flash drought dries the peat so far down that it starts smouldering on its own.": "La siccità lampo secca la torba così a fondo che inizia a covare da sola.",
 "The arsonist strikes before dawn: a fire is already burning near a community, and more are coming.": "Il piromane colpisce prima dell'alba: un incendio brucia già vicino a una comunità, e altri arriveranno.",
 "A crown fire is already running in heavy spruce. If the fires reach strength {n}, they build their own thunderstorm.": "Un incendio di chioma corre già in un fitto bosco di abeti. Se gli incendi raggiungono forza {n}, creano il loro temporale.",
+"The province lends you a Water Bomber for this turn (first summer only).": "La provincia ti presta un aereo antincendio per questo turno (solo nella prima estate).",
+"Rewetted peat has dried out again on {n} tile(s). Rewet it to protect it.": "La torbiera riumidificata si è di nuovo seccata su {n} casella/e. Riumidificala per proteggerla.",
+"Rewets {n} peat tile(s): they cannot burn at all for 5 years.": "Riumidifica {n} casella/e di torbiera: non possono bruciare affatto per 5 anni.",
+"First summer: every turn you get a Water Bomber on loan, ready to use that same turn.": "Prima estate: ogni turno ricevi un aereo antincendio in prestito, pronto da usare nello stesso turno.",
+"Ignition markers appear on the map when summer starts. Nothing can start a fire before you end that first summer turn.": "I segnalini di innesco compaiono sulla mappa quando inizia l'estate. Nessun incendio può partire prima della fine di quel primo turno estivo.",
+"on loan": "in prestito",
+"Rewetted: cannot burn for {n} more year(s).": "Riumidificata: non può bruciare per altri {n} anno/i.",
 "Station a Ground Crew here until winter. Each turn it marches 1 tile toward the nearest fire and fights it. Keep an escape route: water, burned ground or a lookout.": "Schiera qui una squadra a terra fino all'inverno. Ogni turno avanza di 1 casella verso l'incendio più vicino e lo combatte. Tieni libera una via di fuga: acqua, terreno bruciato o una torretta di avvistamento.",
 "Ground patrol until winter: puts out 1 new fire per turn in the highlighted 3×3 area.": "Pattuglia fino all'inverno: spegne 1 nuovo incendio per turno nell'area 3×3 evidenziata.",
 "A ground crew is stationed here until winter. Each turn it marches toward the nearest fire and fights it.": "Una squadra a terra è schierata qui fino all'inverno. Ogni turno avanza verso l'incendio più vicino e lo combatte.",
@@ -536,6 +543,11 @@ I18N.it = {
 "Trained: smoke costs no HP this turn either.": "Addestrata: anche il fumo non costa PS in questo turno."
 },
 "cards": {
+"peat": [
+"Riumidifica la torbiera",
+"Questa torba e quella intorno diventano difficili da bruciare per sempre.",
+""
+],
 "patrol": [
 "Pattuglia a terra",
 "Pattuglia un'area 3×3. Lì spegne 1 nuovo incendio per turno.",
@@ -574,11 +586,6 @@ I18N.it = {
 "aspen": [
 "Pianta pioppi",
 "Trasforma ricrescita, terreno bruciato o una fascia tagliafuoco in giovani pioppi.",
-""
-],
-"peat": [
-"Riumidifica la torbiera",
-"Questa torba e quella intorno diventano difficili da bruciare per sempre.",
 ""
 ],
 "edu": [

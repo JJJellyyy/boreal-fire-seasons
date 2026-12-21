@@ -397,6 +397,13 @@ I18N.zh = {
 "Patrol on duty for good": "巡逻队永久值勤",
 "Patrol on duty until winter": "巡逻队值勤到冬季",
 "Dry peat starts to smoulder!": "干燥的泥炭开始阴燃！",
+"The province lends you a Water Bomber for this turn (first summer only).": "省政府本回合借给你一架灭火飞机（仅限第一个夏季）。",
+"Rewetted peat has dried out again on {n} tile(s). Rewet it to protect it.": "有 {n} 格重新湿润的泥炭地又变干了。再次湿润它来保护它。",
+"Rewets {n} peat tile(s): they cannot burn at all for 5 years.": "重新湿润 {n} 格泥炭地：它们在 5 年内完全不会燃烧。",
+"First summer: every turn you get a Water Bomber on loan, ready to use that same turn.": "第一个夏季：每回合你都会借到一架灭火飞机，当回合即可使用。",
+"Ignition markers appear on the map when summer starts. Nothing can start a fire before you end that first summer turn.": "夏季开始时，起火标记才会出现在地图上。在你结束第一个夏季回合之前，不会有火灾发生。",
+"on loan": "借用",
+"Rewetted: cannot burn for {n} more year(s).": "已重新湿润：还有 {n} 年不会燃烧。",
 "PyroCb! {n} touching crown fires made their own thunderstorm: 3 strikes and violent winds.": "火积云！{n} 处相连的树冠火形成了自己的雷暴：3 次雷击和狂风。",
 "The hotshot crew stays on the fire line for good and marches to the next fire.": "精英扑火队永久留在火线上，并向下一处火点行进。",
 "The hotshot crew stays on the fire line until winter and marches to the next fire.": "精英扑火队留在火线上直到冬季，并向下一处火点行进。",
@@ -536,6 +543,11 @@ I18N.zh = {
 "Trained: smoke costs no HP this turn either.": "已培训：本回合烟雾也不扣生命值。"
 },
 "cards": {
+"peat": [
+"泥炭地复湿",
+"这片泥炭及周围的泥炭从此很难燃烧。",
+""
+],
 "patrol": [
 "地面巡逻",
 "巡逻 3×3 区域。每回合在那里扑灭 1 处新火。",
@@ -574,11 +586,6 @@ I18N.zh = {
 "aspen": [
 "种植山杨",
 "把再生地、过火地或防火带变成幼年山杨林。",
-""
-],
-"peat": [
-"泥炭地复湿",
-"这片泥炭及周围的泥炭从此很难燃烧。",
 ""
 ],
 "edu": [

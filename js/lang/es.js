@@ -379,6 +379,13 @@ I18N.es = {
 "Radio check: all crews, do you copy?": "Prueba de radio: a todas las cuadrillas, ¿me recibís?",
 "Loud and clear!": "¡Alto y claro!",
 "Radio network online": "Red de radio en marcha",
+"The province lends you a Water Bomber for this turn (first summer only).": "La provincia te presta un avión cisterna para este turno (solo el primer verano).",
+"Rewetted peat has dried out again on {n} tile(s). Rewet it to protect it.": "La turbera rehumedecida se ha vuelto a secar en {n} casilla(s). Rehumedécela para protegerla.",
+"Rewets {n} peat tile(s): they cannot burn at all for 5 years.": "Rehumedece {n} casilla(s) de turbera: no pueden arder en absoluto durante 5 años.",
+"First summer: every turn you get a Water Bomber on loan, ready to use that same turn.": "Primer verano: cada turno recibes un avión cisterna prestado, listo para usar en ese mismo turno.",
+"Ignition markers appear on the map when summer starts. Nothing can start a fire before you end that first summer turn.": "Los marcadores de ignición aparecen en el mapa cuando empieza el verano. Ningún fuego puede empezar antes de terminar ese primer turno de verano.",
+"on loan": "prestado",
+"Rewetted: cannot burn for {n} more year(s).": "Rehumedecida: no puede arder durante {n} año(s) más.",
 "The building pyroCb cloud throws a dry lightning strike.": "La nube pyroCb que se está formando lanza un rayo seco.",
 "The heat dome settles in: fires flare up and a hot, dry storm starts a new fire.": "Se instala la cúpula de calor: los incendios se avivan y una tormenta seca y caliente provoca un incendio nuevo.",
 "The flash drought dries the peat so far down that it starts smouldering on its own.": "La sequía repentina seca la turba tan a fondo que empieza a arder sin llama por sí sola.",
@@ -536,6 +543,11 @@ I18N.es = {
 "Trained: smoke costs no HP this turn either.": "Mejorada: el humo tampoco cuesta PV este turno."
 },
 "cards": {
+"peat": [
+"Rehumedecer turbera",
+"Esta turba y la turba de alrededor pasan a arder con dificultad para siempre.",
+""
+],
 "patrol": [
 "Patrulla terrestre",
 "Patrulla una zona de 3×3. Apaga allí 1 incendio nuevo por turno.",
@@ -574,11 +586,6 @@ I18N.es = {
 "aspen": [
 "Plantar álamos",
 "Convierte rebrote, terreno quemado o un cortafuegos en álamos jóvenes.",
-""
-],
-"peat": [
-"Rehumedecer turbera",
-"Esta turba y la turba de alrededor pasan a arder con dificultad para siempre.",
 ""
 ],
 "edu": [

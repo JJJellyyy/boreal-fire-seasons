@@ -401,6 +401,13 @@ I18N.sv = {
 "The hotshot crew stays on the fire line for good and marches to the next fire.": "Elitlaget stannar vid brandlinjen för gott och marscherar till nästa brand.",
 "The hotshot crew stays on the fire line until winter and marches to the next fire.": "Elitlaget stannar vid brandlinjen till vintern och marscherar till nästa brand.",
 "You know the basics. A real run gives every year a calm <b>spring planning</b> phase with no fires, a short fire season, a winter review, and a <b>boss fire season</b> every 2 seasons: heat domes, droughts and arsonists. Watch out when crown fires join up: they can build their own thunderstorm. Survive a boss and an expert ally joins you.": "Du kan grunderna. En riktig omgång ger varje år en lugn <b>vårplanering</b> utan bränder, en kort brandsäsong, ett vinterbokslut och en <b>bossbrandsäsong</b> varannan säsong: värmekupoler, torka och mordbrännare. Se upp när kronbränder växer ihop: de kan skapa sitt eget åskväder. Överlev en boss så ansluter en expert.",
+"The province lends you a Water Bomber for this turn (first summer only).": "Provinsen lånar ut ett vattenbombplan till dig för den här rundan (bara första sommaren).",
+"Rewetted peat has dried out again on {n} tile(s). Rewet it to protect it.": "Återvätt torvmark har torkat ut igen på {n} ruta/rutor. Återväta den för att skydda den.",
+"Rewets {n} peat tile(s): they cannot burn at all for 5 years.": "Återväter {n} torvruta/rutor: de kan inte brinna alls på 5 år.",
+"First summer: every turn you get a Water Bomber on loan, ready to use that same turn.": "Första sommaren: varje runda får du ett lånat vattenbombplan som du kan använda samma runda.",
+"Ignition markers appear on the map when summer starts. Nothing can start a fire before you end that first summer turn.": "Antändningsmarkörer visas på kartan när sommaren börjar. Ingen brand kan starta innan du avslutar den första sommarrundan.",
+"on loan": "lånat",
+"Rewetted: cannot burn for {n} more year(s).": "Återvätt: kan inte brinna på {n} år till.",
 "Build a radio tower here, for good. Crews within {n} tiles always get a warning to escape, and patrols there catch 2 fires per turn.": "Bygg ett permanent radiotorn här. Lag inom {n} rutor får alltid en varning i tid att fly, och patruller där fångar 2 bränder per tur.",
 "A radio tower now links every crew and patrol within {n} tiles.": "Ett radiotorn förbinder nu varje lag och patrull inom {n} rutor.",
 "A radio tower stands here: crews within {n} tiles always get an escape warning.": "Här står ett radiotorn: lag inom {n} rutor får alltid en varning att fly.",
@@ -536,6 +543,11 @@ I18N.sv = {
 "Trained: smoke costs no HP this turn either.": "Utbildad: inte heller rök kostar HP den här turen."
 },
 "cards": {
+"peat": [
+"Återväta torvmark",
+"Den här torven och torven runt den blir svårantänd för gott.",
+""
+],
 "patrol": [
 "Markpatrull",
 "Patrullera ett 3×3-område. Släcker 1 ny brand där per tur.",
@@ -574,11 +586,6 @@ I18N.sv = {
 "aspen": [
 "Plantera asp",
 "Gör återväxt, bränd mark eller en brandgata till ung asp.",
-""
-],
-"peat": [
-"Återväta torvmark",
-"Den här torven och torven runt den blir svårantänd för gott.",
 ""
 ],
 "edu": [

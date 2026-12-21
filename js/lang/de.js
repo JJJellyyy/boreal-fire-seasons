@@ -384,6 +384,13 @@ I18N.de = {
 "The flash drought dries the peat so far down that it starts smouldering on its own.": "Die Blitzdürre trocknet das Moor so tief aus, dass es von selbst zu schwelen beginnt.",
 "The arsonist strikes before dawn: a fire is already burning near a community, and more are coming.": "Der Brandstifter schlägt vor Sonnenaufgang zu: Bei einer Gemeinde brennt schon ein Feuer, und es kommen weitere.",
 "A crown fire is already running in heavy spruce. If the fires reach strength {n}, they build their own thunderstorm.": "In dichtem Fichtenwald läuft bereits ein Kronenfeuer. Erreichen die Feuer Stärke {n}, erzeugen sie ihr eigenes Gewitter.",
+"The province lends you a Water Bomber for this turn (first summer only).": "Die Provinz leiht dir für diesen Zug ein Löschflugzeug (nur im ersten Sommer).",
+"Rewetted peat has dried out again on {n} tile(s). Rewet it to protect it.": "Wiedervernässtes Moor ist auf {n} Feld(ern) wieder ausgetrocknet. Vernässe es erneut, um es zu schützen.",
+"Rewets {n} peat tile(s): they cannot burn at all for 5 years.": "Vernässt {n} Moorfeld(er) wieder: Sie können 5 Jahre lang überhaupt nicht brennen.",
+"First summer: every turn you get a Water Bomber on loan, ready to use that same turn.": "Erster Sommer: Jeden Zug bekommst du ein geliehenes Löschflugzeug, das du im selben Zug einsetzen kannst.",
+"Ignition markers appear on the map when summer starts. Nothing can start a fire before you end that first summer turn.": "Zündmarker erscheinen auf der Karte, wenn der Sommer beginnt. Vor dem Ende des ersten Sommerzugs kann kein Feuer entstehen.",
+"on loan": "geliehen",
+"Rewetted: cannot burn for {n} more year(s).": "Wiedervernässt: kann noch {n} Jahr(e) nicht brennen.",
 "Station a Ground Crew here until winter. Each turn it marches 1 tile toward the nearest fire and fights it. Keep an escape route: water, burned ground or a lookout.": "Stationiere hier einen Bodentrupp bis zum Winter. Jeden Zug rückt er 1 Feld auf das nächste Feuer zu und bekämpft es. Halte einen Fluchtweg frei: Wasser, verbrannter Boden oder ein Feuerwachturm.",
 "Ground patrol until winter: puts out 1 new fire per turn in the highlighted 3×3 area.": "Streife bis zum Winter: löscht pro Zug 1 neues Feuer im markierten 3×3-Bereich.",
 "A ground crew is stationed here until winter. Each turn it marches toward the nearest fire and fights it.": "Ein Bodentrupp ist hier bis zum Winter stationiert. Jeden Zug rückt er auf das nächste Feuer zu und bekämpft es.",
@@ -536,6 +543,11 @@ I18N.de = {
 "Trained: smoke costs no HP this turn either.": "Geschult: Auch Rauch kostet diesen Zug keine HP."
 },
 "cards": {
+"peat": [
+"Moor wiedervernässen",
+"Dieses Moor und das Moor ringsum brennen ab jetzt dauerhaft schwer.",
+""
+],
 "patrol": [
 "Bodenstreife",
 "Bestreift einen 3×3-Bereich. Löscht dort pro Zug 1 neues Feuer.",
@@ -574,11 +586,6 @@ I18N.de = {
 "aspen": [
 "Espen pflanzen",
 "Macht aus Nachwuchs, verbranntem Boden oder einer Brandschneise junge Espen.",
-""
-],
-"peat": [
-"Moor wiedervernässen",
-"Dieses Moor und das Moor ringsum brennen ab jetzt dauerhaft schwer.",
 ""
 ],
 "edu": [

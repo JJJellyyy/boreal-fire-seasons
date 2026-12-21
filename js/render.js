@@ -68,7 +68,7 @@ const RENDER = (() => {
     const pk = k === 'winter' ? 'autumn' : k;
     const scorch = t.fire >= 2, ch = charOf(t);
     const add = (img, bx, by, keep) => { if (t.crew && !keep && bx < 22) return; out.push({ img, x: Math.round(ox + bx - img.width / 2), y: Math.round(oy + by - img.height), by: oy + by, t }); };
-    if (t.crew) add(ART.tent(), 11, TH - 3, 1);   // the crew's camp sits on the ground in a small clearing
+    // a crew's tile keeps a small clearing; the tent itself is drawn with the crew (drawCrew), so it never runs ahead of a marching crew
     if (t.tower) { add(ART.tower(), TW / 2, TH - 4); return out; }
     if (t.radioT) return out;   // the radio tower stands in a small clearing (drawn on top, with its animation)   // the lookout stands in a small clearing
     if (t.type === 'spruce' || t.type === 'pine' || t.type === 'peat') {
@@ -480,7 +480,7 @@ const RENDER = (() => {
   function drawCrew(t, now) {
     const ox = tileX(t.x), oy = tileY(t.y), by = oy + TH - 3;
     // a small orange tent and two wildland firefighters in yellow
-    // (the tent is part of the terrain, drawn among the trees in the right depth order)
+    { const tent = ART.tent(); wx.drawImage(tent, Math.round(ox + 11 - tent.width / 2), by - tent.height); }
     for (let j = 0; j < 2; j++) {
       const img = ART.person('#f2c230'), x = ox + 22 + j * 8;
       {
@@ -529,7 +529,7 @@ const RENDER = (() => {
     cur = queue.shift() || null;
     if (!cur) { camT.x = user.x; camT.y = user.y; camT.z = user.z; fast = false; return; }
     batchIdx++;
-    cur.t0 = performance.now(); cur.dur = (cur.type === 'cardplay' && cur.k === 'bomber' ? 7000 : cur.type === 'cardplay' && cur.k === 'heli' ? 6400 : DUR[cur.type] || 1200) * (settings.camera ? 1 : .55);
+    cur.t0 = performance.now(); cur.dur = (cur.type === 'cardplay' && cur.k === 'bomber' ? 7000 : cur.type === 'cardplay' && cur.k === 'heli' ? 6400 : cur.type === 'crewmove' ? 1100 + 600 * Math.max(1, cur.n || 1) : DUR[cur.type] || 1200) * (settings.camera ? 1 : .55);
     if (cur.type === 'hurt') sfx('hurt');
     if (cur.type === 'cardplay' && cur.k === 'crew' && cur.f0) veil.add(cur.x + ',' + cur.y);
     if (cur.type === 'crewlost') sfx('rumble');
@@ -683,16 +683,21 @@ const RENDER = (() => {
         break;
       }
       case 'crewact': if (!e.yl) { e.yl = 1; say(cx + 8, oy - 6, { lightning: 'Whoa, close one! Go!', human: 'Is that a campfire?!', arson: 'Someone lit that on purpose!', spot: 'Spot fire! Move!' }[e.react] || pick(['On it!', 'Smoke ahead, crew!', 'Tools up!'])); } cardPlayCrew(e, p, now, ox, oy, cx, by, true); break;
-      case 'crewmove': {   // a stationed crew marches one tile toward the nearest fire
-        const fx0 = tileX(e.from[0]), fy0 = tileY(e.from[1]), q = Math.min(1, p / .8), img = ART.person('#f2c230');
+      case 'crewmove': {   // a stationed crew marches tile by tile toward the nearest fire, carrying its camp
+        const pts = (e.path || [e.from, [e.x, e.y]]).map(([x, y]) => [tileX(x), tileY(y)]), q = Math.min(1, p / .85), img = ART.person('#f2c230');
+        const at = k => { const f = Math.max(0, Math.min(1, k)) * (pts.length - 1), i = Math.min(pts.length - 2, Math.floor(f)), r = f - i; return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * r, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * r]; };
+        // dotted trail along the tiles they walked
+        wx.strokeStyle = '#ffd23f'; wx.globalAlpha = .6; wx.setLineDash([2, 3]); wx.beginPath(); wx.moveTo(pts[0][0] + TW / 2, pts[0][1] + TH / 2 + 6);
+        for (let k = 0; k <= 20; k++) { if (k / 20 > q) break; const [x, y] = at(k / 20); wx.lineTo(x + TW / 2, y + TH / 2 + 6); }
+        wx.stroke(); wx.setLineDash([]); wx.globalAlpha = 1;
         for (let j = 0; j < 2; j++) {
-          const x = fx0 + 22 + j * 8 + (ox - fx0) * Math.max(0, q - j * .08), y = fy0 + TH - 3 + (oy - fy0) * Math.max(0, q - j * .08);
-          wx.drawImage(img, Math.round(x), Math.round(y) - img.height + (Math.floor(now / 140 + j) % 2 ? -1 : 0)); P(wx, Math.round(x) + 2, Math.round(y) - 15, 5, 1, '#f4f4ee');
+          const [px, py] = at(q - j * .06), x = px + 22 + j * 8, y = py + TH - 3;
+          wx.drawImage(img, Math.round(x), Math.round(y) - img.height + (q < 1 && Math.floor(now / 140 + j) % 2 ? -1 : 0)); P(wx, Math.round(x) + 2, Math.round(y) - 15, 5, 1, '#f4f4ee');
           P(wx, Math.round(x) + 8, Math.round(y) - 13, 1, 10, '#8a5a2e');
+          if (j === 1) P(wx, Math.round(x) - 3, Math.round(y) - 11, 4, 5, '#d0641e');   // the folded tent on the back
           if (q < 1 && Math.floor(now / 90 + j) % 3 === 0) P(wx, Math.round(x) + 1, Math.round(y) - 1, 2, 1, '#c8b890');   // dust from boots
         }
-        // dotted trail from where they set out
-        wx.strokeStyle = '#ffd23f'; wx.globalAlpha = .6; wx.setLineDash([2, 3]); wx.beginPath(); wx.moveTo(tcx(e.from[0]), tcy(e.from[1]) + 6); wx.lineTo(tcx(e.from[0]) + (cx - tcx(e.from[0])) * q, tcy(e.from[1]) + 6 + (tcy(e.y) - tcy(e.from[1])) * q); wx.stroke(); wx.setLineDash([]); wx.globalAlpha = 1;
+        if (q >= 1) { const tent = ART.tent(); wx.drawImage(tent, Math.round(ox + 11 - tent.width / 2), by - tent.height); }   // camp pitched on arrival
         if (!e.sp) { e.sp = 1; say(tcx(e.from[0]) + 8, tileY(e.from[1]) - 6, e.dist <= 1 ? 'Fire ahead! Tools out!' : pick(['Moving up!', 'Marching to the smoke!', 'On our way, keep the escape route open!'])); }
         break;
       }
@@ -1100,9 +1105,10 @@ const RENDER = (() => {
         wx.setLineDash([]); wx.lineWidth = 1;
       }
       // stationed crews: dotted footsteps toward the tile they will march to
-      for (const { from, to } of cpCache) {
-        const x0 = tcx(from.x), y0 = tcy(from.y), x1 = tcx(to.x), y1 = tcy(to.y);
+      for (const { path } of cpCache) for (let s = 1; s < path.length; s++) {   // one row of footsteps per tile they will walk this turn
+        const a = path[s - 1], b = path[s], x0 = tcx(a.x), y0 = tcy(a.y), x1 = tcx(b.x), y1 = tcy(b.y);
         for (let i = 1; i <= 4; i++) { const k = i / 5, on = Math.floor(now / 250) % 5 === i; P(wx, Math.round(x0 + (x1 - x0) * k), Math.round(y0 + (y1 - y0) * k), 2, 2, on ? '#ffffff' : '#f2c230'); }
+        if (s === path.length - 1) { wx.strokeStyle = '#f2c230'; wx.globalAlpha = .7; wx.setLineDash([2, 2]); wx.strokeRect(tileX(b.x) + 3.5, tileY(b.y) + 3.5, TW - 7, TH - 7); wx.setLineDash([]); wx.globalAlpha = 1; }   // where they will camp
       }
     }
     // the boss opening planned for next season: red pulsing target with the boss's icon

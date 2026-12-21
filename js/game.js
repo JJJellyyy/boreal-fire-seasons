@@ -82,7 +82,7 @@ function burnable(t) { return t.fire === 0 && flam(t) > 0 && t.fuel > 0; }
 function nearTown(t, d = 2) { return S.grid.some(o => o.type === 'town' && cheb(o, t) <= d); }
 function genMarkers() {
   const s = season(), m = [];
-  if (s.plan) { S.markers = S.preview ? S.preview.m : []; return; }   // nothing ignites while you plan, but you see what is coming
+  if (s.plan) { S.markers = []; return; }   // nothing ignites while you plan; the first summer turn is rolled now but its markers only show once summer starts
   if (S.preview && S.turn === 1) { S.markers = S.preview.m; S.preview = null; return; }
   const land = S.grid.filter(t => burnable(t) && t.type !== 'town');
   const nt = land.filter(t => nearTown(t));
@@ -120,6 +120,7 @@ function igniteChance(t, kind) {
 // ---------- fire physics ----------
 function flam(t) {
   let f = FT[t.type].flam;
+  if (t.type === 'peat' && t.wet > 0) return 0;   // rewetted peat cannot burn at all until it dries out again (5 years)
   if (t.type === 'peat') { if (S.boss === 'drought') f *= 2; if (has('peatsci')) f *= .5; if (t.wet) f *= .25; }
   if (t.wetS) f *= .3;
   if (t.retard > 0) f *= .15;
@@ -222,10 +223,16 @@ function pyroOutlook() {
 function crewPlan() {
   const fires = S.grid.filter(f => f.fire > 0), out = [];
   if (!fires.length) return out;
-  for (const t of S.grid.filter(t => t.crew && t.fire === 0)) {
-    const goal = fires.slice().sort((a, b) => cheb(a, t) - cheb(b, t))[0];
-    const steps = nbrs(t).filter(n => n.type !== 'water' && n.fire < 3 && !n.crew).sort((a, b) => cheb(a, goal) - cheb(b, goal));
-    if (steps.length && cheb(steps[0], goal) < cheb(t, goal)) out.push({ from: t, to: steps[0] });
+  const taken = new Set(S.grid.filter(t => t.crew));
+  for (const t0 of S.grid.filter(t => t.crew && t.fire === 0)) {
+    const goal = fires.slice().sort((a, b) => cheb(a, t0) - cheb(b, t0))[0], path = [t0];
+    let t = t0;
+    for (let i = crewSteps(t0); i > 0 && t.fire === 0; i--) {   // same multi-step march as crewTurn
+      const steps = nbrs(t).filter(n => n.type !== 'water' && n.fire < 3 && !taken.has(n)).sort((a, b) => cheb(a, goal) - cheb(b, goal));
+      if (!(steps.length && cheb(steps[0], goal) < cheb(t, goal))) break;
+      taken.delete(t); t = steps[0]; taken.add(t); path.push(t);
+    }
+    if (t !== t0) out.push({ from: t0, to: t, path });
   }
   return out;
 }
@@ -352,6 +359,10 @@ function startTurn() {
   S.airFree = 0; S.prevFree = 0; S.playsT = 0; S.noSmoke = 0;
   genMarkers();
   draw(HAND_MAX + (has('remote') ? 1 : 0) + pw('model') + (has('forecaster') && S.weather.fwi >= 3 ? 1 : 0));
+  if (!S.practice && S.year === 1 && season().k === 'summer' && !S.hand.some(c => c.k === 'bomber')) {   // first summer: a Water Bomber on loan in every hand, so a new fire can always be answered
+    S.hand.push({ id: uid++, k: 'bomber', loan: 1 });
+    log(T('The province lends you a Water Bomber for this turn (first summer only).'));
+  }
   bump();
   emit('turnStart', S.turn);
 }
@@ -364,7 +375,7 @@ function draw(n) {
 }
 function endTurn() {
   if (S.over || S.modal || S.await) return;
-  S.discard.push(...S.hand.filter(c => !CARDS[c.k].token)); S.hand = []; S.sel = null; S.pending = null;
+  S.discard.push(...S.hand.filter(c => !CARDS[c.k].token && !c.loan)); S.hand = []; S.sel = null; S.pending = null;
   S.events = [];
   if (season().plan) {   // planning turns: nothing spreads or ignites (zombie fires only smoulder), but stationed crews still march
     crewTurn(); bump(); emit('turnEnd', S.events);
@@ -396,7 +407,10 @@ function endTurn() {
   for (const a of S.events.filter(e => e.type === 'crewact')) {
     const i = S.events.findIndex(e => ['lightning', 'human', 'arson', 'spot'].includes(e.type) && Math.abs(e.x - a.x) <= 1 && Math.abs(e.y - a.y) <= 1);
     if (i < 0) continue;
-    a.react = S.events[i].type; S.events.splice(S.events.indexOf(a), 1); S.events.splice(i + 1, 0, a);
+    const mv = S.events.find(e => e.type === 'crewmove' && e.x === a.x && e.y === a.y);   // a crew that marched in first walks there before it attacks
+    const ig = S.events[i], pair = mv ? [mv, a] : [a]; a.react = ig.type;
+    for (const e of pair) S.events.splice(S.events.indexOf(e), 1);
+    S.events.splice(S.events.indexOf(ig) + 1, 0, ...pair);
   }
   // pyroCb: not a boss but a consequence. When enough crown fire burns in one place, the fire builds its own thunderstorm
   const cl = crownCluster(); S.charge = cl.length;
@@ -466,6 +480,7 @@ function afterReward() {
   else { S.si++; startSeason(); }
 }
 function winterTick() {
+  let dried = 0;
   for (const t of S.grid) {
     if (t.fire > 0) {
       const p = t.type === 'peat' ? (has('peatsci') ? .4 : 1) : (FT[t.type].crown && t.fuel >= 2 ? .3 : 0);
@@ -480,8 +495,10 @@ function winterTick() {
     else if (t.type === 'brk') { t.type = 'grass'; t.age = 0; }
     t.fresh = 0; t.zFresh = 0; t.rxFresh = 0;
     t.fuel = fuelFor(t);
+    if (t.wet > 0 && --t.wet === 0) dried++;
     if (t.rxd > 0) { t.rxd--; if (isForest(t)) t.fuel = Math.min(t.fuel, 1 + (4 - t.rxd)); }   // the understorey grows back after a prescribed burn
   }
+  if (dried) log(T('Rewetted peat has dried out again on {n} tile(s). Rewet it to protect it.', { n: dried }));
   S.energy = 0; S.pw = {};   // plans last one year
   S.hist.push({ y: S.year, wild: S.ys.wild, rx: S.ys.rx, eco: ecosystem().score, doused: S.ys.doused || 0, dmg: S.ys.dmg || 0 }); S.ys = { wild: 0, rx: 0 };
   S.winterOpts = shuffle(['rest', 'train', 'grant', 'council', 'fuel']).slice(0, 2);
@@ -595,6 +612,7 @@ function describePlay(card, t) {
     case 'heli': case 'scoop2': case 'handline': return fireCutText(t, k === 'heli' && card.up ? 2 : 1);
     case 'bomber': return fireCutText(t, 9) + ' ' + T('It also cools {n} burning tile(s) nearby.', { n: a.filter(n => n !== t && n.fire > 0).length });
     case 'rx': { const r = rxRisk(card) * (anchored(t) ? .5 : 1); return T('Prescribed burn on {n} tile(s) of {f}.', { n: a.length, f: lc(FT[t.type].name) }) + ' ' + (r ? T('{p}% chance it escapes in this weather!', { p: Math.round(r * 100) }) : T('Weather is inside the prescription: safe.')); }
+    case 'peat': return T('Rewets {n} peat tile(s): they cannot burn at all for 5 years.', { n: a.length });
     case 'brk': return T('Fuel break across {n} tile(s). Press R to rotate.', { n: a.length });
     case 'retard': return T('Retardant on {n} tiles.', { n: a.length });
     case 'patrol': { const n = S.markers.filter(m => cheb(m, t) <= 1).length; return T('Ground patrol for the rest of the game (the card leaves your deck for good): puts out 1 new fire per turn in the highlighted 3×3 area.') + (n ? ' ' + T('Ignition markers in range now: {n}.', { n }) : ''); }
@@ -629,8 +647,8 @@ function play(card, t) {
     case 'burnout': t.type = 'burned'; t.fuel = 0; t.fresh = 1; S.ys.rx++;
       if (!card.up && rnd() < (S.weather.ws >= 2 ? .3 : .15)) { const c = nbrs(t).filter(burnable); if (c.length) { const n = pick(c); ignite(n, 1); log(T('The burnout threw a spot fire.')); } } break;
     case 'aspen': t.type = 'aspen'; t.origin = 'aspen'; t.age = 0; t.fuel = fuelFor(t); if (has('ecolog')) draw(1); break;
-    case 'peat': for (const n of areaOf(k, t)) n.wet = 1; break;
-    case 'edu': S.markers = S.markers.filter(m => m.kind === 'lightning'); if (S.preview) S.preview.m = S.markers; S.humanMod++; break;
+    case 'peat': for (const n of areaOf(k, t)) { n.wet = 5; n.zombie = 0; } break;
+    case 'edu': S.markers = S.markers.filter(m => m.kind === 'lightning'); if (S.preview) S.preview.m = S.preview.m.filter(m => m.kind === 'lightning'); S.humanMod++; break;
     case 'smart': for (const o of areaOf(k, t)) o.prot = 1; break;
     case 'evac': S.evac = 1; if (card.up) S.noSmoke = 1; log(T('Evacuation plan in place: fire reaching a community costs no HP this turn.')); break;
     case 'sprink': for (const n of areaOf(k, t)) n.wetS = 1; break;
@@ -645,7 +663,7 @@ function play(card, t) {
     case 'drone': if (rnd() < rxRisk(card) * .5) { t.fire = Math.min(2, capFor(t)); fx.escaped = 1; log(T('The drone burn escaped in dry weather!')); } else { underburn(t); S.ys.rx++; } draw(1); break;
     case 'fuelmap': S.prevFree = 1; draw(1); break;
     case 'sat': draw(2); if (S.grid.some(o => o.fire > 0)) S.energy++; break;
-    case 'dispatch': { const n = S.hand.length; S.discard.push(...S.hand.filter(c => !CARDS[c.k].token)); S.hand = []; draw(n + 1); break; }
+    case 'dispatch': { const n = S.hand.length; S.discard.push(...S.hand.filter(c => !CARDS[c.k].token && !c.loan)); S.hand = []; draw(n + 1); break; }
     case 'volunteer': { let n = 0; for (const o of S.grid) if (o.fire > 0 && S.grid.some(tw => tw.type === 'town' && cheb(tw, o) <= 2)) { cut(o, 1); n++; } log(T('Volunteer firefighters knock down {n} fire(s) near communities.', { n })); break; }
     case 'shelter': S.noSmoke = 1; log(T('Clean-air shelters open: smoke will not cost HP this turn.')); break;
     case 'patrol': t.patrol = 1; t.pyr = 0; t.patrolUp = card.up ? 1 : 0; log(T('A ground patrol starts walking its beat. It stays for good.')); break;
@@ -658,7 +676,7 @@ function play(card, t) {
   S.playsT = (S.playsT || 0) + 1; if (pw('ics') && S.playsT % 3 === 0) { S.energy += pw('ics'); log(T('Incident Command: +1 budget.')); }
   if (k === 'bomber' && pw('shuttle')) for (let i = 0; i < pw('shuttle'); i++) S.hand.push({ id: uid++, k: 'scoop2' });
   if ((fx.station || k === 'patrol') && !S.practice) S.deck = S.deck.filter(c => c.id !== card.id);   // growing-region mode: the card becomes a permanent unit and leaves your deck
-  else if (!def.token) (def.ex || def.plan || fx.station ? S.exhaust : S.discard).push(card);
+  else if (!def.token && !card.loan) (def.ex || def.plan || fx.station ? S.exhaust : S.discard).push(card);
   if (k === 'rx') note('mosaic');
   bump();
   emit('played', fx);
@@ -686,13 +704,13 @@ function crewTurn() {
     if (t.fire === 0) {
       const fires = S.grid.filter(f => f.fire > 0);   // crews head for the nearest fire anywhere on the map
       if (fires.length) {
-        const goal = fires.sort((a, b) => cheb(a, t) - cheb(b, t))[0], from = [t.x, t.y];
+        const goal = fires.sort((a, b) => cheb(a, t) - cheb(b, t))[0], from = [t.x, t.y], path = [from];
         for (let i = crewSteps(t); i > 0 && t.fire === 0; i--) {   // experienced crews cover more ground each turn
           const steps = nbrs(t).filter(n => n.type !== 'water' && n.fire < 3 && !n.crew).sort((a, b) => cheb(a, goal) - cheb(b, goal));
           if (!(steps.length && cheb(steps[0], goal) < cheb(t, goal))) break;
-          const n = steps[0]; n.crew = 1; n.crewP = t.crewP || 0; n.cxp = t.cxp || 0; t.crew = 0; t.crewP = 0; t.cxp = 0; t = n;
+          const n = steps[0]; n.crew = 1; n.crewP = t.crewP || 0; n.cxp = t.cxp || 0; t.crew = 0; t.crewP = 0; t.cxp = 0; t = n; path.push([t.x, t.y]);
         }
-        if (t !== t0) { S.events.push({ type: 'crewmove', x: t.x, y: t.y, from, dist: cheb(t, goal), n: cheb(t, t0) }); bump(); }
+        if (t !== t0) { S.events.push({ type: 'crewmove', x: t.x, y: t.y, from, path, dist: cheb(t, goal), n: path.length - 1 }); bump(); }
       }
     }
     if (t.fire > 0 && t.fire < 3 || (t.fire === 3 && t === t0)) {

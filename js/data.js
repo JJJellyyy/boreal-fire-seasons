@@ -153,7 +153,7 @@ const CARDS = {
   rx:{name:'Prescribed Burn',cost:1,cat:'Prevent',c:'#d9822b',g:'flame',target:'unburned',aoe:'match',text:'Underburn this tile and matching neighbours: they can never become a crown fire. Safe at Low/Moderate danger.',note:'rxburn'},
   burnout:{name:'Burnout',cost:0,cat:'Prevent',c:'#d9822b',g:'flame',target:'nearfire',note:'spot',text:'Burn the fuel next to a fire so it starves. Small spot-fire risk.',fact:'Crews light burnouts from a road or river to starve an approaching fire.'},
   aspen:{name:'Plant Aspen',cost:1,cat:'Prevent',c:'#4f9a4a',g:'leaf',target:'young',text:'Turn regrowth, burned ground or a fuel break into young aspen.',note:'aspen'},
-  peat:{name:'Rewet Peatland',cost:1,cat:'Prevent',c:'#4f8a8a',g:'wave',target:'peat',aoe:'peat',ex:1,text:'This peat and peat around it becomes hard to burn for good.',note:'peat'},
+  peat:{name:'Rewet Peatland',cost:3,cat:'Prevent',c:'#4f8a8a',g:'wave',target:'peat',aoe:'peat',ex:1,text:'This peat and the peat around it cannot burn at all for 5 years. Then it has dried out and needs rewetting again.',note:'peat'},
   edu:{name:'Community Education',cost:1,cat:'Community',c:'#c9a227',g:'people',target:'none',ex:1,text:'Remove human ignitions this turn, and 1 fewer every turn from now on.',note:'human'},
   smart:{name:'FireSmart Homes',cost:1,cat:'Community',c:'#c9a227',g:'house',target:'town',ex:1,text:'This community takes no fire damage for the rest of the run.',note:'firesmart'},
   evac:{name:'Evacuation Plan',cost:1,cat:'Community',c:'#c9a227',g:'shield',target:'none',note:'smoke',text:'This turn, fire that reaches a community costs no HP.',fact:'Alerts, clear routes and practised plans keep people safe when fire comes close.'},

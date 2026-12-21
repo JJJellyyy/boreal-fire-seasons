@@ -410,6 +410,13 @@ I18N.nb = {
 "Medium": "Middels",
 "Hard": "Vanskelig",
 "Very hard": "Svært vanskelig",
+"The province lends you a Water Bomber for this turn (first summer only).": "Provinsen låner deg et vannbombefly for denne runden (bare første sommer).",
+"Rewetted peat has dried out again on {n} tile(s). Rewet it to protect it.": "Gjenvætet torvmark har tørket ut igjen på {n} rute(r). Gjenvæt den for å beskytte den.",
+"Rewets {n} peat tile(s): they cannot burn at all for 5 years.": "Gjenvæter {n} torvrute(r): de kan ikke brenne i det hele tatt på 5 år.",
+"First summer: every turn you get a Water Bomber on loan, ready to use that same turn.": "Første sommer: hver runde får du et lånt vannbombefly som du kan bruke samme runde.",
+"Ignition markers appear on the map when summer starts. Nothing can start a fire before you end that first summer turn.": "Tennmarkører vises på kartet når sommeren starter. Ingen brann kan starte før du avslutter den første sommerrunden.",
+"on loan": "lånt",
+"Rewetted: cannot burn for {n} more year(s).": "Gjenvætet: kan ikke brenne på {n} år til.",
 "Dry lightning hits peat that the flash drought has dried out deep down, and it catches.": "Tørre lyn slår ned i myr som lyntørken har tørket ut i dybden, og den tar fyr.",
 "Lightning sets the dry peat smouldering!": "Lynet får den tørre myra til å ulme!",
 "Right-click for details.": "Høyreklikk for detaljer.",
@@ -536,6 +543,11 @@ I18N.nb = {
 "Trained: smoke costs no HP this turn either.": "Trent: heller ikke røyk koster HP denne turen."
 },
 "cards": {
+"peat": [
+"Gjenvæt myra",
+"Denne myra og myra rundt blir vanskelig å antenne for godt.",
+""
+],
 "patrol": [
 "Bakkepatrulje",
 "Patruljer et 3×3-område. Slokker 1 ny brann der per runde.",
@@ -574,11 +586,6 @@ I18N.nb = {
 "aspen": [
 "Plant osp",
 "Gjør gjenvekst, brent mark eller en branngate om til ung osp.",
-""
-],
-"peat": [
-"Gjenvæt myra",
-"Denne myra og myra rundt blir vanskelig å antenne for godt.",
 ""
 ],
 "edu": [

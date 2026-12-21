@@ -379,6 +379,13 @@ I18N.fr = {
 "Radio check: all crews, do you copy?": "Essai radio : à toutes les équipes, vous me recevez ?",
 "Loud and clear!": "Cinq sur cinq !",
 "Radio network online": "Réseau radio opérationnel",
+"The province lends you a Water Bomber for this turn (first summer only).": "La province vous prête un bombardier d'eau pour ce tour (premier été seulement).",
+"Rewetted peat has dried out again on {n} tile(s). Rewet it to protect it.": "La tourbière remouillée s'est asséchée sur {n} case(s). Remouillez-la pour la protéger.",
+"Rewets {n} peat tile(s): they cannot burn at all for 5 years.": "Remouille {n} case(s) de tourbière : elles ne peuvent plus brûler du tout pendant 5 ans.",
+"First summer: every turn you get a Water Bomber on loan, ready to use that same turn.": "Premier été : à chaque tour, vous recevez un bombardier d'eau prêté, utilisable dès ce tour.",
+"Ignition markers appear on the map when summer starts. Nothing can start a fire before you end that first summer turn.": "Les marqueurs d'allumage apparaissent sur la carte au début de l'été. Aucun feu ne peut démarrer avant la fin du premier tour d'été.",
+"on loan": "prêté",
+"Rewetted: cannot burn for {n} more year(s).": "Remouillée : ne peut pas brûler pendant encore {n} an(s).",
 "The building pyroCb cloud throws a dry lightning strike.": "Le nuage pyroCb en formation lance un éclair sec.",
 "The heat dome settles in: fires flare up and a hot, dry storm starts a new fire.": "Le dôme de chaleur s'installe : les feux s'attisent et un orage chaud et sec allume un nouveau feu.",
 "The flash drought dries the peat so far down that it starts smouldering on its own.": "La sécheresse éclair assèche la tourbe si profondément qu'elle se met à couver toute seule.",
@@ -536,6 +543,11 @@ I18N.fr = {
 "Trained: smoke costs no HP this turn either.": "Formée : la fumée ne coûte pas non plus de PV ce tour."
 },
 "cards": {
+"peat": [
+"Réhumidifier la tourbière",
+"Cette tourbe et la tourbe autour deviennent difficiles à brûler pour de bon.",
+""
+],
 "patrol": [
 "Patrouille au sol",
 "Patrouille une zone 3×3. Y éteint 1 nouveau feu par tour.",
@@ -574,11 +586,6 @@ I18N.fr = {
 "aspen": [
 "Planter des peupliers",
 "Transforme une repousse, un sol brûlé ou un coupe-feu en jeunes peupliers.",
-""
-],
-"peat": [
-"Réhumidifier la tourbière",
-"Cette tourbe et la tourbe autour deviennent difficiles à brûler pour de bon.",
 ""
 ],
 "edu": [
