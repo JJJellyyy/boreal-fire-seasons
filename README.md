@@ -5,7 +5,7 @@ A free browser game about boreal forest fires for late high school and first-yea
 Play it here: https://jjjellyyy.github.io/boreal-fire-seasons/
 
 - Runs entirely in the browser. No install, no accounts, no tracking.
-- Available in English, Spanish, French, German, Italian, Chinese, Swedish and Norwegian.
+- Available in English, Spanish, French, German, Italian, Chinese, Swedish, Norwegian and Russian.
 - Every field note cites its sources; the full list is in the in-game Field notes panel and in `wiki.html`.
 
 Feedback is very welcome.

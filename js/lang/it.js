@@ -533,9 +533,9 @@ I18N.it = {
 "Crown fires are cut 1 less, so this card does nothing here.": "Gli incendi di chioma sono ridotti di 1 in meno, quindi qui questa carta non fa nulla.",
 "Station a {c} here for the rest of the game (the card leaves your deck for good). Each turn it marches toward the nearest fire and cuts it by {n} (crown fire by {m}).": "Metti di stanza una {c} qui per il resto della partita (la carta lascia il mazzo per sempre). Ogni turno avanza verso l'incendio più vicino e lo riduce di {n} (incendio di chioma di {m}).",
 "It also cools {n} burning tile(s) nearby.": "Raffredda anche {n} casella/e in fiamme vicine.",
-"Evacuation plan in place: fire reaching a community costs no HP this turn.": "Piano di evacuazione attivo: il fuoco che raggiunge una comunità non costa PS in questo turno.",
+"Evacuation plan in place: fire reaching a community costs no HP this turn.": "Piano di evacuazione attivo: il fuoco che raggiunge una comunità non costa PV in questo turno.",
 "Volunteer firefighters knock down {n} fire(s) near communities.": "I vigili del fuoco volontari riducono {n} incendio/i vicino alle comunità.",
-"Evacuation plan: fire reaching a community costs no HP this turn.": "Piano di evacuazione: il fuoco che raggiunge una comunità non costa PS in questo turno.",
+"Evacuation plan: fire reaching a community costs no HP this turn.": "Piano di evacuazione: il fuoco che raggiunge una comunità non costa PV in questo turno.",
 "Evacuation plan": "Piano di evacuazione",
 "Fire levels on the map": "Livelli di fuoco sulla mappa",
 "Crown fires are cut 1 less by every card and crew.": "Gli incendi di chioma sono ridotti di 1 in meno da ogni carta e squadra.",
@@ -547,7 +547,72 @@ I18N.it = {
 "No fire": "Nessun incendio",
 "Trained: the crew starts Experienced (cuts 1 more and marches 2 tiles a turn).": "Addestrata: la squadra parte Esperta (riduce di 1 in più e avanza di 2 caselle per turno).",
 "Trained: the crew starts Veteran (cuts 2 more and marches 3 tiles a turn).": "Addestrata: la squadra parte Veterana (riduce di 2 in più e avanza di 3 caselle per turno).",
-"Trained: smoke costs no HP this turn either.": "Addestrata: anche il fumo non costa PS in questo turno."
+"Trained: smoke costs no HP this turn either.": "Addestrata: anche il fumo non costa PV in questo turno.",
+"The heat dome settles in: fires flare up, and a hot, dry storm starts new fire.": "La cupola di calore si stabilizza: gli incendi divampano e un temporale caldo e secco ne accende di nuovi.",
+"Coordinated Attack. Cuts from the cards you played this turn: {n}. Fires it weakens: {f}.": "Attacco coordinato. Riduzioni dalle carte giocate in questo turno: {n}. Incendi indeboliti: {f}.",
+"Night Shift. Crews that march and fight right now: {n}.": "Turno di notte. Squadre che avanzano e combattono subito: {n}.",
+"Community Workday. Communities with FireSmart homes or sprinklers: {n}. HP healed: {h}.": "Giornata comunitaria. Comunità con Case FireSmart o irrigatori: {n}. PV curati: {h}.",
+"Let this fire burn under watch: it can never become a crown fire. +1 budget, draw 1.": "Lascia bruciare questo incendio sotto sorveglianza: non potrà mai diventare un incendio di chioma. +1 budget, pesca 1.",
+"FireSmart homes here for good: this community rarely catches fire, and fire costs half the HP.": "Case FireSmart qui per sempre: questa comunità prende fuoco di rado, e il fuoco costa metà PV.",
+"Upgrade this lookout to a super lookout: Suppress and Prevent cards within 4 tiles cost 1 less, and new fires there are half as likely to start.": "Potenzia questa torretta a super torretta: le carte Spegnimento e Prevenzione entro 4 caselle costano 1 in meno e lì i nuovi incendi sono la metà probabili.",
+"Build a lookout here for good. Suppress and Prevent cards in the highlighted 5×5 area cost 1 less.": "Costruisci qui una torretta permanente. Le carte Spegnimento e Prevenzione nell'area 5×5 evidenziata costano 1 in meno.",
+"Night shift: every stationed crew moves and fights now.": "Turno di notte: ogni squadra schierata avanza e combatte adesso.",
+"Coordinated attack. Fires cut: {n}.": "Attacco coordinato. Incendi ridotti: {n}.",
+"This fire is left to burn under watch. It thins the forest without becoming a crown fire.": "Questo incendio brucia sotto sorveglianza. Dirada la foresta senza diventare un incendio di chioma.",
+"Community workday: brush cleared around the homes. +{h} HP.": "Giornata comunitaria: sterpaglie rimosse intorno alle case. +{h} PV.",
+"Clean-air shelters open: smoke costs no HP for the rest of the year.": "Aprono i rifugi ad aria pulita: il fumo non costa PV per il resto dell'anno.",
+"Burn Boss: the burn also takes the fuel from the fires next to it.": "Direttore del fuoco: il fuoco prescritto toglie combustibile anche agli incendi vicini.",
+"A ground crew fights the fire on its tile (level {a} → {b}).": "Una squadra a terra combatte il fuoco sulla sua casella (livello {a} → {b}).",
+"Ecosystem health: a balanced mix of young ({y}), middle-aged ({m}) and old ({o}) forest, with plenty left standing. Below {min} at the end of the year costs HP.": "Salute dell'ecosistema: un mix equilibrato di foresta giovane ({y}), di mezza età ({m}) e vecchia ({o}), con molti alberi ancora in piedi. Sotto {min} a fine anno costa PV.",
+"Round {r}: it is stronger now. Extra places it strikes: {n}.": "Giro {r}: ora è più forte. Punti in più in cui colpisce: {n}.",
+"Cuts now: {n}.": "Riduzioni: {n}.",
+"Crews now: {n}.": "Squadre: {n}.",
+"HP now: +{n}.": "PV: +{n}.",
+"Works with your {c}": "Funziona con: {c}",
+"stays for good": "resta per sempre",
+"none": "nessuno",
+"FireSmart homes: rarely catches fire, and fire costs half the HP.": "Case FireSmart: prendono fuoco di rado, e il fuoco costa metà PV.",
+"Under sprinklers until winter.": "Sotto gli irrigatori fino all'inverno.",
+"Left to burn under watch.": "Brucia sotto sorveglianza.",
+"A fire lookout stands here: Suppress and Prevent cards within {n} tiles cost 1 less.": "Qui c'è una torretta di avvistamento: le carte Spegnimento e Prevenzione entro {n} caselle costano 1 in meno.",
+"In view of a fire lookout: Suppress and Prevent cards here cost 1 less.": "In vista di una torretta: qui le carte Spegnimento e Prevenzione costano 1 in meno.",
+"fire in communities": "fuoco nelle comunità",
+"smoke": "fumo",
+"poor ecosystem health": "cattiva salute dell'ecosistema",
+"crews lost": "squadre perse",
+"Tip: FireSmart Homes, sprinklers and low-fuel forest around the cabins keep fire out of communities.": "Consiglio: Case FireSmart, irrigatori e foresta con poco combustibile intorno alle baite tengono il fuoco fuori dalle comunità.",
+"Tip: smoke comes from many fires burning at once. Stop new fires early, or open Clean-Air Shelters.": "Consiglio: il fumo viene da molti incendi accesi insieme. Ferma presto quelli nuovi o apri i Rifugi ad aria pulita.",
+"Tip: a healthy forest needs young, middle-aged and old stands. Use fuel breaks and burnouts sparingly.": "Consiglio: una foresta sana ha bisogno di boschi giovani, di mezza età e vecchi. Usa con parsimonia fasce tagliafuoco e controfuochi.",
+"Tip: keep crews close to water or burned ground, or in view of a lookout, so they always have a way out.": "Consiglio: tieni le squadre vicino all'acqua o a terreno già bruciato, o in vista di una torretta, così hanno sempre una via d'uscita.",
+"Your strategy: <b>{s}</b>.": "La tua strategia: <b>{s}</b>.",
+"Where your HP went": "Dove sono finiti i tuoi PV",
+"Burned at low intensity before: this tile can never become a crown fire.": "Già bruciata a bassa intensità: questa casella non potrà mai diventare un incendio di chioma.",
+"Choose your first card": "Scegli la tua prima carta",
+"In your first two years you get a second pick after every season.": "Nei primi due anni scegli una seconda carta dopo ogni stagione.",
+"Summer is coming. Each of these cards is the start of a different strategy. You can play it on your very first summer turn.": "L'estate è vicina. Ognuna di queste carte è l'inizio di una strategia diversa. Puoi giocarla già nel primo turno d'estate.",
+"A new card goes on top of your draw pile, so you can play it next turn. Look for the chain: it shows which of your cards it works with.": "Una carta nuova va in cima al mazzo di pesca, così puoi giocarla il turno dopo. Cerca la catena: mostra con quali tue carte funziona.",
+"Skip and heal {n} HP": "Salta e cura {n} PV",
+"<b>Ecosystem health</b> rewards a healthy forest: a mix of young, middle-aged and old stands, with plenty left standing. Zero fire is <i>not</i> the goal, but neither is clearing everything with fuel breaks: below {m} at the end of the year costs HP.": "La <b>salute dell'ecosistema</b> premia una foresta sana: un mix di boschi giovani, di mezza età e vecchi, con molti alberi in piedi. Zero incendi <i>non</i> è l'obiettivo, ma nemmeno spianare tutto con le fasce tagliafuoco: sotto {m} a fine anno costa PV.",
+"Night shift: moving out!": "Turno di notte: si parte!",
+"All together: now!": "Tutti insieme: ora!",
+"Nothing to attack yet": "Ancora niente da attaccare",
+"Watching this one burn": "Questo lo teniamo d'occhio",
+"Many hands clear the brush": "Tutti insieme contro le sterpaglie",
+"No community is ready yet": "Nessuna comunità è ancora pronta",
+"Foam loaded": "Schiuma caricata",
+"Burn plan approved": "Piano di fuoco approvato",
+"Works with {c}": "Funziona con {c}",
+"Strategy": "Strategia",
+"Trained: cuts 1 more.": "Addestrata: riduce di 1 in più.",
+"Trained: also heals 4 HP.": "Addestrata: cura anche 4 PV.",
+"Trained: counts as 2 extra cards.": "Addestrata: conta come 2 carte in più.",
+"Trained: heals 5 HP for each community, not 3.": "Addestrata: cura 5 PV per comunità invece di 3.",
+"Combo: cuts 2 next to an Experienced or Veteran crew.": "Combo: riduce di 2 accanto a una squadra Esperta o Veterana.",
+"Air attack": "Attacco aereo",
+"Ground crews": "Squadre a terra",
+"Good fire": "Fuoco buono",
+"Intel": "Informazioni",
+"HP": "PV"
 },
 "cards": {
 "peat": [
@@ -567,12 +632,12 @@ I18N.it = {
 ],
 "bomber": [
 "Canadair",
-"Spegne un incendio e raffredda le 8 caselle intorno. Costa 1 in meno vicino a un lago.",
+"Spegne un incendio e riduce di 1 le 8 caselle intorno. Costa 1 in meno vicino a un lago.",
 ""
 ],
 "retard": [
 "Lancio di ritardante",
-"Questa casella e le sue 4 vicine bruciano molto meno per 2 turni.",
+"Questa casella e le sue 4 vicine prendono fuoco di rado per 2 turni.",
 "Il ritardante a lungo termine è fatto soprattutto di sali fertilizzanti (fosfato d'ammonio) che rallentano la combustione [15]."
 ],
 "brk": [
@@ -582,12 +647,12 @@ I18N.it = {
 ],
 "rx": [
 "Fuoco prescritto",
-"Brucia il sottobosco di questa casella e delle vicine uguali: non potranno mai diventare un incendio di chioma. Sicuro con pericolo Basso/Moderato.",
+"Brucia il suolo della foresta qui e sulle vicine uguali: non potranno mai diventare un incendio di chioma. Sicuro con pericolo Basso o Moderato.",
 ""
 ],
 "burnout": [
 "Controfuoco",
-"Brucia il combustibile accanto a un incendio per affamarlo. Piccolo rischio di focolaio secondario.",
+"Brucia una casella accanto a un incendio, così il fuoco lì non trova più nulla. Piccolo rischio di focolaio secondario.",
 "Le squadre accendono controfuochi da una strada o un fiume per togliere combustibile a un incendio in arrivo."
 ],
 "aspen": [
@@ -597,32 +662,32 @@ I18N.it = {
 ],
 "edu": [
 "Educazione nella comunità",
-"Elimina gli inneschi umani di questo turno, e 1 in meno ogni turno da ora in poi.",
+"Elimina gli inneschi umani di questo turno, e 1 in meno ogni turno fino all'inverno.",
 ""
 ],
 "smart": [
 "Case FireSmart",
-"Questa comunità non subisce danni dal fuoco per il resto della partita.",
+"Per sempre: questa comunità prende fuoco di rado, e lì il fuoco costa metà PV.",
 ""
 ],
 "evac": [
 "Piano di evacuazione",
-"In questo turno, il fuoco che raggiunge una comunità non costa PS.",
+"In questo turno, il fuoco che raggiunge una comunità non costa PV.",
 "Allerte, vie sgombre e piani provati proteggono le persone quando il fuoco si avvicina."
 ],
 "sprink": [
 "Linea di irrigatori",
-"Bagna una comunità e le sue 8 vicine fino a fine stagione.",
+"Bagna una comunità e le sue 8 vicine fino all'inverno: prendono fuoco di rado.",
 "Le squadre di protezione degli edifici installano irrigatori intorno alle case prima dell'arrivo del fuoco."
 ],
 "look": [
 "Torretta di avvistamento",
-"Costruisce una torretta. Le carte antincendio giocate entro 2 caselle costano 1 in meno.",
+"Costruisce una torretta permanente. Le carte Spegnimento e Prevenzione entro 2 caselle costano 1 in meno.",
 "Torrette, aerei di pattuglia e satelliti scoprono gli incendi quando sono minuscoli, così le squadre arrivano prima."
 ],
 "superlook": [
 "Super torretta",
-"Potenzia una torretta: le carte antincendio entro 4 caselle costano 1 in meno e lì i nuovi incendi sono la metà probabili.",
+"Potenzia una torretta: lo sconto arriva a 4 caselle e lì i nuovi incendi sono la metà probabili.",
 "Una torre alta su un'altura sorveglia un'enorme distesa di foresta."
 ],
 "aid": [
@@ -682,7 +747,7 @@ I18N.it = {
 ],
 "shelter": [
 "Rifugi ad aria pulita",
-"Il fumo non costa PV in questo turno.",
+"Piano: il fumo non costa PV per il resto dell'anno.",
 "I rifugi con aria filtrata proteggono le persone durante i lunghi episodi di fumo."
 ],
 "airboss": [
@@ -707,7 +772,7 @@ I18N.it = {
 ],
 "radio": [
 "Rete radio",
-"Torre permanente. Entro 15 caselle le squadre si salvano sempre e le pattuglie spengono 2 incendi per turno.",
+"Costruisce una torre radio permanente. Entro 15 caselle le squadre si salvano sempre e le pattuglie spengono 2 incendi per turno.",
 "Buone comunicazioni sono la C di LCES [19]."
 ],
 "mosaic": [
@@ -727,8 +792,38 @@ I18N.it = {
 ],
 "eplan": [
 "Piano d'emergenza",
-"Piano: il fuoco che raggiunge una comunità costa metà dei PS per il resto dell'anno.",
+"Piano: il fuoco che raggiunge una comunità costa metà dei PV per il resto dell'anno.",
 "Le comunità con piani d'emergenza provati si riprendono prima da un incendio."
+],
+"night": [
+"Turno di notte",
+"Ogni squadra schierata avanza e combatte subito, e di nuovo a fine turno.",
+"Le notti sono di solito più fresche e umide, e questo rallenta gli incendi [23]."
+],
+"burnboss": [
+"Direttore del fuoco",
+"Piano: Fuoco prescritto, Drone d'innesco e Controfuoco riducono di 1 anche ogni incendio che toccano.",
+"Il direttore del fuoco guida un fuoco pianificato: meteo, squadre, accensione e ordine di fermarsi."
+],
+"monitor": [
+"Incendio sorvegliato",
+"Lascia bruciare un incendio sotto il livello di chioma, ad almeno 4 caselle da ogni comunità. Non diventa mai un incendio di chioma. +1 budget, pesca 1.",
+"Quando nulla di prezioso è a rischio immediato, le agenzie possono scegliere una «risposta modificata»: limitare i danni e lasciare che il fuoco faccia il suo lavoro ecologico [24]."
+],
+"coord": [
+"Attacco coordinato",
+"Per ogni altra carta giocata in questo turno, riduce di 1 l'incendio più pericoloso.",
+"Aerei e squadre a terra rendono di più insieme: il lancio raffredda il fuoco così le squadre ne raggiungono il bordo."
+],
+"workday": [
+"Giornata comunitaria",
+"Per ogni comunità con Case FireSmart o irrigatori: cura 3 PV e toglie 1 combustibile intorno.",
+"Rastrellare aghi, potare i rami bassi e portare via le sterpaglie tra vicini è uno dei modi più economici per proteggere le case."
+],
+"foam": [
+"Aggiunta di schiuma",
+"Piano: i lanci d'acqua coprono di schiuma anche la casella e le sue 4 vicine. Per 2 turni agisce come il ritardante.",
+"La schiuma fa aderire l'acqua al combustibile, la fa penetrare più a fondo e la rilascia lentamente [25]."
 ]
 },
 "ft": {
@@ -780,11 +875,7 @@ I18N.it = {
 ],
 "arson": [
 "Il piromane",
-"Un incendio brucia già vicino a una comunità e ne vengono appiccati altri 3. Prendono sempre, e forte, a meno che non ci sia una pattuglia."
-],
-"pyrocb": [
-"Temporale pyroCb",
-"Pericolo di incendio +1. Un incendio di chioma corre già. Quando la forza totale del fuoco arriva a 6, l'incendio crea il suo temporale: 3 fulmini e vento violento."
+"Un incendio brucia già vicino a una comunità e ne vengono appiccati altri 3. Prendono sempre e partono ad alta intensità, a meno che non ci sia una pattuglia."
 ]
 },
 "allies": {
@@ -826,7 +917,7 @@ I18N.it = {
 "ecolog": [
 "Ecologa forestale",
 "Ricercatrice boreale",
-"Il pioppo non brucia mai oltre forza 1. Piantare pioppi fa anche pescare una carta."
+"Gli incendi nei pioppi restano a bassa intensità (livello 1). Piantare pioppi fa anche pescare una carta."
 ],
 "remote": [
 "Analista di telerilevamento",
@@ -942,7 +1033,7 @@ I18N.it = {
 ],
 "climate": [
 "Un clima che si scalda",
-"Il cambiamento climatico rende in Canada le stagioni degli incendi più lunghe e il meteo estremo da incendi più frequente [8]. In questo gioco ogni terzo anno diventa un po' più duro.",
+"Il cambiamento climatico rende in Canada le stagioni degli incendi più lunghe e il meteo estremo da incendi più frequente [8]. In questo gioco il meteo da incendi peggiora di un gradino ogni due anni, e dall'anno 7 i nuovi incendi partono ad alta intensità.",
 ""
 ],
 "mosaic": [
@@ -989,48 +1080,61 @@ I18N.it = {
 "Elitrasporto antincendio",
 "L'attacco con elicotteri significa combattere il fuoco dagli elicotteri. Un elicottero porta un secchio appeso a un lungo cavo, lo riempie in un lago o bacino vicino all'incendio e sgancia l'acqua con precisione sul bordo del fuoco, lavorando a stretto contatto con le squadre a terra [21][22]. Un secchio contiene molto meno di un aereo antincendio, circa 700-2.600 litri a seconda dell'elicottero [21], ma un punto di prelievo vicino permette molti sganci rapidi. Gli elicotteri portano anche vigili del fuoco e attrezzature agli incendi isolati [22]. In questo gioco il Secchio da elicottero riduce un incendio di 1 ed è gratis entro 3 km da un lago.",
 "L'elicottero immerge il secchio nel lago, lo porta sopra l'incendio e lo sgancia."
+],
+"night": [
+"Incendi di notte",
+"Le notti sono di solito più fresche e umide, e questo rallenta gli incendi boschivi. Ma alcuni ricercatori in Canada hanno scoperto che la siccità ormai fa bruciare certi grandi incendi per tutta la notte: la causa principale è il combustibile molto secco [23]. Un incendio che non riposa mai è più difficile da contenere e sfinisce le squadre. In questo gioco il Turno di notte dà alle tue squadre un movimento e un attacco in più nello stesso turno.",
+""
 ]
 },
 "howto": [
 [
 "Obiettivo",
-"Supera più stagioni possibile. Un anno ha quattro stagioni di un turno: pianificazione primaverile (nessun incendio), inizio estate, piena estate e fine estate, poi un bilancio invernale. Dal secondo anno, una stagione su 2 è un boss. Dopo ogni stagione degli incendi aggiungi una carta al mazzo, che diventa così una strategia: attacco aereo, squadre a terra, fuoco prescritto, informazioni o protezione delle comunità. Ciò che bruci o sgomberi plasma la foresta per molti anni."
+"Tieni al sicuro le comunità e sana la foresta per più stagioni possibile. Un anno ha una primavera tranquilla per pianificare, tre stagioni degli incendi di un turno ciascuna e un bilancio invernale. Dall'anno 2, inizio estate e fine estate sono stagioni con un boss. Dopo ogni stagione degli incendi puoi aggiungere una carta al mazzo."
 ],
 [
 "PV",
-"I PV indicano quanto sono al sicuro le comunità. Perdi PV quando il fuoco raggiunge una baita, quando c'è molto fumo e quando la salute dell'ecosistema è troppo bassa a fine stagione. A 0 PV la partita finisce."
+"I PV indicano quanto sono al sicuro le comunità. Perdi PV quando il fuoco raggiunge una baita, quando c'è molto fumo, quando si perde una squadra a terra e quando l'ecosistema è in cattiva salute a fine anno. A 0 PV la partita finisce."
 ],
 [
 "Budget",
-"Ogni carta costa budget (il numero giallo). Ricevi un budget nuovo ogni turno (3 per turno) e quello non speso va perso a fine turno. Quindi usalo: agisci subito contro un rischio di innesco invece di aspettare di vedere se scoppia un incendio."
+"Ogni carta costa budget (il numero giallo). Ricevi un budget nuovo ogni turno (3 per turno) e quello non speso va perso. Quindi usalo: impedire a un incendio di partire costa meno che combatterlo dopo."
 ],
 [
 "Salute dell'ecosistema",
-"La salute dell'ecosistema (da 0 a 100) misura quanto è sana la foresta: un mix equilibrato di foresta giovane, di mezza età e vecchia, con molti alberi in piedi. Le fasce tagliafuoco e i controfuochi la abbassano. Se è sotto {eco} a fine stagione, perdi PV."
+"La salute dell'ecosistema (da 0 a 100) è massima con un mix equilibrato di foresta giovane, di mezza età e vecchia, e molti alberi in piedi. Le fasce tagliafuoco e i controfuochi la abbassano. Se è sotto {eco} a fine anno, perdi PV."
 ],
 [
 "Turni",
-"Ogni turno, degli indicatori mostrano dove possono scoppiare incendi: una persona con un fuoco da campo (innesco umano) o un fulmine. Gioca le carte, poi finisci il turno. Avvengono gli inneschi, gli incendi si propagano con il vento e crescono quando il pericolo è Alto o superiore. Il vento dominante mantiene la stessa direzione per 3 anni, quindi puoi pianificare le fasce tagliafuoco di conseguenza. La primavera è un turno di pianificazione: nessun incendio, e gli indicatori mostrano già dove potrebbe accendersi il primo turno della stagione degli incendi. Gli incendi intensi lanciano braci 2 caselle sottovento, quelli di chioma fino a 3."
+"Gli indicatori mostrano dove un incendio proverà a partire: un fuoco da campo (causa umana) o un fulmine. Il numero è la probabilità che lì il combustibile prenda fuoco: meno combustibile, meno rischio. Gioca le carte, poi finisci il turno: partono nuovi incendi, e gli incendi si propagano col vento e crescono quando il pericolo è Alto o peggio. Il vento mantiene la direzione per 3 anni, quindi puoi pianificare le fasce tagliafuoco."
 ],
 [
 "Previsione del fuoco",
-"Le caselle con un contorno arancione tratteggiato e piccole fiamme probabilmente prenderanno fuoco dalle vicine in fiamme quando finisci il turno: 1 fiamma è una buona probabilità, 3 fiamme è molto probabile. Usala come la prossima mossa di un avversario."
+"Le caselle con contorno arancione tratteggiato probabilmente prenderanno fuoco dalle vicine a fine turno: 1 fiamma è ben possibile, 3 fiamme è molto probabile. Gli archi luminosi mostrano dove possono cadere le braci: 2 caselle sottovento dagli incendi intensi, fino a 3 da quelli di chioma."
 ],
 [
-"Piani",
-"Le carte piano restano in gioco fino all'inverno e cambiano il funzionamento delle altre carte, per esempio rendendo più economici gli aerei o più forti le squadre schierate. I piani attivi sono elencati a destra. Il mazzo viene rimescolato solo all'inizio di ogni anno, quindi le carte giocate tornano più avanti nell'anno."
+"Il tuo mazzo",
+"Peschi 4 carte ogni turno. Quando il mazzo di pesca è vuoto, gli scarti vengono rimescolati. Una carta nuova va in cima al mazzo di pesca, così puoi giocarla il turno dopo. I piani restano attivi fino all'inverno. Le carte «monouso» e i piani tornano nel mazzo ogni primavera. Squadre, pattuglie, torri e Case FireSmart restano per sempre sulla mappa, e le loro carte lasciano il mazzo."
 ],
 [
 "Giocare una carta",
-"Clicca una carta, poi una casella evidenziata. L'area colorata mostra cosa colpirà. Conferma con Invio, con il pulsante Conferma o cliccando di nuovo la casella. Muoviti con WASD o le frecce, trascina per spostarti e usa la rotella per lo zoom."
+"Clicca una carta, poi una casella evidenziata, oppure trascina la carta sulla mappa. L'area colorata mostra cosa colpirà. Conferma con Invio, con il pulsante Conferma o cliccando di nuovo la casella. Muoviti con WASD o le frecce, trascina per spostare la vista e usa la rotellina per lo zoom."
 ],
 [
 "Livelli di fuoco",
-"Ogni casella in fiamme mostra il suo livello in un riquadro. 1 (giallo) è un incendio di superficie a bassa intensità, 2 (arancione) è ad alta intensità e 3 (rosso) è un incendio di chioma, che solo le foreste con abbastanza combustibile possono raggiungere. Carte e squadre riducono un incendio di alcuni livelli, ma gli incendi di chioma sono ridotti di 1 in meno. Scegli una carta antincendio e passa sopra un incendio per vedere esattamente cosa diventerà."
+"Ogni casella in fiamme mostra il suo livello in un riquadro: 1 (giallo) è un incendio di superficie a bassa intensità, 2 (arancione) è ad alta intensità e 3 (rosso) è un incendio di chioma tra le cime degli alberi, che richiede molto combustibile. Carte e squadre riducono un incendio di un certo numero di livelli, ma quelli di chioma di 1 in meno. Scegli una carta e passa su un incendio per vedere esattamente cosa diventerà."
 ],
 [
 "Squadre a terra",
-"Le squadre a terra non vanno mai sulle fiamme: mettile di stanza su una casella senza fuoco, meglio accanto a dove ci sono o ci saranno incendi. Restano per sempre, avanzano ogni turno verso l'incendio più vicino e lo riducono. La loro carta lascia il mazzo, perché ora la squadra è sulla mappa."
+"Le squadre a terra non vanno mai direttamente sulle fiamme: mettile su una casella senza fuoco, meglio vicino a dove ci sono o ci saranno incendi. Restano per sempre, avanzano ogni turno verso l'incendio più vicino e lo riducono. Per ogni anno in cui sopravvivono avanzano di più, e imparano a ridurre di più il fuoco."
+],
+[
+"Costruisci una strategia",
+"Ci sono cinque strategie: attacco aereo, squadre a terra, fuoco buono, informazioni e comunità. Ognuna ha carte che la preparano e carte che la fanno fruttare. Il Turno di notte vale quanto le tue squadre, e l'Attacco coordinato quanto il turno che hai costruito prima. Le carte ricompensa mostrano con quali tue carte funzionano. Saltare una carta cura 2 PV e tiene piccolo il mazzo, così le carte migliori arrivano più spesso."
+],
+[
+"Diventa più difficile",
+"Ogni due anni il meteo da incendi peggiora di un gradino. Dall'anno 5 gli incendi si propagano più facilmente ogni anno, e dall'anno 7 i nuovi incendi partono ad alta intensità. I boss tornano più forti a ogni giro: Cupola di calore II colpisce in più punti di Cupola di calore. Un mazzo semplice non basterà, quindi fai lavorare insieme le tue carte."
 ]
 ],
 "seasons": [

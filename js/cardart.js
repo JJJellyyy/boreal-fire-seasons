@@ -539,6 +539,20 @@ const CARDART = (() => {
     frame(C.frame);
   };
 
+  S.sat = () => {                                    // satellite passing over the forest at night, two hotspots glowing below
+    P(0, 0, CW, 48, '#0a1026'); const r = rnd(12);
+    for (let i = 0; i < 40; i++) px(Math.floor(r() * CW), Math.floor(r() * 26), r() < .3 ? '#ffffff' : '#5a6a9a');
+    for (let y = 26; y < 48; y++) { const hw = R(Math.sqrt((y - 25) * 150)); P(32 - hw, y, hw * 2, 1, y < 28 ? '#6ab0e0' : y < 29 ? '#2f7a5a' : '#1c5a34'); }
+    for (let i = 0; i < 170; i++) { const y = 30 + Math.floor(r() * 18), hw = Math.sqrt((y - 25) * 150) - 2; P(32 + R((r() * 2 - 1) * hw), y, 2, 1, r() < .5 ? '#17472a' : '#2a7040'); }
+    P(8, 40, 14, 2, '#2a5a9a'); P(12, 42, 8, 1, '#2a5a9a');
+    for (let y = 18; y < 40; y++) { const w = R((y - 18) * .55); for (let x = -w; x <= w; x++) if ((x + y) % 2 === 0) px(35 + x + R((y - 18) * .35), y, '#4a8a9a'); }   // scan beam
+    for (const [x, y] of [[41, 38], [48, 42]]) { P(x - 2, y - 1, 5, 3, '#c8402a'); P(x - 1, y - 2, 3, 5, '#c8402a'); P(x - 1, y - 1, 3, 3, '#ff8a2a'); px(x, y, '#fff2b0'); }
+    P(30, 9, 9, 8, '#c4c8c6'); P(30, 9, 9, 1, '#f4f4ee'); P(30, 16, 9, 1, '#8a9094'); P(33, 17, 3, 2, '#5a6066'); P(32, 11, 5, 3, '#f2c230');
+    for (const x of [13, 41]) { P(x, 10, 15, 6, '#2a5aa0'); P(x, 10, 15, 1, '#6aa0e0'); for (let i = 3; i < 15; i += 4) P(x + i, 10, 1, 6, '#16325e'); P(x, 13, 15, 1, '#16325e'); }
+    P(28, 12, 2, 1, '#8a9094'); P(39, 12, 2, 1, '#8a9094');
+    frame(C.frame);
+  };
+
   S.radio = () => {                                  // radio network: repeater mast on a ridge, a crew boss with a walkie-talkie
     sky(C.skyDay, 0, 30);
     spruces(30, -2, 66, 5, 7, ART.PAL.haze1, 41, 3);
@@ -625,6 +639,73 @@ const CARDART = (() => {
     // forecaster pointing at the chart
     person(HAIR, 32, 34, { hair: '#2a2a2a', skin: ['#c68a5a', '#9a6440'], shirt: ['#8a8ad8', '#5a5aa8'], pants: ['#3a3a5a', '#2a2a40'] });
     line(32, 39, 29, 35, '#8a8ad8'); px(28, 34, '#c68a5a');
+    frame(C.frame);
+  };
+
+  const NIGHTSKY = ['#0c1230', '#141c42', '#1e2a56', '#2c3a66', '#4a4a6a'];
+  const DARK = ['#0a1418', '#10201f', '#183028', '#204034', '#2a5040'];
+  S.night = () => {                                  // night shift: a crew with headlamps works a glowing fire edge
+    sky(NIGHTSKY, 0, 28);
+    const r = rnd(61); for (let i = 0; i < 26; i++) px(Math.floor(r() * 64), Math.floor(r() * 20), r() < .4 ? '#ffffff' : '#8a9ad0');
+    blob(12, 9, 5, 5, ['#d8d0a0', '#ece6c0', '#f8f4dc', '#ffffff']); for (let y = 3; y < 15; y++) for (let a = 6; a < 18; a++) if ((a - 14.5) ** 2 + (y - 7.5) ** 2 < 22) px(a, y, '#141c42');
+    spruces(29, -2, 66, 6, 10, DARK, 31, 4);
+    ground(28, 48, '#1a241e', ['#121a16', '#26342a'], 0.2, 5);
+    fire(54, 34, 18, 8, 12); for (let y = 34; y < 40; y++) for (let a = 38; a < 64; a++) if (r() < .25) px(a, y, '#6a3418');
+    [[8, 30], [23, 32]].forEach(([a, b], i) => {
+      for (let k = 0; k < 15; k++) for (let v = -R(k * .28); v <= R(k * .28); v++) if ((k + v) % 2 === 0) px(a + 8 + k, b + 3 + v + R(k * .25), '#d8c878');
+      person(i ? DIG : STAND, a, b, FF); P(a + 5, b + 2, 2, 1, '#ffffff');
+    });
+    line(31, 38, 34, 44, '#8a5a2e'); P(33, 44, 3, 2, '#b8bcc0');
+    frame(C.frame);
+  };
+  S.coord = () => {                                  // coordinated attack: plane from above, crew from the side, one fire
+    sky(C.skySmoke, 0, 28); smoke(40, 24, 48, 2, 5, 3, 6, C.smoke, 5);
+    spruces(29, -2, 66, 5, 8, ART.PAL.haze1, 15, 4);
+    ground(28, 48, C.grass[1], [C.grass[0], C.grass[2]], 0.12, 7);
+    fire(39, 41, 16, 11, 9);
+    const r = rnd(8); for (let y = 15; y < 32; y++) { const w = R(3 + (y - 15) * .5); for (let i = 0; i < w; i++) if (r() < .6) px(34 + i, y, r() < .4 ? C.water[4] : '#a8d8ea'); }
+    scooper(12, 3);
+    person(STAND, 6, 32, FF); person(DIG, 17, 33, FF); line(25, 39, 28, 45, '#8a5a2e'); P(27, 45, 3, 2, '#b8bcc0');
+    [[56, 38], [57, 38]].forEach(([a, b]) => px(a, b, '#ffd23f'));
+    person(STAND, 54, 32, { ...FF }, true);
+    frame(C.frame);
+  };
+  S.monitor = () => {                                // managed wildfire: a small fire far across a lake, watched from a ridge
+    sky(C.skyDay, 0, 24); smoke(46, 20, 52, 3, 5, 2, 5, C.smoke, 6);
+    spruces(25, -2, 66, 5, 8, ART.PAL.haze2, 23, 3); fire(46, 25, 14, 5, 4);
+    for (let y = 26; y < 36; y++) P(0, y, CW, 1, C.water[y < 29 ? 3 : y < 33 ? 2 : 1]);
+    const r = rnd(9); for (let i = 0; i < 16; i++) P(Math.floor(r() * 60), 27 + Math.floor(r() * 8), 3, 1, C.water[3]); for (let i = 0; i < 9; i++) px(42 + Math.floor(r() * 9), 27 + Math.floor(r() * 5), '#f0a050');
+    ground(36, 48, C.grass[2], [C.grass[1], C.grass[3]], 0.18, 8);
+    person(STAND, 13, 31, { hair: '#3a2a1a', skin: ['#c68a5a', '#9a6440'], shirt: ['#5a9a6a', '#3a6a48'], pants: ['#4a4a3a', '#33332a'] });
+    P(19, 33, 4, 2, '#2a2a2a'); px(23, 33, '#8fc8f0');
+    P(27, 38, 1, 9, '#6a4426'); P(24, 35, 8, 5, '#efe4c8'); P(25, 36, 5, 1, '#6a6a6a'); P(25, 38, 4, 1, '#6a6a6a');
+    frame(C.frame);
+  };
+  S.workday = () => {                                // community workday: neighbours rake around a cabin
+    sky(C.skyDay, 0, 22); sun(54, 6, ['#f6e08a', '#faeeb0', '#fffbe0']);
+    spruces(23, -2, 66, 6, 9, ART.PAL.haze2, 53, 4); ground(22, 48, C.grass[2], [C.grass[1], C.grass[3]], 0.15, 15);
+    cabin(4, 16, ['#8ab0d0', '#5a80a8', '#3e5c80'], true);
+    const p1 = { hair: '#5a3a22', skin: ['#e8c09a', '#b88a64'], shirt: ['#e05a8a', '#a83a62'], pants: ['#4a5a8a', '#343f62'] }, p2 = { hair: '#1a1210', skin: ['#7a5030', '#573820'], shirt: ['#f2c230', '#b88a18'], pants: ['#5a4a3a', '#3f3428'] };
+    person(STAND, 33, 28, p1); line(41, 31, 45, 43, '#8a5a2e'); P(43, 43, 6, 1, '#c8a060');
+    person(STAND, 52, 30, p2); line(52, 34, 48, 44, '#8a5a2e'); P(45, 44, 5, 1, '#c8a060');
+    blob(40, 44, 5, 2, ['#5a4a24', '#7a6a34', '#9a8a4a', '#b0a060'], 5, .4);
+    frame(C.frame);
+  };
+  S.foam = () => {                                   // foam injection: the bomber lays a white blanket over the trees
+    sky(C.skyDay, 0, 28); spruces(29, -2, 66, 5, 8, ART.PAL.haze1, 17, 4);
+    ground(28, 48, C.grass[1], [C.grass[0], C.grass[2]], 0.12, 9);
+    spruces(44, 0, 66, 9, 14, SP, 33, 6);
+    const r = rnd(27); for (let y = 17; y < 34; y++) { const w = R(8 + (y - 17) * 1.4); for (let i = 0; i < w; i++) if (r() < .45) px(24 + i - R((y - 17) * .2), y, r() < .5 ? '#ffffff' : '#dcecf4'); }
+    for (let i = 0; i < 210; i++) { const a = 16 + Math.floor(r() * 40), b = 32 + Math.floor(r() * 13); P(a, b, 2, 1, r() < .6 ? '#ffffff' : '#cfe2ec'); }
+    scooper(14, 5); frame(C.frame);
+  };
+  S.burnboss = () => {                               // burn boss with a checklist in front of a calm, low fire line
+    sky(C.skyDay, 0, 26); spruces(27, -2, 66, 6, 10, ART.PAL.haze1, 81, 4);
+    ground(26, 48, C.grass[2], [C.grass[1], C.grass[3], '#a89a4a'], 0.2, 10);
+    P(0, 40, 36, 8, '#2a221c'); const r = rnd(5); for (let i = 0; i < 30; i++) px(Math.floor(r() * 36), 40 + Math.floor(r() * 8), '#5a4a3a');
+    for (let i = 0; i < 8; i++) { const f = ART.flame(4 + (i % 3), i % 4); blit(f, 1 + i * 4, 41 - f.height); }
+    person(STAND, 40, 29, FF); P(49, 27, 11, 14, '#6a4426'); P(50, 29, 9, 11, '#efe4c8'); P(52, 26, 5, 2, '#b8bcc0');
+    for (let i = 0; i < 4; i++) { P(51, 31 + i * 2, 1, 1, '#3fae4a'); P(53, 31 + i * 2, 5, 1, '#8a8478'); }
     frame(C.frame);
   };
 

@@ -547,7 +547,72 @@ I18N.zh = {
 "No fire": "无火",
 "Trained: the crew starts Experienced (cuts 1 more and marches 2 tiles a turn).": "已培训：队伍起始即为熟练（多削弱 1，每回合走 2 格）。",
 "Trained: the crew starts Veteran (cuts 2 more and marches 3 tiles a turn).": "已培训：队伍起始即为老兵（多削弱 2，每回合走 3 格）。",
-"Trained: smoke costs no HP this turn either.": "已培训：本回合烟雾也不扣生命值。"
+"Trained: smoke costs no HP this turn either.": "已培训：本回合烟雾也不扣生命值。",
+"The heat dome settles in: fires flare up, and a hot, dry storm starts new fire.": "热穹停滞不散：火势加剧，一场又热又干的雷暴点燃新火。",
+"Coordinated Attack. Cuts from the cards you played this turn: {n}. Fires it weakens: {f}.": "协同进攻。本回合打出的牌带来的削弱次数：{n}。被削弱的火：{f}。",
+"Night Shift. Crews that march and fight right now: {n}.": "夜班。立刻前进并扑火的地面队：{n}。",
+"Community Workday. Communities with FireSmart homes or sprinklers: {n}. HP healed: {h}.": "社区劳动日。拥有 FireSmart 防火住宅或喷淋的社区：{n}。恢复生命值：{h}。",
+"Let this fire burn under watch: it can never become a crown fire. +1 budget, draw 1.": "让这处火在监视下继续烧：它永远不会变成树冠火。预算 +1，抽 1 张牌。",
+"FireSmart homes here for good: this community rarely catches fire, and fire costs half the HP.": "这里永久建成 FireSmart 防火住宅：这个社区很难着火，火灾只扣一半生命值。",
+"Upgrade this lookout to a super lookout: Suppress and Prevent cards within 4 tiles cost 1 less, and new fires there are half as likely to start.": "把这座瞭望塔升级为超级瞭望塔：4 格内的扑救牌和预防牌费用减 1，那里的新火概率减半。",
+"Build a lookout here for good. Suppress and Prevent cards in the highlighted 5×5 area cost 1 less.": "在这里建一座永久瞭望塔。高亮的 5×5 区域内的扑救牌和预防牌费用减 1。",
+"Night shift: every stationed crew moves and fights now.": "夜班：所有驻扎的地面队现在前进并扑火。",
+"Coordinated attack. Fires cut: {n}.": "协同进攻。被削弱的火：{n}。",
+"This fire is left to burn under watch. It thins the forest without becoming a crown fire.": "这处火在监视下继续烧。它会疏伐森林，但不会变成树冠火。",
+"Community workday: brush cleared around the homes. +{h} HP.": "社区劳动日：房屋周围的灌木已清理。生命值 +{h}。",
+"Clean-air shelters open: smoke costs no HP for the rest of the year.": "洁净空气避难所开放：今年剩余时间烟雾不扣生命值。",
+"Burn Boss: the burn also takes the fuel from the fires next to it.": "烧除指挥：这次烧除也烧掉了相邻火场的可燃物。",
+"A ground crew fights the fire on its tile (level {a} → {b}).": "一支地面队在所在格扑救火情（等级 {a} → {b}）。",
+"Ecosystem health: a balanced mix of young ({y}), middle-aged ({m}) and old ({o}) forest, with plenty left standing. Below {min} at the end of the year costs HP.": "生态系统健康：幼龄林（{y}）、中龄林（{m}）和老龄林（{o}）比例均衡，并保留大片森林。年底低于 {min} 会扣生命值。",
+"Round {r}: it is stronger now. Extra places it strikes: {n}.": "第 {r} 轮：它现在更强了。额外袭击的地点：{n}。",
+"Cuts now: {n}.": "当前削弱：{n}。",
+"Crews now: {n}.": "当前队伍：{n}。",
+"HP now: +{n}.": "当前恢复：+{n}。",
+"Works with your {c}": "可配合你的：{c}",
+"stays for good": "永久保留",
+"none": "无",
+"FireSmart homes: rarely catches fire, and fire costs half the HP.": "FireSmart 防火住宅：很难着火，火灾只扣一半生命值。",
+"Under sprinklers until winter.": "喷淋保护直到冬季。",
+"Left to burn under watch.": "在监视下继续燃烧。",
+"A fire lookout stands here: Suppress and Prevent cards within {n} tiles cost 1 less.": "这里有一座瞭望塔：{n} 格内的扑救牌和预防牌费用减 1。",
+"In view of a fire lookout: Suppress and Prevent cards here cost 1 less.": "在瞭望塔视野内：这里的扑救牌和预防牌费用减 1。",
+"fire in communities": "社区火灾",
+"smoke": "烟雾",
+"poor ecosystem health": "生态系统健康不佳",
+"crews lost": "失去队伍",
+"Tip: FireSmart Homes, sprinklers and low-fuel forest around the cabins keep fire out of communities.": "提示：FireSmart 防火住宅、喷淋和木屋周围燃料较少的森林能把火挡在社区之外。",
+"Tip: smoke comes from many fires burning at once. Stop new fires early, or open Clean-Air Shelters.": "提示：烟雾来自同时燃烧的多处火。尽早扑灭新火，或开放洁净空气避难所。",
+"Tip: a healthy forest needs young, middle-aged and old stands. Use fuel breaks and burnouts sparingly.": "提示：健康的森林需要幼龄、中龄和老龄林。少用防火带和以火攻火。",
+"Tip: keep crews close to water or burned ground, or in view of a lookout, so they always have a way out.": "提示：让地面队靠近水域或已烧过的地面，或处在瞭望塔视野内，这样他们总有退路。",
+"Your strategy: <b>{s}</b>.": "你的策略：<b>{s}</b>。",
+"Where your HP went": "你的生命值损失在哪里",
+"Burned at low intensity before: this tile can never become a crown fire.": "曾以低强度燃烧过：这一格永远不会变成树冠火。",
+"Choose your first card": "选择你的第一张牌",
+"In your first two years you get a second pick after every season.": "前两年里，每个季节后你可以再选一张牌。",
+"Summer is coming. Each of these cards is the start of a different strategy. You can play it on your very first summer turn.": "夏天就要来了。这里每张牌都是一种不同策略的起点。你在第一个夏季回合就能打出它。",
+"A new card goes on top of your draw pile, so you can play it next turn. Look for the chain: it shows which of your cards it works with.": "新牌会放在抽牌堆顶部，下回合就能打出。留意链条图标：它显示这张牌能与你的哪些牌配合。",
+"Skip and heal {n} HP": "跳过并恢复 {n} 点生命值",
+"<b>Ecosystem health</b> rewards a healthy forest: a mix of young, middle-aged and old stands, with plenty left standing. Zero fire is <i>not</i> the goal, but neither is clearing everything with fuel breaks: below {m} at the end of the year costs HP.": "<b>生态系统健康</b>奖励健康的森林：幼龄、中龄和老龄林混合，并保留大片森林。零火灾<i>不是</i>目标，但用防火带把一切都清光也不是：年底低于 {m} 会扣生命值。",
+"Night shift: moving out!": "夜班：出发！",
+"All together: now!": "大家一起上！",
+"Nothing to attack yet": "还没有可扑救的火",
+"Watching this one burn": "这处火，我们盯着",
+"Many hands clear the brush": "人多力量大，灌木清光",
+"No community is ready yet": "还没有社区准备好",
+"Foam loaded": "泡沫已装载",
+"Burn plan approved": "烧除计划已批准",
+"Works with {c}": "可配合 {c}",
+"Strategy": "策略",
+"Trained: cuts 1 more.": "已培训：多削弱 1。",
+"Trained: also heals 4 HP.": "已培训：还恢复 4 点生命值。",
+"Trained: counts as 2 extra cards.": "已培训：相当于多打出 2 张牌。",
+"Trained: heals 5 HP for each community, not 3.": "已培训：每个社区恢复 5 点生命值，而不是 3 点。",
+"Combo: cuts 2 next to an Experienced or Veteran crew.": "组合：紧邻熟练或老兵队伍时削弱 2。",
+"Air attack": "空中扑救",
+"Ground crews": "地面队",
+"Good fire": "好火",
+"Intel": "情报",
+"HP": "生命值"
 },
 "cards": {
 "peat": [
@@ -567,12 +632,12 @@ I18N.zh = {
 ],
 "bomber": [
 "灭火飞机",
-"扑灭一处火，并给周围 8 格降温。靠近湖泊时费用减 1。",
+"扑灭一处火，并把周围 8 格的火削弱 1。靠近湖泊时费用减 1。",
 ""
 ],
 "retard": [
 "投放阻燃剂",
-"这一格和相邻 4 格在 2 回合内燃烧大大减弱。",
+"这一格和相邻 4 格在 2 回合内很难着火。",
 "长效阻燃剂主要是能减缓燃烧的肥料盐类（磷酸铵）[15]。"
 ],
 "brk": [
@@ -582,12 +647,12 @@ I18N.zh = {
 ],
 "rx": [
 "计划烧除",
-"烧除本格及相同相邻格的林下植被：它们再也不会变成树冠火。火险低/中等时安全。",
+"烧除本格及相同相邻格的地表可燃物：它们再也不会变成树冠火。火险低或中等时安全。",
 ""
 ],
 "burnout": [
 "以火攻火",
-"烧掉火旁边的可燃物，让火“饿死”。有少量飞火风险。",
+"烧光火旁边的一格，让火在那里无物可烧。有少量飞火风险。",
 "地面队从道路或河边点火，烧掉逼近的大火前方的可燃物。"
 ],
 "aspen": [
@@ -597,12 +662,12 @@ I18N.zh = {
 ],
 "edu": [
 "社区宣传教育",
-"移除本回合的人为起火，并且之后每回合少 1 个。",
+"移除本回合的人为起火，并且到冬季前每回合少 1 个。",
 ""
 ],
 "smart": [
 "FireSmart 防火住宅",
-"这个社区在本局剩余时间内不再受火灾伤害。",
+"永久：这个社区很难着火，那里的火灾只扣一半生命值。",
 ""
 ],
 "evac": [
@@ -612,17 +677,17 @@ I18N.zh = {
 ],
 "sprink": [
 "喷淋带",
-"让一个社区及其相邻 8 格保持湿润，直到季节结束。",
+"让一个社区及其相邻 8 格保持湿润直到冬季：它们很难着火。",
 "建筑保护队会在火到来前在房屋周围架设喷淋装置。"
 ],
 "look": [
 "瞭望塔",
-"建一座瞭望塔。在其 2 格内打出的灭火牌费用减 1。",
+"建一座永久瞭望塔。其 2 格内的扑救牌和预防牌费用减 1。",
 "瞭望塔、巡逻飞机和卫星能在火还很小时就发现它，让地面队更快赶到。"
 ],
 "superlook": [
 "超级瞭望塔",
-"升级一座瞭望塔：4 格内的灭火牌费用减 1，那里的新火概率减半。",
+"升级一座瞭望塔：减费范围扩大到 4 格，那里的新火概率减半。",
 "建在高处的高塔能看守一大片森林。"
 ],
 "aid": [
@@ -682,7 +747,7 @@ I18N.zh = {
 ],
 "shelter": [
 "洁净空气避难所",
-"本回合烟雾不扣生命值。",
+"计划：今年剩余时间烟雾不扣生命值。",
 "有空气过滤的避难所在长时间烟雾期间保护人们。"
 ],
 "airboss": [
@@ -707,7 +772,7 @@ I18N.zh = {
 ],
 "radio": [
 "无线电网络",
-"永久塔。15 格内扑火队总能撤离，巡逻队每回合扑灭 2 处火。",
+"建一座永久无线电塔。15 格内地面队总能撤离，巡逻队每回合扑灭 2 处火。",
 "良好的通讯就是 LCES 中的 C [19]。"
 ],
 "mosaic": [
@@ -729,6 +794,36 @@ I18N.zh = {
 "应急预案",
 "计划：本年剩余时间里，烧到社区的火只扣一半生命值。",
 "演练过应急预案的社区能更快从火灾中恢复。"
+],
+"night": [
+"夜班",
+"所有驻扎的地面队立刻前进并扑火，结束回合时再来一次。",
+"夜晚通常更凉爽、更潮湿，火势会因此放缓 [23]。"
+],
+"burnboss": [
+"烧除指挥",
+"计划：你的计划烧除、点火无人机和以火攻火还会把相邻的每处火削弱 1。",
+"烧除指挥负责整场计划烧除：天气、队伍、点火，以及何时叫停。"
+],
+"monitor": [
+"受控放烧",
+"让一处未到树冠火等级、距所有社区至少 4 格的火继续烧。它永远不会变成树冠火。预算 +1，抽 1 张牌。",
+"当没有重要目标面临直接危险时，机构可以选择“调整式应对”：限制损失，让火完成它的生态作用 [24]。"
+],
+"coord": [
+"协同进攻",
+"本回合你每打出过一张其他牌，就把最危险的火削弱 1。",
+"飞机和地面队配合效果最好：投水先给火降温，队员才能靠近火线边缘。"
+],
+"workday": [
+"社区劳动日",
+"每个拥有 FireSmart 防火住宅或喷淋的社区：恢复 3 点生命值，并清除周围 1 点燃料。",
+"邻里一起耙松针、修剪低枝、运走灌木，是保护房屋最省钱的办法之一。"
+],
+"foam": [
+"泡沫添加",
+"计划：投水还会用泡沫覆盖该格和相邻 4 格。泡沫在 2 回合内的作用与阻燃剂相同。",
+"泡沫让水附着在可燃物上，渗得更深，释放得更慢 [25]。"
 ]
 },
 "ft": {
@@ -780,11 +875,7 @@ I18N.zh = {
 ],
 "arson": [
 "纵火犯",
-"社区附近已经有一处火在烧，又被放了 3 处火。除非有巡逻队在场，它们一定会烧起来，而且很猛。"
-],
-"pyrocb": [
-"火积雨云雷暴",
-"火险 +1。已经有一场树冠火在蔓延。当火的总强度达到 6，大火会形成自己的雷暴：3 次雷击和狂风。"
+"社区附近已经有一处火在烧，又被放了 3 处火。除非有巡逻队在场，它们一定会烧起来，而且一开始就是高强度。"
 ]
 },
 "allies": {
@@ -826,7 +917,7 @@ I18N.zh = {
 "ecolog": [
 "森林生态学家",
 "北方森林研究员",
-"山杨的火强度永远不超过 1。种植山杨时也抽 1 张牌。"
+"山杨林的火始终保持低强度（1 级）。种植山杨时也抽 1 张牌。"
 ],
 "remote": [
 "遥感分析师",
@@ -942,7 +1033,7 @@ I18N.zh = {
 ],
 "climate": [
 "变暖的气候",
-"气候变化让加拿大的火灾季变长，极端火险天气更常见 [8]。在这个游戏里，每三年会变得更严峻一点。",
+"气候变化让加拿大的火灾季变长，极端火险天气更常见 [8]。在这个游戏里，火险天气每两年变得更严峻一级，从第 7 年起，新火一开始就是高强度。",
 ""
 ],
 "mosaic": [
@@ -989,48 +1080,61 @@ I18N.zh = {
 "直升机扑火",
 "直升机扑火就是用直升机灭火。直升机用长绳吊着一个水桶，在火场附近的湖泊或水库取水，然后把水精准地投到火线边缘，与地面消防员密切配合 [21][22]。一个水桶的水量比灭火飞机少得多，根据直升机不同约为 700 到 2,600 升 [21]，但取水点近就能快速多次投放。直升机还会把消防员和装备运到偏远的火场 [22]。在本游戏中，直升机吊桶削弱一处火 1，在湖泊 3 公里内免费。",
 "直升机把水桶浸入湖中，运到火上方再倒下。"
+],
+"night": [
+"夜间火灾",
+"夜晚通常更凉爽、更潮湿，会让野火放缓。但加拿大的研究人员发现，干旱如今让一些大火整夜燃烧：主要原因是可燃物极度干燥 [23]。从不停歇的火更难控制，也会拖垮队员。在这个游戏里，“夜班”让你的地面队在同一回合多移动并多扑救一次。",
+""
 ]
 },
 "howto": [
 [
 "目标",
-"尽可能多地挺过季节。一年有四个各一回合的季节：春季规划（不会起火）、初夏、盛夏和夏末，然后是冬季总结。从第 2 年起，每第 2 个季节是首领。每个火灾季之后，你会向牌组加入一张牌，牌组会逐渐形成一种策略：空中扑救、地面队、计划烧除、情报或保护社区。你烧掉或清理的东西，会在之后多年塑造这片森林。"
+"在尽可能多的季节里守住社区的安全和森林的健康。一年包括一个平静的春季用来规划，三个各一回合的火灾季，以及冬季总结。从第 2 年起，初夏和夏末是首领季节。每个火灾季之后，你可以向牌组加入一张牌。"
 ],
 [
 "生命值",
-"生命值代表社区有多安全。当火烧到木屋、烟雾很浓，或季末生态系统健康过低时，你会损失生命值。生命值降到 0 本局结束。"
+"生命值代表社区有多安全。当火烧到木屋、烟雾很浓、失去一支地面队，或年底生态系统状况不佳时，你会损失生命值。生命值降到 0 本局结束。"
 ],
 [
 "预算",
-"每张牌都要花预算（黄色数字）。你每回合获得新预算（每回合 3 点），没用完的预算在回合结束时作废。所以要用掉它：现在就应对起火风险，而不是等着看会不会起火。"
+"每张牌都要花预算（黄色数字）。你每回合获得新预算（每回合 3 点），没用完的会作废。所以要用掉它：阻止起火比之后再扑救更便宜。"
 ],
 [
 "生态系统健康",
-"生态系统健康（0 到 100）衡量森林有多健康：幼龄、中龄和老龄林比例均衡，并保留大片森林。防火带和以火攻火会降低它。如果季末低于 {eco}，你会损失生命值。"
+"当幼龄、中龄和老龄林比例均衡，并保留大片森林时，生态系统健康（0 到 100）最高。防火带和以火攻火会降低它。如果年底低于 {eco}，你会损失生命值。"
 ],
 [
 "回合",
-"每回合，标记会显示可能起火的地方：一个点篝火的人（人为起火）或一道闪电。打出卡牌，然后结束回合。随后发生起火，火顺风蔓延，并在火险为“高”或更高时变强。盛行风的方向每次保持 3 年，所以你可以据此规划防火带。春季是一个规划回合：不会起火，标记已经显示了火灾季第一回合可能起火的地方。猛烈火的火星顺风飞 2 格，树冠火最多 3 格。"
+"标记显示哪里可能起火：篝火（人为）或闪电。数字是那里的可燃物被点燃的概率，所以燃料越少，概率越低。打出卡牌，然后结束回合：新火燃起，火顺风蔓延，并在火险为“高”或更高时变强。风向每次保持 3 年，你可以据此规划防火带。"
 ],
 [
 "火情预报",
-"带有橙色虚线边框和小火苗的格子，在你结束回合时很可能被旁边燃烧的格子点燃：1 个火苗表示有一定可能，3 个火苗表示非常可能。把它当作对手的下一步来解读。"
+"带橙色虚线边框的格子在你结束回合时很可能被相邻的火点燃：1 个火苗表示有可能，3 个火苗表示非常可能。发光弧线显示火星可能落在哪里：高强度火顺风 2 格，树冠火最多 3 格。"
 ],
 [
-"计划",
-"计划牌会一直生效到冬季，并改变你其他牌的效果，例如让飞机更便宜，或让驻扎的地面队更强。生效中的计划列在右侧。你的牌组只在每年开始时洗牌，所以打出的牌会在当年稍后再回来。"
+"你的牌组",
+"你每回合抽 4 张牌。抽牌堆空了，就把弃牌堆洗回去。新牌放在抽牌堆顶部，下回合就能打出。计划一直生效到冬季。标有“一次性”的牌和计划牌每年春季回到牌组。地面队、巡逻队、塔和 FireSmart 防火住宅永久留在地图上，它们的牌会离开牌组。"
 ],
 [
 "打出卡牌",
-"点击一张牌，再点击一个高亮的格子。彩色区域显示会影响哪里。用回车、“确认”按钮或再次点击该格确认。用 WASD 或方向键移动，拖动平移，滚轮缩放。"
+"点击一张牌，再点击一个高亮的格子，或把牌拖到地图上。彩色区域显示会影响哪里。用回车、“确认”按钮或再次点击该格确认。用 WASD 或方向键移动，拖动平移，滚轮缩放。"
 ],
 [
 "火势等级",
-"每个燃烧的格子都会在小方框里显示等级。1（黄色）是低强度地表火，2（橙色）是高强度火，3（红色）是树冠火，只有燃料足够的森林才会出现。卡牌和队伍按等级削弱火，但树冠火少削弱 1。选一张灭火牌并把鼠标移到火上，就能准确看到它会变成什么。"
+"每个燃烧的格子都会在小方框里显示等级：1（黄色）是低强度地表火，2（橙色）是高强度火，3（红色）是烧到树梢的树冠火，需要大量燃料。卡牌和队伍按等级削弱火，但树冠火少削弱 1。选一张牌并把鼠标移到火上，就能准确看到它会变成什么。"
 ],
 [
 "地面扑火队",
-"地面队从不进入火焰中：把他们驻守在没有火的格子上，最好紧挨着已有或将会有火的地方。他们会永久留下，每回合向最近的火前进并削弱它。他们的牌会离开牌组，因为队伍现在在地图上。"
+"地面队从不直接走进火焰：把他们驻守在没有火的格子上，最好靠近已有或将会有火的地方。他们会永久留下，每回合向最近的火前进并削弱它。每存活一年，他们就能走得更远，也会学会更有力地扑火。"
+],
+[
+"打造策略",
+"共有五种策略：空中扑救、地面队、好火、情报和社区。每种策略都有负责铺垫的牌和负责兑现的牌。“夜班”有多强取决于你的地面队，“协同进攻”有多强取决于你在它之前打出的牌。奖励牌会显示它能与你的哪些牌配合。跳过一张牌可恢复 2 点生命值，并让牌组保持精简，最好的牌就会更常出现。"
+],
+[
+"越来越难",
+"火险天气每两年更严峻一级。从第 5 年起，火一年比一年更容易蔓延；从第 7 年起，新火一开始就是高强度。首领每次回归都会更强：热穹 II 比热穹袭击更多地点。简单的牌组撑不了太久，所以要让你的牌互相配合。"
 ]
 ],
 "seasons": [

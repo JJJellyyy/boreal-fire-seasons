@@ -85,13 +85,15 @@ ol.refs{font-size:17px;color:var(--mute);margin:4px 0 0;padding-left:26px;line-h
   const GROUPS = ['Suppress', 'Prevent', 'Detect', 'Community', 'Plan'];
   const rarity = k => RARE.includes(k) ? 'Rare' : UNCOMMON.includes(k) ? 'Uncommon' : COMMON.includes(k) ? 'Common' : CARDS[k].token ? 'Token' : 'Common';
   const keys = Object.keys(CARDS);
+  const works = k => { const w = keys.filter(o => o !== k && ((LINKS[k] || []).includes(o) || (LINKS[o] || []).includes(k))); return w.length ? `<p class="combo">⛓ ${T('Works with {c}', { c: w.map(o => esc(CARDS[o].name)).join(', ') })}</p>` : ''; };
   const card = k => {
     const d = CARDS[k], up = UPGRADES[k] || UPGRADE_DEFAULT, combo = COMBOS[k];
     const tags = [`<span class="tag ${rarity(k) === 'Rare' ? 'rare' : ''}">${d.rare ? '★ ' : ''}${T(rarity(k))}</span>`];
+    for (const s of Object.values(STRATS)) if (s.cards.includes(k)) tags.push(`<span class="tag">${T('Strategy')}: ${T(s.name)}</span>`);
     if (START_DECK.includes(k)) tags.push(`<span class="tag start">${T('Starting deck')}</span>`);
     if (d.air) tags.push(`<span class="tag">${T('Aircraft')}</span>`);
     if (d.crew) tags.push(`<span class="tag">${T('Crew')}</span>`);
-    if (d.plan) tags.push(`<span class="tag">${T('1 year')}</span>`); else if (d.ex) tags.push(`<span class="tag">${T('used up')}</span>`);
+    if (d.plan) tags.push(`<span class="tag">${T('1 year')}</span>`); else if (d.perm) tags.push(`<span class="tag">${T('stays for good')}</span>`); else if (d.ex) tags.push(`<span class="tag">${T('used up')}</span>`);
     if (d.token) tags.push(`<span class="tag">${T('Only made by other cards')}</span>`);
     const note = d.note && NOTES[d.note] ? `<span class="note">${T('Field note')}: <a href="wiki.html">${esc(NOTES[d.note][0])}</a></span>` : '';
     return `<article class="cardw" style="--c:${d.c}" data-search="${esc((d.name + ' ' + d.text + ' ' + (d.fact || '')).toLowerCase())}">
@@ -100,6 +102,7 @@ ol.refs{font-size:17px;color:var(--mute);margin:4px 0 0;padding-left:26px;line-h
       <div class="tags">${tags.join('')}</div>
       <p>${cite(d.text)}</p>
       ${combo ? `<p class="combo">${esc(T(combo))}</p>` : ''}
+      ${works(k)}
       <p class="upg">${esc(T(up))}${d.cost > 0 ? ' ' + esc(T('It also costs 1 less.')) : ''}</p>
       ${d.fact ? `<div class="fact">${cite(d.fact)}</div>` : ''}${note}
     </article>`;

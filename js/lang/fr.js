@@ -547,7 +547,72 @@ I18N.fr = {
 "No fire": "Pas de feu",
 "Trained: the crew starts Experienced (cuts 1 more and marches 2 tiles a turn).": "Formée : l'équipe commence Expérimentée (réduit de 1 de plus et avance de 2 cases par tour).",
 "Trained: the crew starts Veteran (cuts 2 more and marches 3 tiles a turn).": "Formée : l'équipe commence Vétéran (réduit de 2 de plus et avance de 3 cases par tour).",
-"Trained: smoke costs no HP this turn either.": "Formée : la fumée ne coûte pas non plus de PV ce tour."
+"Trained: smoke costs no HP this turn either.": "Formée : la fumée ne coûte pas non plus de PV ce tour.",
+"The heat dome settles in: fires flare up, and a hot, dry storm starts new fire.": "Le dôme de chaleur s'installe : les feux s'attisent, et un orage chaud et sec en allume de nouveaux.",
+"Coordinated Attack. Cuts from the cards you played this turn: {n}. Fires it weakens: {f}.": "Attaque coordonnée. Réductions grâce aux cartes jouées ce tour : {n}. Feux affaiblis : {f}.",
+"Night Shift. Crews that march and fight right now: {n}.": "Équipe de nuit. Équipes qui avancent et combattent tout de suite : {n}.",
+"Community Workday. Communities with FireSmart homes or sprinklers: {n}. HP healed: {h}.": "Corvée collective. Communautés avec Maisons FireSmart ou gicleurs : {n}. PV soignés : {h}.",
+"Let this fire burn under watch: it can never become a crown fire. +1 budget, draw 1.": "Laisser brûler ce feu sous surveillance : il ne pourra jamais devenir un feu de cimes. +1 budget, piochez 1 carte.",
+"FireSmart homes here for good: this community rarely catches fire, and fire costs half the HP.": "Maisons FireSmart ici pour de bon : cette communauté prend rarement feu, et le feu coûte deux fois moins de PV.",
+"Upgrade this lookout to a super lookout: Suppress and Prevent cards within 4 tiles cost 1 less, and new fires there are half as likely to start.": "Améliorer cette tour en super tour de guet : les cartes Lutte et Prévention à 4 cases coûtent 1 de moins, et les nouveaux feux y sont deux fois moins probables.",
+"Build a lookout here for good. Suppress and Prevent cards in the highlighted 5×5 area cost 1 less.": "Construire ici une tour de guet permanente. Les cartes Lutte et Prévention dans la zone 5×5 en surbrillance coûtent 1 de moins.",
+"Night shift: every stationed crew moves and fights now.": "Équipe de nuit : chaque équipe postée avance et combat maintenant.",
+"Coordinated attack. Fires cut: {n}.": "Attaque coordonnée. Feux réduits : {n}.",
+"This fire is left to burn under watch. It thins the forest without becoming a crown fire.": "Ce feu brûle sous surveillance. Il éclaircit la forêt sans devenir un feu de cimes.",
+"Community workday: brush cleared around the homes. +{h} HP.": "Corvée collective : les broussailles sont dégagées autour des maisons. +{h} PV.",
+"Clean-air shelters open: smoke costs no HP for the rest of the year.": "Les abris à air pur ouvrent : la fumée ne coûte aucun PV pour le reste de l'année.",
+"Burn Boss: the burn also takes the fuel from the fires next to it.": "Chef de brûlage : le brûlage prive aussi de combustible les feux voisins.",
+"A ground crew fights the fire on its tile (level {a} → {b}).": "Une équipe au sol combat le feu sur sa case (niveau {a} → {b}).",
+"Ecosystem health: a balanced mix of young ({y}), middle-aged ({m}) and old ({o}) forest, with plenty left standing. Below {min} at the end of the year costs HP.": "Santé de l'écosystème : un mélange équilibré de forêt jeune ({y}), d'âge moyen ({m}) et vieille ({o}), avec beaucoup d'arbres encore debout. Sous {min} à la fin de l'année, cela coûte des PV.",
+"Round {r}: it is stronger now. Extra places it strikes: {n}.": "Passage {r} : il est plus fort maintenant. Endroits frappés en plus : {n}.",
+"Cuts now: {n}.": "Réductions : {n}.",
+"Crews now: {n}.": "Équipes : {n}.",
+"HP now: +{n}.": "PV : +{n}.",
+"Works with your {c}": "Se combine avec : {c}",
+"stays for good": "reste pour de bon",
+"none": "aucun",
+"FireSmart homes: rarely catches fire, and fire costs half the HP.": "Maisons FireSmart : prennent rarement feu, et le feu coûte deux fois moins de PV.",
+"Under sprinklers until winter.": "Sous gicleurs jusqu'à l'hiver.",
+"Left to burn under watch.": "Brûle sous surveillance.",
+"A fire lookout stands here: Suppress and Prevent cards within {n} tiles cost 1 less.": "Une tour de guet se dresse ici : les cartes Lutte et Prévention à {n} cases coûtent 1 de moins.",
+"In view of a fire lookout: Suppress and Prevent cards here cost 1 less.": "En vue d'une tour de guet : les cartes Lutte et Prévention coûtent 1 de moins ici.",
+"fire in communities": "feu dans les communautés",
+"smoke": "fumée",
+"poor ecosystem health": "mauvaise santé de l'écosystème",
+"crews lost": "équipes perdues",
+"Tip: FireSmart Homes, sprinklers and low-fuel forest around the cabins keep fire out of communities.": "Conseil : les Maisons FireSmart, les gicleurs et une forêt pauvre en combustible autour des chalets tiennent le feu loin des communautés.",
+"Tip: smoke comes from many fires burning at once. Stop new fires early, or open Clean-Air Shelters.": "Conseil : la fumée vient de nombreux feux qui brûlent en même temps. Arrêtez tôt les nouveaux feux, ou ouvrez des Abris à air pur.",
+"Tip: a healthy forest needs young, middle-aged and old stands. Use fuel breaks and burnouts sparingly.": "Conseil : une forêt saine a besoin de peuplements jeunes, d'âge moyen et vieux. Utilisez peu les coupe-feu et les contre-feux.",
+"Tip: keep crews close to water or burned ground, or in view of a lookout, so they always have a way out.": "Conseil : gardez les équipes près de l'eau ou d'un sol déjà brûlé, ou en vue d'une tour de guet, pour qu'elles aient toujours une issue.",
+"Your strategy: <b>{s}</b>.": "Votre stratégie : <b>{s}</b>.",
+"Where your HP went": "Où sont passés vos PV",
+"Burned at low intensity before: this tile can never become a crown fire.": "A déjà brûlé à faible intensité : cette case ne pourra jamais devenir un feu de cimes.",
+"Choose your first card": "Choisissez votre première carte",
+"In your first two years you get a second pick after every season.": "Pendant vos deux premières années, vous choisissez une deuxième carte après chaque saison.",
+"Summer is coming. Each of these cards is the start of a different strategy. You can play it on your very first summer turn.": "L'été arrive. Chacune de ces cartes est le début d'une stratégie différente. Vous pourrez la jouer dès votre premier tour d'été.",
+"A new card goes on top of your draw pile, so you can play it next turn. Look for the chain: it shows which of your cards it works with.": "Une nouvelle carte va sur le dessus de votre pioche : vous pouvez la jouer au tour suivant. Repérez la chaîne : elle montre avec lesquelles de vos cartes elle se combine.",
+"Skip and heal {n} HP": "Passer et soigner {n} PV",
+"<b>Ecosystem health</b> rewards a healthy forest: a mix of young, middle-aged and old stands, with plenty left standing. Zero fire is <i>not</i> the goal, but neither is clearing everything with fuel breaks: below {m} at the end of the year costs HP.": "La <b>santé de l'écosystème</b> récompense une forêt en bonne santé : un mélange de peuplements jeunes, d'âge moyen et vieux, avec beaucoup d'arbres debout. Zéro feu n'est <i>pas</i> le but, mais tout raser avec des coupe-feu non plus : sous {m} à la fin de l'année, cela coûte des PV.",
+"Night shift: moving out!": "Équipe de nuit : en route !",
+"All together: now!": "Tous ensemble : maintenant !",
+"Nothing to attack yet": "Rien à attaquer pour l'instant",
+"Watching this one burn": "Celui-ci, on le surveille",
+"Many hands clear the brush": "Tous ensemble contre les broussailles",
+"No community is ready yet": "Aucune communauté n'est prête",
+"Foam loaded": "Mousse chargée",
+"Burn plan approved": "Plan de brûlage approuvé",
+"Works with {c}": "Se combine avec {c}",
+"Strategy": "Stratégie",
+"Trained: cuts 1 more.": "Formée : réduit de 1 de plus.",
+"Trained: also heals 4 HP.": "Formée : soigne aussi 4 PV.",
+"Trained: counts as 2 extra cards.": "Formée : compte comme 2 cartes de plus.",
+"Trained: heals 5 HP for each community, not 3.": "Formée : soigne 5 PV par communauté au lieu de 3.",
+"Combo: cuts 2 next to an Experienced or Veteran crew.": "Combo : réduit de 2 à côté d'une équipe Expérimentée ou Vétéran.",
+"Air attack": "Attaque aérienne",
+"Ground crews": "Équipes au sol",
+"Good fire": "Bon feu",
+"Intel": "Renseignement",
+"HP": "PV"
 },
 "cards": {
 "peat": [
@@ -567,12 +632,12 @@ I18N.fr = {
 ],
 "bomber": [
 "Avion-citerne",
-"Éteint un feu et refroidit les 8 cases autour. Coûte 1 de moins près d'un lac.",
+"Éteint un feu et réduit de 1 les 8 cases autour. Coûte 1 de moins près d'un lac.",
 ""
 ],
 "retard": [
 "Largage de retardant",
-"Cette case et ses 4 voisines brûlent beaucoup moins pendant 2 tours.",
+"Cette case et ses 4 voisines prennent rarement feu pendant 2 tours.",
 "Le retardant longue durée est surtout fait de sels d'engrais (phosphate d'ammonium) qui ralentissent la combustion [15]."
 ],
 "brk": [
@@ -582,12 +647,12 @@ I18N.fr = {
 ],
 "rx": [
 "Brûlage dirigé",
-"Brûle le sous-bois de cette case et des cases voisines identiques : elles ne pourront jamais devenir un feu de cimes. Sûr par danger Faible/Modéré.",
+"Brûle le sol forestier ici et sur les voisines identiques : elles ne pourront jamais devenir un feu de cimes. Sûr par danger Faible ou Modéré.",
 ""
 ],
 "burnout": [
 "Contre-feu",
-"Brûle le combustible à côté d'un feu pour l'affamer. Petit risque de foyer secondaire.",
+"Brûle une case à côté d'un feu, pour que le feu n'y trouve plus rien. Petit risque de foyer secondaire.",
 "Les équipes allument des contre-feux depuis une route ou une rivière pour affamer un feu qui approche."
 ],
 "aspen": [
@@ -597,12 +662,12 @@ I18N.fr = {
 ],
 "edu": [
 "Sensibilisation",
-"Supprime les allumages humains de ce tour, et 1 de moins chaque tour à partir de maintenant.",
+"Supprime les allumages humains de ce tour, puis 1 de moins chaque tour jusqu'à l'hiver.",
 ""
 ],
 "smart": [
 "Maisons FireSmart",
-"Cette communauté ne subit plus de dégâts du feu pour le reste de la partie.",
+"Pour de bon : cette communauté prend rarement feu, et le feu y coûte deux fois moins de PV.",
 ""
 ],
 "evac": [
@@ -612,17 +677,17 @@ I18N.fr = {
 ],
 "sprink": [
 "Ligne de gicleurs",
-"Mouille une communauté et ses 8 voisines jusqu'à la fin de la saison.",
+"Mouille une communauté et ses 8 voisines jusqu'à l'hiver : elles prennent rarement feu.",
 "Les équipes de protection des structures installent des gicleurs autour des maisons avant l'arrivée du feu."
 ],
 "look": [
 "Tour de guet",
-"Construit une tour de guet. Les cartes contre le feu jouées à 2 cases coûtent 1 de moins.",
+"Construit une tour de guet permanente. Les cartes Lutte et Prévention à 2 cases coûtent 1 de moins.",
 "Tours de guet, avions de patrouille et satellites repèrent les feux quand ils sont encore minuscules, pour que les équipes arrivent plus vite."
 ],
 "superlook": [
 "Super tour de guet",
-"Améliore une tour de guet : les cartes contre le feu à 4 cases coûtent 1 de moins, et les nouveaux feux y sont deux fois moins probables.",
+"Améliore une tour de guet : sa réduction porte à 4 cases, et les nouveaux feux y sont deux fois moins probables.",
 "Une haute tour sur un point élevé surveille une immense étendue de forêt."
 ],
 "aid": [
@@ -682,7 +747,7 @@ I18N.fr = {
 ],
 "shelter": [
 "Abris à air pur",
-"La fumée ne coûte pas de PV ce tour-ci.",
+"Plan : la fumée ne coûte aucun PV pour le reste de l'année.",
 "Les abris à air filtré protègent les gens pendant les longs épisodes de fumée."
 ],
 "airboss": [
@@ -707,7 +772,7 @@ I18N.fr = {
 ],
 "radio": [
 "Réseau radio",
-"Tour permanente. Dans 15 cases, les équipes s'échappent toujours et les patrouilles éteignent 2 feux par tour.",
+"Construit une tour radio permanente. Dans 15 cases, les équipes s'échappent toujours et les patrouilles éteignent 2 feux par tour.",
 "De bonnes communications, c'est le C de LCES [19]."
 ],
 "mosaic": [
@@ -729,6 +794,36 @@ I18N.fr = {
 "Plan d'urgence",
 "Plan : le feu qui atteint une communauté coûte moitié moins de PV pour le reste de l'année.",
 "Les communautés qui ont répété leur plan d'urgence se remettent plus vite d'un feu."
+],
+"night": [
+"Équipe de nuit",
+"Chaque équipe postée avance et combat tout de suite, puis encore à la fin du tour.",
+"Les nuits sont en général plus fraîches et plus humides, ce qui ralentit les feux [23]."
+],
+"burnboss": [
+"Chef de brûlage",
+"Plan : vos Brûlages dirigés, Drones d'allumage et Contre-feux réduisent aussi de 1 chaque feu qu'ils touchent.",
+"Le chef de brûlage dirige un feu planifié : météo, équipes, allumage et ordre d'arrêt."
+],
+"monitor": [
+"Feu surveillé",
+"Laisse brûler un feu sous le niveau cimes, à 4 cases ou plus de toute communauté. Il ne devient jamais un feu de cimes. +1 budget, piochez 1 carte.",
+"Quand rien de précieux n'est menacé dans l'immédiat, les agences peuvent choisir une « réponse modifiée » : limiter les dégâts et laisser le feu jouer son rôle écologique [24]."
+],
+"coord": [
+"Attaque coordonnée",
+"Pour chaque autre carte jouée ce tour, réduit de 1 le feu le plus dangereux.",
+"Avions et équipes au sol sont plus efficaces ensemble : le largage refroidit le feu pour que les équipes atteignent sa lisière."
+],
+"workday": [
+"Corvée collective",
+"Pour chaque communauté avec Maisons FireSmart ou gicleurs : soigne 3 PV et retire 1 combustible autour.",
+"Ratisser les aiguilles, couper les branches basses et évacuer les broussailles entre voisins est l'un des moyens les moins chers de protéger les maisons."
+],
+"foam": [
+"Injection de mousse",
+"Plan : les largages d'eau couvrent aussi la case et ses 4 voisines de mousse. Elle agit comme du retardant pendant 2 tours.",
+"La mousse aide l'eau à coller au combustible, à pénétrer plus profondément et à se libérer lentement [25]."
 ]
 },
 "ft": {
@@ -780,11 +875,7 @@ I18N.fr = {
 ],
 "arson": [
 "Le pyromane",
-"Un feu brûle déjà près d'une communauté, et 3 autres feux criminels sont allumés. Ils prennent toujours, et fort, sauf si une patrouille est là."
-],
-"pyrocb": [
-"Orage pyroCb",
-"Danger d'incendie +1. Un feu de cimes court déjà. Quand la force totale des feux atteint 6, le feu crée son propre orage : 3 impacts de foudre et un vent violent."
+"Un feu brûle déjà près d'une communauté, et 3 autres feux criminels sont allumés. Ils prennent toujours et démarrent à forte intensité, sauf si une patrouille est là."
 ]
 },
 "allies": {
@@ -826,7 +917,7 @@ I18N.fr = {
 "ecolog": [
 "Écologue forestière",
 "Chercheuse boréale",
-"Le peuplier ne brûle jamais au-delà d'une force de 1. Planter des peupliers fait aussi piocher une carte."
+"Les feux de peuplier restent à faible intensité (niveau 1). Planter des peupliers fait aussi piocher une carte."
 ],
 "remote": [
 "Analyste en télédétection",
@@ -942,7 +1033,7 @@ I18N.fr = {
 ],
 "climate": [
 "Un climat qui se réchauffe",
-"Le changement climatique allonge les saisons des feux et rend la météo extrême des feux plus fréquente au Canada [8]. Dans ce jeu, chaque troisième année devient un peu plus rude.",
+"Le changement climatique allonge les saisons des feux et rend la météo extrême des feux plus fréquente au Canada [8]. Dans ce jeu, la météo des feux devient un cran plus rude tous les deux ans, et à partir de l'année 7 les nouveaux feux démarrent à forte intensité.",
 ""
 ],
 "mosaic": [
@@ -989,48 +1080,61 @@ I18N.fr = {
 "Héliattaque",
 "L'héliattaque, c'est combattre le feu depuis des hélicoptères. Un hélicoptère porte un seau au bout d'un long câble, le remplit dans un lac ou un réservoir proche du feu et largue l'eau avec précision sur le bord du feu, en travaillant étroitement avec les pompiers au sol [21][22]. Un seau contient bien moins qu'un avion-citerne, environ 700 à 2 600 litres selon l'hélicoptère [21], mais un point d'eau proche permet de nombreux largages rapides. Les hélicoptères transportent aussi des pompiers et du matériel vers les feux isolés [22]. Dans ce jeu, le Seau héliporté réduit un feu de 1 et est gratuit à moins de 3 km d'un lac.",
 "L'hélicoptère plonge son seau dans le lac, le porte au-dessus du feu et le largue."
+],
+"night": [
+"Les feux de nuit",
+"Les nuits sont en général plus fraîches et plus humides, ce qui ralentit les feux de forêt. Mais des chercheurs au Canada ont constaté que la sécheresse fait désormais brûler certains grands feux toute la nuit : un combustible très sec en est la cause principale [23]. Un feu qui ne se repose jamais est plus dur à contenir et épuise les équipes. Dans ce jeu, l'Équipe de nuit donne à vos équipes un déplacement et une attaque de plus dans le même tour.",
+""
 ]
 },
 "howto": [
 [
 "Objectif",
-"Tenez le plus de saisons possible. Une année compte quatre saisons d'un tour : planification du printemps (aucun feu ne démarre), début d'été, plein été et fin d'été, puis un bilan d'hiver. À partir de l'année 2, une saison sur 2 est un boss. Après chaque saison des feux, vous ajoutez une carte à votre paquet, qui devient peu à peu une stratégie : attaque aérienne, équipes au sol, brûlage dirigé, renseignement ou protection des communautés. Ce que vous brûlez ou dégagez façonne la forêt pour de nombreuses années."
+"Gardez les communautés en sécurité et la forêt en bonne santé pendant le plus de saisons possible. Une année compte un printemps calme pour planifier, trois saisons des feux d'un tour chacune et un bilan d'hiver. À partir de l'année 2, le début et la fin de l'été sont des saisons de boss. Après chaque saison des feux, vous pouvez ajouter une carte à votre paquet."
 ],
 [
 "PV",
-"Les PV mesurent la sécurité des communautés. Vous perdez des PV quand le feu atteint un chalet, quand il y a beaucoup de fumée et quand la santé de l'écosystème est trop basse à la fin d'une saison. À 0 PV, la partie est finie."
+"Les PV mesurent la sécurité des communautés. Vous perdez des PV quand le feu atteint un chalet, quand il y a beaucoup de fumée, quand une équipe au sol est perdue et quand l'écosystème est en mauvaise santé à la fin de l'année. À 0 PV, la partie est finie."
 ],
 [
 "Budget",
-"Chaque carte coûte du budget (le nombre jaune). Vous recevez un nouveau budget à chaque tour (3 par tour) et ce que vous ne dépensez pas est perdu à la fin du tour. Alors utilisez-le : agissez maintenant contre un risque d'allumage au lieu d'attendre de voir si un feu démarre."
+"Chaque carte coûte du budget (le nombre jaune). Vous recevez un nouveau budget à chaque tour (3 par tour), et le budget non dépensé est perdu. Alors utilisez-le : empêcher un feu de démarrer coûte moins cher que de le combattre plus tard."
 ],
 [
 "Santé de l'écosystème",
-"La santé de l'écosystème (de 0 à 100) mesure l'état de la forêt : un mélange équilibré de forêt jeune, d'âge moyen et vieille, avec beaucoup d'arbres encore debout. Les coupe-feu et les contre-feux la font baisser. Si elle est sous {eco} à la fin d'une saison, vous perdez des PV."
+"La santé de l'écosystème (de 0 à 100) est maximale avec un mélange équilibré de forêt jeune, d'âge moyen et vieille, et beaucoup d'arbres encore debout. Les coupe-feu et les contre-feux la font baisser. Si elle est sous {eco} à la fin de l'année, vous perdez des PV."
 ],
 [
 "Tours",
-"À chaque tour, des marqueurs montrent où des feux peuvent démarrer : une personne avec un feu de camp (allumage humain) ou un éclair. Jouez des cartes, puis terminez le tour. Les allumages ont lieu, les feux se propagent avec le vent et grandissent quand le danger est Élevé ou plus. Le vent dominant garde la même direction pendant 3 ans, vous pouvez donc prévoir vos coupe-feu en fonction. Le printemps est un tour de planification : aucun feu ne démarre, et les marqueurs montrent déjà où le premier tour de la saison des feux peut s'allumer. Les feux intenses projettent des brandons à 2 cases sous le vent, les feux de cimes jusqu'à 3."
+"Des marqueurs montrent où un feu va tenter de démarrer : un feu de camp (cause humaine) ou un éclair. Le nombre est la probabilité que le combustible prenne feu à cet endroit : moins de combustible, moins de risque. Jouez vos cartes, puis terminez le tour : de nouveaux feux démarrent, et les feux se propagent avec le vent et grandissent quand le danger est Élevé ou plus. Le vent garde la même direction pendant 3 ans, vous pouvez donc prévoir vos coupe-feu."
 ],
 [
 "Prévision du feu",
-"Les cases avec un contour orange en pointillé et de petites flammes prendront probablement feu depuis leurs voisines en feu à la fin du tour : 1 flamme, c'est une bonne chance, 3 flammes, c'est très probable. Lisez-le comme le prochain coup d'un adversaire."
+"Les cases au contour orange en pointillé prendront probablement feu depuis leurs voisines à la fin du tour : 1 flamme, c'est bien possible, 3 flammes, c'est très probable. Les arcs lumineux montrent où des braises peuvent tomber : 2 cases sous le vent des feux intenses, jusqu'à 3 pour les feux de cimes."
 ],
 [
-"Plans",
-"Les cartes de plan restent en jeu jusqu'à l'hiver et changent le fonctionnement de vos autres cartes, par exemple en rendant les avions moins chers ou les équipes postées plus efficaces. Les plans actifs sont listés à droite. Votre paquet n'est mélangé qu'au début de chaque année, donc les cartes jouées reviennent plus tard dans l'année."
+"Votre paquet",
+"Vous piochez 4 cartes par tour. Quand la pioche est vide, la défausse y est remélangée. Une nouvelle carte va sur le dessus de la pioche : vous pouvez la jouer au tour suivant. Les plans restent actifs jusqu'à l'hiver. Les cartes « à usage unique » et les plans reviennent dans votre paquet chaque printemps. Les équipes, patrouilles, tours et Maisons FireSmart restent pour de bon sur la carte, et leurs cartes quittent votre paquet."
 ],
 [
 "Jouer une carte",
-"Cliquez sur une carte, puis sur une case en surbrillance. La zone colorée montre ce qui sera touché. Confirmez avec Entrée, le bouton Confirmer ou en cliquant à nouveau sur la case. Déplacez-vous avec WASD ou les flèches, faites glisser pour vous déplacer et zoomez avec la molette."
+"Cliquez sur une carte, puis sur une case en surbrillance, ou faites glisser la carte sur le terrain. La zone colorée montre ce qui sera touché. Confirmez avec Entrée, le bouton Confirmer ou en cliquant à nouveau sur la case. Déplacez-vous avec WASD ou les flèches, faites glisser pour vous déplacer et zoomez avec la molette."
 ],
 [
 "Niveaux de feu",
-"Chaque case en feu affiche son niveau dans un petit cadre. 1 (jaune) est un feu de surface de faible intensité, 2 (orange) un feu de forte intensité et 3 (rouge) un feu de cimes, que seules les forêts avec assez de combustible peuvent atteindre. Les cartes et les équipes réduisent un feu de plusieurs niveaux, mais les feux de cimes sont réduits de 1 de moins. Choisis une carte de lutte et survole un feu pour voir exactement ce qu'il deviendra."
+"Chaque case en feu affiche son niveau dans un petit cadre : 1 (jaune) est un feu de surface de faible intensité, 2 (orange) un feu de forte intensité et 3 (rouge) un feu de cimes dans le haut des arbres, qui demande beaucoup de combustible. Les cartes et les équipes réduisent un feu d'un certain nombre de niveaux, mais les feux de cimes de 1 de moins. Choisissez une carte et survolez un feu pour voir exactement ce qu'il deviendra."
 ],
 [
 "Équipes au sol",
-"Les équipes au sol ne vont jamais sur les flammes : poste-les sur une case sans feu, idéalement à côté de là où il y a ou aura des feux. Elles restent pour de bon, avancent chaque tour vers le feu le plus proche et le réduisent. Leur carte quitte ton paquet, car l'équipe est maintenant sur la carte."
+"Les équipes au sol ne vont jamais directement sur les flammes : postez-les sur une case sans feu, idéalement près de là où il y a ou aura des feux. Elles restent pour de bon, avancent chaque tour vers le feu le plus proche et le réduisent. À chaque année où elles survivent, elles avancent plus loin, et elles apprennent à réduire davantage les feux."
+],
+[
+"Construire une stratégie",
+"Il existe cinq stratégies : attaque aérienne, équipes au sol, bon feu, renseignement et communauté. Chacune a des cartes qui la préparent et des cartes qui en profitent. L'Équipe de nuit ne vaut que ce que valent vos équipes, et l'Attaque coordonnée que ce que vaut le tour préparé avant elle. Les cartes de récompense indiquent avec lesquelles de vos cartes elles se combinent. Passer une carte soigne 2 PV et garde votre paquet petit : vos meilleures cartes reviennent plus souvent."
+],
+[
+"Ça se corse",
+"Tous les deux ans, la météo des feux devient un cran plus rude. À partir de l'année 5, les feux se propagent plus facilement chaque année, et à partir de l'année 7 les nouveaux feux démarrent à forte intensité. Les boss reviennent plus forts à chaque passage : Dôme de chaleur II frappe à plus d'endroits que Dôme de chaleur. Un paquet simple ne tiendra pas, alors combinez vos cartes."
 ]
 ],
 "seasons": [

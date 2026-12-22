@@ -207,3 +207,10 @@ body.ov #piles{white-space:normal;line-height:1.05}.card h4.long{font-size:18px}
 .diffs button.locked,.pick.locked{opacity:.55;cursor:not-allowed;filter:grayscale(.6)}
 .firelv{margin-top:8px;font-size:.92em;line-height:1.35}.firelv .fl{display:inline-block;min-width:16px;text-align:center;border:2px solid;background:#1a0e08;padding:0 2px;line-height:1.1}
 .firelv .fl1{color:#ffd23f;border-color:#ffd23f}.firelv .fl2{color:#ff8a2a;border-color:#ff8a2a}.firelv .fl3{color:#ff3a2a;border-color:#ff3a2a}
+
+/* reward offers: the card with its "works with your ..." line underneath */
+.offer{width:216px;display:flex;flex-direction:column;gap:4px}
+.offer .card{width:100%;flex:1}
+.modal .works{font-size:18px;line-height:1.1;margin:0;color:#8fd3ff;text-align:center}
+.card p .live{color:#1f5e9a}
+#hand.many .card h4{font-size:19px}#hand.many .card h4.long{font-size:16px}

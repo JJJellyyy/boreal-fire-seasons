@@ -533,9 +533,9 @@ I18N.de = {
 "Crown fires are cut 1 less, so this card does nothing here.": "Kronenfeuer werden um 1 weniger geschwächt, diese Karte bewirkt hier also nichts.",
 "Station a {c} here for the rest of the game (the card leaves your deck for good). Each turn it marches toward the nearest fire and cuts it by {n} (crown fire by {m}).": "Stationiere hier einen {c} für den Rest des Spiels (die Karte verlässt dein Deck für immer). Jeden Zug rückt er zum nächsten Feuer vor und schwächt es um {n} (Kronenfeuer um {m}).",
 "It also cools {n} burning tile(s) nearby.": "Kühlt außerdem {n} brennende(s) Feld(er) in der Nähe.",
-"Evacuation plan in place: fire reaching a community costs no HP this turn.": "Evakuierungsplan steht: Feuer, das eine Gemeinde erreicht, kostet diesen Zug keine HP.",
+"Evacuation plan in place: fire reaching a community costs no HP this turn.": "Evakuierungsplan steht: Feuer, das eine Gemeinde erreicht, kostet diesen Zug keine LP.",
 "Volunteer firefighters knock down {n} fire(s) near communities.": "Freiwillige Feuerwehr schwächt {n} Feuer nahe den Gemeinden.",
-"Evacuation plan: fire reaching a community costs no HP this turn.": "Evakuierungsplan: Feuer, das eine Gemeinde erreicht, kostet diesen Zug keine HP.",
+"Evacuation plan: fire reaching a community costs no HP this turn.": "Evakuierungsplan: Feuer, das eine Gemeinde erreicht, kostet diesen Zug keine LP.",
 "Evacuation plan": "Evakuierungsplan",
 "Fire levels on the map": "Feuerstufen auf der Karte",
 "Crown fires are cut 1 less by every card and crew.": "Kronenfeuer werden von jeder Karte und jedem Trupp um 1 weniger geschwächt.",
@@ -547,7 +547,72 @@ I18N.de = {
 "No fire": "Kein Feuer",
 "Trained: the crew starts Experienced (cuts 1 more and marches 2 tiles a turn).": "Geschult: Der Trupp startet Erfahren (schwächt um 1 mehr und rückt 2 Felder pro Zug vor).",
 "Trained: the crew starts Veteran (cuts 2 more and marches 3 tiles a turn).": "Geschult: Der Trupp startet als Veteran (schwächt um 2 mehr und rückt 3 Felder pro Zug vor).",
-"Trained: smoke costs no HP this turn either.": "Geschult: Auch Rauch kostet diesen Zug keine HP."
+"Trained: smoke costs no HP this turn either.": "Geschult: Auch Rauch kostet diesen Zug keine LP.",
+"The heat dome settles in: fires flare up, and a hot, dry storm starts new fire.": "Die Hitzeglocke setzt sich fest: Feuer flammen auf, und ein heißes, trockenes Gewitter entfacht neue Feuer.",
+"Coordinated Attack. Cuts from the cards you played this turn: {n}. Fires it weakens: {f}.": "Teamangriff. Schwächungen durch die in diesem Zug gespielten Karten: {n}. Geschwächte Feuer: {f}.",
+"Night Shift. Crews that march and fight right now: {n}.": "Nachtschicht. Trupps, die sofort vorrücken und löschen: {n}.",
+"Community Workday. Communities with FireSmart homes or sprinklers: {n}. HP healed: {h}.": "Gemeinde-Aktionstag. Gemeinden mit FireSmart-Häusern oder Sprinklern: {n}. Geheilte LP: {h}.",
+"Let this fire burn under watch: it can never become a crown fire. +1 budget, draw 1.": "Dieses Feuer unter Beobachtung brennen lassen: Es kann nie zum Kronenfeuer werden. +1 Budget, ziehe 1 Karte.",
+"FireSmart homes here for good: this community rarely catches fire, and fire costs half the HP.": "Hier dauerhaft FireSmart-Häuser: Diese Gemeinde fängt kaum Feuer, und Feuer kostet nur halb so viele LP.",
+"Upgrade this lookout to a super lookout: Suppress and Prevent cards within 4 tiles cost 1 less, and new fires there are half as likely to start.": "Diesen Wachturm zum Superturm ausbauen: Lösch- und Vorbeugungskarten im Umkreis von 4 Feldern kosten 1 weniger, und neue Feuer sind dort nur halb so wahrscheinlich.",
+"Build a lookout here for good. Suppress and Prevent cards in the highlighted 5×5 area cost 1 less.": "Hier einen dauerhaften Wachturm bauen. Lösch- und Vorbeugungskarten im markierten 5×5-Bereich kosten 1 weniger.",
+"Night shift: every stationed crew moves and fights now.": "Nachtschicht: Alle stationierten Trupps rücken jetzt vor und löschen.",
+"Coordinated attack. Fires cut: {n}.": "Teamangriff. Geschwächte Feuer: {n}.",
+"This fire is left to burn under watch. It thins the forest without becoming a crown fire.": "Dieses Feuer darf unter Beobachtung brennen. Es lichtet den Wald, ohne zum Kronenfeuer zu werden.",
+"Community workday: brush cleared around the homes. +{h} HP.": "Gemeinde-Aktionstag: Rund um die Häuser ist das Gestrüpp weg. +{h} LP.",
+"Clean-air shelters open: smoke costs no HP for the rest of the year.": "Die Reinluft-Räume öffnen: Rauch kostet für den Rest des Jahres keine LP.",
+"Burn Boss: the burn also takes the fuel from the fires next to it.": "Brandleitung: Der Brand nimmt auch den angrenzenden Feuern den Brennstoff.",
+"A ground crew fights the fire on its tile (level {a} → {b}).": "Ein Bodentrupp bekämpft das Feuer auf seinem Feld (Stufe {a} → {b}).",
+"Ecosystem health: a balanced mix of young ({y}), middle-aged ({m}) and old ({o}) forest, with plenty left standing. Below {min} at the end of the year costs HP.": "Ökosystem-Gesundheit: eine ausgewogene Mischung aus jungem ({y}), mittelaltem ({m}) und altem ({o}) Wald, mit viel stehendem Wald. Unter {min} am Jahresende kostet das LP.",
+"Round {r}: it is stronger now. Extra places it strikes: {n}.": "Runde {r}: Er ist jetzt stärker. Zusätzliche Stellen, an denen er zuschlägt: {n}.",
+"Cuts now: {n}.": "Schwächungen jetzt: {n}.",
+"Crews now: {n}.": "Trupps jetzt: {n}.",
+"HP now: +{n}.": "LP jetzt: +{n}.",
+"Works with your {c}": "Wirkt zusammen mit: {c}",
+"stays for good": "bleibt dauerhaft",
+"none": "keins",
+"FireSmart homes: rarely catches fire, and fire costs half the HP.": "FireSmart-Häuser: fangen kaum Feuer, und Feuer kostet nur halb so viele LP.",
+"Under sprinklers until winter.": "Bis zum Winter unter Sprinklern.",
+"Left to burn under watch.": "Brennt unter Beobachtung.",
+"A fire lookout stands here: Suppress and Prevent cards within {n} tiles cost 1 less.": "Hier steht ein Feuerwachturm: Lösch- und Vorbeugungskarten im Umkreis von {n} Feldern kosten 1 weniger.",
+"In view of a fire lookout: Suppress and Prevent cards here cost 1 less.": "Im Blick eines Feuerwachturms: Lösch- und Vorbeugungskarten kosten hier 1 weniger.",
+"fire in communities": "Feuer in Gemeinden",
+"smoke": "Rauch",
+"poor ecosystem health": "schlechte Ökosystem-Gesundheit",
+"crews lost": "verlorene Trupps",
+"Tip: FireSmart Homes, sprinklers and low-fuel forest around the cabins keep fire out of communities.": "Tipp: FireSmart-Häuser, Sprinkler und Wald mit wenig Brennstoff rund um die Hütten halten Feuer von den Gemeinden fern.",
+"Tip: smoke comes from many fires burning at once. Stop new fires early, or open Clean-Air Shelters.": "Tipp: Rauch entsteht, wenn viele Feuer gleichzeitig brennen. Stoppe neue Feuer früh oder öffne Reinluft-Räume.",
+"Tip: a healthy forest needs young, middle-aged and old stands. Use fuel breaks and burnouts sparingly.": "Tipp: Ein gesunder Wald braucht junge, mittelalte und alte Bestände. Setze Brandschneisen und Gegenfeuer sparsam ein.",
+"Tip: keep crews close to water or burned ground, or in view of a lookout, so they always have a way out.": "Tipp: Halte Trupps nahe an Wasser oder verbranntem Boden oder im Blick eines Wachturms, damit sie immer einen Ausweg haben.",
+"Your strategy: <b>{s}</b>.": "Deine Strategie: <b>{s}</b>.",
+"Where your HP went": "Wo deine LP geblieben sind",
+"Burned at low intensity before: this tile can never become a crown fire.": "Schon einmal mit geringer Intensität gebrannt: Dieses Feld kann nie zum Kronenfeuer werden.",
+"Choose your first card": "Wähle deine erste Karte",
+"In your first two years you get a second pick after every season.": "In deinen ersten zwei Jahren darfst du nach jeder Saison eine zweite Karte wählen.",
+"Summer is coming. Each of these cards is the start of a different strategy. You can play it on your very first summer turn.": "Der Sommer kommt. Jede dieser Karten ist der Anfang einer anderen Strategie. Du kannst sie gleich im ersten Sommerzug spielen.",
+"A new card goes on top of your draw pile, so you can play it next turn. Look for the chain: it shows which of your cards it works with.": "Eine neue Karte kommt oben auf deinen Nachziehstapel, du kannst sie also im nächsten Zug spielen. Achte auf die Kette: Sie zeigt, mit welchen deiner Karten sie zusammenwirkt.",
+"Skip and heal {n} HP": "Überspringen und {n} LP heilen",
+"<b>Ecosystem health</b> rewards a healthy forest: a mix of young, middle-aged and old stands, with plenty left standing. Zero fire is <i>not</i> the goal, but neither is clearing everything with fuel breaks: below {m} at the end of the year costs HP.": "Die <b>Ökosystem-Gesundheit</b> belohnt einen gesunden Wald: eine Mischung aus jungen, mittelalten und alten Beständen, mit viel stehendem Wald. Null Feuer ist <i>nicht</i> das Ziel, aber alles mit Brandschneisen zu roden auch nicht: Unter {m} am Jahresende kostet das LP.",
+"Night shift: moving out!": "Nachtschicht: Abmarsch!",
+"All together: now!": "Alle zusammen: jetzt!",
+"Nothing to attack yet": "Noch nichts anzugreifen",
+"Watching this one burn": "Das hier beobachten wir",
+"Many hands clear the brush": "Viele Hände räumen das Gestrüpp",
+"No community is ready yet": "Noch keine Gemeinde ist so weit",
+"Foam loaded": "Schaum geladen",
+"Burn plan approved": "Brennplan genehmigt",
+"Works with {c}": "Wirkt zusammen mit {c}",
+"Strategy": "Strategie",
+"Trained: cuts 1 more.": "Geschult: schwächt um 1 mehr.",
+"Trained: also heals 4 HP.": "Geschult: heilt auch 4 LP.",
+"Trained: counts as 2 extra cards.": "Geschult: zählt als 2 zusätzliche Karten.",
+"Trained: heals 5 HP for each community, not 3.": "Geschult: heilt 5 LP pro Gemeinde statt 3.",
+"Combo: cuts 2 next to an Experienced or Veteran crew.": "Kombo: schwächt um 2 neben einem erfahrenen oder Veteranen-Trupp.",
+"Air attack": "Luftangriff",
+"Ground crews": "Bodentrupps",
+"Good fire": "Gutes Feuer",
+"Intel": "Aufklärung",
+"HP": "LP"
 },
 "cards": {
 "peat": [
@@ -567,12 +632,12 @@ I18N.de = {
 ],
 "bomber": [
 "Löschflugzeug",
-"Löscht ein Feuer und kühlt die 8 Felder darum. Kostet nahe einem See 1 weniger.",
+"Löscht ein Feuer und schwächt die 8 Felder darum um 1. Kostet nahe einem See 1 weniger.",
 ""
 ],
 "retard": [
 "Löschmittelabwurf",
-"Dieses Feld und seine 4 Nachbarn brennen 2 Züge lang viel schwächer.",
+"Dieses Feld und seine 4 Nachbarn fangen 2 Züge lang kaum Feuer.",
 "Langzeit-Löschmittel besteht vor allem aus Düngesalzen (Ammoniumphosphat), die das Brennen bremsen [15]."
 ],
 "brk": [
@@ -582,12 +647,12 @@ I18N.de = {
 ],
 "rx": [
 "Kontrolliertes Brennen",
-"Brennt den Unterwuchs dieses Felds und gleicher Nachbarn ab: Sie können nie zu einem Kronenfeuer werden. Sicher bei geringer/mäßiger Gefahr.",
+"Brennt den Waldboden hier und auf gleichen Nachbarfeldern ab: Sie können nie zum Kronenfeuer werden. Sicher bei geringer oder mäßiger Gefahr.",
 ""
 ],
 "burnout": [
 "Gegenfeuer",
-"Verbrennt den Brennstoff neben einem Feuer, damit es verhungert. Kleines Flugfeuer-Risiko.",
+"Brennt ein Feld neben einem Feuer aus, damit das Feuer dort nichts mehr findet. Kleines Flugfeuer-Risiko.",
 "Trupps legen Gegenfeuer von einer Straße oder einem Fluss aus, um einem nahenden Feuer den Brennstoff zu nehmen."
 ],
 "aspen": [
@@ -597,32 +662,32 @@ I18N.de = {
 ],
 "edu": [
 "Aufklärung vor Ort",
-"Entfernt menschliche Zündungen in diesem Zug, und ab jetzt jeden Zug 1 weniger.",
+"Entfernt menschliche Zündungen in diesem Zug und bis zum Winter jeden Zug 1 weitere.",
 ""
 ],
 "smart": [
 "FireSmart-Häuser",
-"Diese Gemeinde nimmt für den Rest des Spiels keinen Feuerschaden.",
+"Dauerhaft: Diese Gemeinde fängt kaum Feuer, und Feuer kostet dort nur halb so viele LP.",
 ""
 ],
 "evac": [
 "Evakuierungsplan",
-"Diesen Zug kostet Feuer, das eine Gemeinde erreicht, keine HP.",
+"Diesen Zug kostet Feuer, das eine Gemeinde erreicht, keine LP.",
 "Warnungen, freie Fluchtrouten und geübte Pläne schützen Menschen, wenn das Feuer näher kommt."
 ],
 "sprink": [
 "Sprinklerlinie",
-"Hält eine Gemeinde und ihre 8 Nachbarn bis Saisonende nass.",
+"Hält eine Gemeinde und ihre 8 Nachbarn bis zum Winter nass: Sie fangen kaum Feuer.",
 "Objektschutz-Trupps stellen Sprinkler um Häuser auf, bevor das Feuer kommt."
 ],
 "look": [
 "Feuerwachturm",
-"Baut einen Wachturm. Feuerkarten im Umkreis von 2 Feldern kosten 1 weniger.",
+"Baut einen dauerhaften Wachturm. Lösch- und Vorbeugungskarten im Umkreis von 2 Feldern kosten 1 weniger.",
 "Wachtürme, Patrouillenflugzeuge und Satelliten entdecken Feuer, solange sie winzig sind, damit Trupps schneller dort sind."
 ],
 "superlook": [
 "Superturm",
-"Baut einen Feuerwachturm aus: Feuerkarten im Umkreis von 4 Feldern kosten 1 weniger, und neue Feuer sind dort nur halb so wahrscheinlich.",
+"Baut einen Feuerwachturm aus: Sein Rabatt reicht 4 Felder weit, und neue Feuer sind dort nur halb so wahrscheinlich.",
 "Ein hoher Turm auf einer Anhöhe überblickt ein riesiges Waldgebiet."
 ],
 "aid": [
@@ -682,7 +747,7 @@ I18N.de = {
 ],
 "shelter": [
 "Reinluft-Räume",
-"Rauch kostet in diesem Zug keine LP.",
+"Plan: Rauch kostet für den Rest des Jahres keine LP.",
 "Räume mit gefilterter Luft schützen Menschen bei langen Rauchlagen."
 ],
 "airboss": [
@@ -707,7 +772,7 @@ I18N.de = {
 ],
 "radio": [
 "Funknetz",
-"Dauerhafter Turm. Im Umkreis von 15 Feldern entkommen Crews immer, Patrouillen löschen 2 Feuer pro Runde.",
+"Baut einen dauerhaften Funkturm. Im Umkreis von 15 Feldern entkommen Trupps immer, und Streifen löschen 2 Feuer pro Zug.",
 "Gute Kommunikation ist das C in LCES [19]."
 ],
 "mosaic": [
@@ -727,8 +792,38 @@ I18N.de = {
 ],
 "eplan": [
 "Notfallplan",
-"Plan: Feuer, das eine Gemeinde erreicht, kostet für den Rest des Jahres nur die Hälfte der HP.",
+"Plan: Feuer, das eine Gemeinde erreicht, kostet für den Rest des Jahres nur die Hälfte der LP.",
 "Gemeinden mit geübten Notfallplänen erholen sich schneller von einem Feuer."
+],
+"night": [
+"Nachtschicht",
+"Alle stationierten Trupps rücken sofort vor und löschen, und am Zugende noch einmal.",
+"Nachts ist es meist kühler und feuchter, das bremst Feuer [23]."
+],
+"burnboss": [
+"Brandleitung",
+"Plan: Kontrolliertes Brennen, Zünddrohnen und Gegenfeuer schwächen auch jedes angrenzende Feuer um 1.",
+"Die Brandleitung führt ein geplantes Feuer: Wetter, Trupps, Zündung und der Befehl zum Abbruch."
+],
+"monitor": [
+"Beobachtetes Feuer",
+"Lass ein Feuer unter Kronenfeuer-Stufe brennen, mindestens 4 Felder von jeder Gemeinde. Es wird nie zum Kronenfeuer. +1 Budget, ziehe 1 Karte.",
+"Ist nichts Wertvolles unmittelbar bedroht, können Behörden „angepasst“ reagieren: den Schaden begrenzen und das Feuer seine ökologische Arbeit tun lassen [24]."
+],
+"coord": [
+"Teamangriff",
+"Für jede andere Karte, die du in diesem Zug gespielt hast, wird das gefährlichste Feuer um 1 schwächer.",
+"Flugzeuge und Bodentrupps wirken am besten zusammen: Der Abwurf kühlt das Feuer, damit Trupps an seinen Rand kommen."
+],
+"workday": [
+"Gemeinde-Aktionstag",
+"Für jede Gemeinde mit FireSmart-Häusern oder Sprinklern: heile 3 LP und entferne ringsum 1 Brennstoff.",
+"Gemeinsam Nadeln harken, tiefe Äste schneiden und Gestrüpp wegbringen: So schützen Nachbarn Häuser mit am günstigsten."
+],
+"foam": [
+"Schaumzusatz",
+"Plan: Wasserabwürfe bedecken auch das Feld und seine 4 Nachbarn mit Schaum. Er wirkt 2 Züge lang wie Löschmittel.",
+"Schaum lässt Wasser am Brennstoff haften, tiefer eindringen und langsam abgeben [25]."
 ]
 },
 "ft": {
@@ -780,11 +875,7 @@ I18N.de = {
 ],
 "arson": [
 "Der Brandstifter",
-"Bei einer Gemeinde brennt schon ein Feuer, und 3 weitere Brände werden gelegt. Sie zünden immer, und heftig, außer eine Streife ist dort."
-],
-"pyrocb": [
-"PyroCb-Gewitter",
-"Waldbrandgefahr +1. Ein Kronenfeuer läuft bereits. Erreicht die gesamte Feuerstärke 6, erzeugt das Feuer sein eigenes Gewitter: 3 Blitze und heftiger Wind."
+"Bei einer Gemeinde brennt schon ein Feuer, und 3 weitere Brände werden gelegt. Sie zünden immer und starten mit hoher Intensität, außer eine Streife ist dort."
 ]
 },
 "allies": {
@@ -826,7 +917,7 @@ I18N.de = {
 "ecolog": [
 "Waldökologin",
 "Boreal-Forscherin",
-"Espen brennen nie stärker als Stärke 1. Espen pflanzen zieht zusätzlich eine Karte."
+"Feuer in Espen bleiben bei geringer Intensität (Stufe 1). Espen pflanzen zieht zusätzlich eine Karte."
 ],
 "remote": [
 "Fernerkundungs-Analyst",
@@ -942,7 +1033,7 @@ I18N.de = {
 ],
 "climate": [
 "Ein wärmeres Klima",
-"Der Klimawandel macht Feuersaisons in Kanada länger und extremes Feuerwetter häufiger [8]. In diesem Spiel wird jedes dritte Jahr etwas härter.",
+"Der Klimawandel macht Feuersaisons in Kanada länger und extremes Feuerwetter häufiger [8]. In diesem Spiel wird das Feuerwetter jedes zweite Jahr eine Stufe härter, und ab Jahr 7 starten neue Feuer mit hoher Intensität.",
 ""
 ],
 "mosaic": [
@@ -989,48 +1080,61 @@ I18N.de = {
 "Hubschrauber-Löscheinsatz",
 "Beim Hubschrauber-Löscheinsatz wird Feuer aus Hubschraubern bekämpft. Ein Hubschrauber trägt einen Löschbehälter an einem langen Seil, füllt ihn in einem See oder Speicher nahe dem Feuer und lässt das Wasser genau auf den Feuerrand fallen, in enger Zusammenarbeit mit den Einsatzkräften am Boden [21][22]. Ein Behälter fasst viel weniger als ein Löschflugzeug, je nach Hubschrauber etwa 700 bis 2.600 Liter [21], aber eine nahe Schöpfstelle erlaubt viele schnelle Abwürfe. Hubschrauber bringen auch Einsatzkräfte und Ausrüstung zu abgelegenen Feuern [22]. In diesem Spiel schwächt der Hubschrauber mit Löschbehälter ein Feuer um 1 und ist im Umkreis von 3 km um einen See kostenlos.",
 "Der Hubschrauber taucht seinen Behälter in den See, trägt ihn zum Feuer und lässt das Wasser fallen."
+],
+"night": [
+"Feuer bei Nacht",
+"Nachts ist es meist kühler und feuchter, und das bremst Waldbrände. Forschende in Kanada fanden aber heraus, dass Dürre manche große Feuer inzwischen die ganze Nacht brennen lässt: Hauptursache ist sehr trockener Brennstoff [23]. Ein Feuer, das nie ruht, ist schwerer einzudämmen und zermürbt die Trupps. In diesem Spiel gibt die Nachtschicht deinen Trupps im selben Zug eine zusätzliche Bewegung und einen zusätzlichen Angriff.",
+""
 ]
 },
 "howto": [
 [
 "Ziel",
-"Überstehe so viele Saisons wie möglich. Ein Jahr hat vier Saisons mit je einem Zug: Frühjahrsplanung (kein Feuer bricht aus), Frühsommer, Hochsommer und Spätsommer, danach eine Winterbilanz. Ab dem 2. Jahr ist jede 2. Saison ein Boss. Nach jeder Feuersaison nimmst du eine Karte in dein Deck auf, sodass dein Deck zu einer Strategie wird: Luftangriff, Bodentrupps, kontrolliertes Brennen, Aufklärung oder Schutz der Gemeinden. Was du verbrennst oder räumst, prägt den Wald noch viele Jahre."
+"Halte die Gemeinden sicher und den Wald gesund, so viele Saisons wie möglich. Ein Jahr hat einen ruhigen Frühling zum Planen, drei Feuersaisons mit je einem Zug und eine Winterbilanz. Ab dem 2. Jahr sind Frühsommer und Spätsommer Boss-Saisons. Nach jeder Feuersaison kannst du eine Karte in dein Deck aufnehmen."
 ],
 [
 "LP",
-"LP zeigen, wie sicher die Gemeinden sind. Du verlierst LP, wenn Feuer eine Hütte erreicht, wenn es viel Rauch gibt und wenn die Ökosystem-Gesundheit am Ende einer Saison zu niedrig ist. Bei 0 LP ist das Spiel vorbei."
+"LP zeigen, wie sicher die Gemeinden sind. Du verlierst LP, wenn Feuer eine Hütte erreicht, wenn es viel Rauch gibt, wenn ein Bodentrupp verloren geht und wenn das Ökosystem am Jahresende in schlechtem Zustand ist. Bei 0 LP ist das Spiel vorbei."
 ],
 [
 "Budget",
-"Jede Karte kostet Budget (die gelbe Zahl). Du bekommst jeden Zug neues Budget (3 pro Zug), und nicht genutztes Budget verfällt am Zugende. Also nutze es: Handle jetzt gegen ein Zündrisiko, statt abzuwarten, ob ein Feuer ausbricht."
+"Jede Karte kostet Budget (die gelbe Zahl). Du bekommst jeden Zug neues Budget (3 pro Zug), und nicht genutztes Budget verfällt. Also nutze es: Ein Feuer zu verhindern ist billiger, als es später zu bekämpfen."
 ],
 [
 "Ökosystem-Gesundheit",
-"Die Ökosystem-Gesundheit (0 bis 100) misst, wie gesund der Wald ist: eine ausgewogene Mischung aus jungem, mittelaltem und altem Wald, mit viel stehendem Wald. Brandschneisen und Gegenfeuer senken sie. Liegt sie am Ende einer Saison unter {eco}, verlierst du LP."
+"Die Ökosystem-Gesundheit (0 bis 100) ist am höchsten bei einer ausgewogenen Mischung aus jungem, mittelaltem und altem Wald und viel stehendem Wald. Brandschneisen und Gegenfeuer senken sie. Liegt sie am Jahresende unter {eco}, verlierst du LP."
 ],
 [
 "Züge",
-"In jedem Zug zeigen Marker, wo Feuer ausbrechen können: eine Person mit Lagerfeuer (menschliche Zündung) oder ein Blitz. Spiele Karten und beende dann den Zug. Die Zündungen passieren, Feuer breiten sich mit dem Wind aus und wachsen, wenn die Gefahr hoch oder höher ist. Der vorherrschende Wind behält 3 Jahre lang seine Richtung, du kannst Brandschneisen also danach planen. Der Frühling ist ein Planungszug: Es bricht kein Feuer aus, und die Marker zeigen schon, wo es im ersten Zug der Feuersaison brennen kann. Heftige Feuer werfen Glut 2 Felder mit dem Wind, Kronenfeuer bis zu 3."
+"Marker zeigen, wo ein Feuer ausbrechen will: ein Lagerfeuer (vom Menschen verursacht) oder ein Blitz. Die Zahl ist die Wahrscheinlichkeit, dass der Brennstoff dort Feuer fängt. Weniger Brennstoff heißt also weniger Risiko. Spiele deine Karten und beende dann den Zug: Neue Feuer entstehen, Feuer breiten sich mit dem Wind aus und wachsen, wenn die Gefahr hoch oder höher ist. Der Wind behält 3 Jahre lang seine Richtung, du kannst Brandschneisen also danach planen."
 ],
 [
 "Feuerprognose",
-"Felder mit einem orange gestrichelten Rahmen und kleinen Flammen fangen am Zugende wahrscheinlich von brennenden Nachbarn Feuer: 1 Flamme ist eine gute Chance, 3 Flammen sehr wahrscheinlich. Lies es wie den nächsten Zug eines Gegners."
+"Felder mit orange gestricheltem Rahmen fangen am Zugende wahrscheinlich von ihren Nachbarn Feuer: 1 Flamme heißt gut möglich, 3 Flammen sehr wahrscheinlich. Leuchtende Bögen zeigen, wo Glut landen kann: 2 Felder in Windrichtung bei intensiven Feuern, bis zu 3 bei Kronenfeuern."
 ],
 [
-"Pläne",
-"Plankarten bleiben bis zum Winter im Spiel und verändern, wie deine anderen Karten wirken, etwa indem sie Flugzeuge billiger machen oder stationierte Trupps stärker. Aktive Pläne stehen rechts. Dein Deck wird nur zu Beginn jedes Jahres gemischt, gespielte Karten kommen also später im Jahr wieder."
+"Dein Deck",
+"Du ziehst jeden Zug 4 Karten. Ist der Nachziehstapel leer, wird der Ablagestapel neu eingemischt. Eine neue Karte kommt oben auf den Nachziehstapel, du kannst sie also im nächsten Zug spielen. Pläne gelten bis zum Winter. Karten mit „einmalig“ und Pläne kehren jeden Frühling in dein Deck zurück. Trupps, Streifen, Türme und FireSmart-Häuser bleiben dauerhaft auf der Karte, und ihre Karten verlassen dein Deck."
 ],
 [
 "Eine Karte spielen",
-"Klicke eine Karte an, dann ein hervorgehobenes Feld. Der farbige Bereich zeigt, was getroffen wird. Bestätige mit Enter, der Schaltfläche Bestätigen oder einem zweiten Klick auf das Feld. Bewege dich mit WASD oder den Pfeiltasten, ziehe zum Verschieben und zoome mit dem Mausrad."
+"Klicke eine Karte an, dann ein hervorgehobenes Feld, oder ziehe die Karte auf das Spielfeld. Der farbige Bereich zeigt, was getroffen wird. Bestätige mit Enter, der Schaltfläche Bestätigen oder einem zweiten Klick auf das Feld. Bewege dich mit WASD oder den Pfeiltasten, ziehe zum Verschieben und zoome mit dem Mausrad."
 ],
 [
 "Feuerstufen",
-"Jedes brennende Feld zeigt seine Stufe in einem kleinen Kasten. 1 (gelb) ist ein Bodenfeuer geringer Intensität, 2 (orange) ein Feuer hoher Intensität und 3 (rot) ein Kronenfeuer, das nur Wälder mit genug Brennstoff erreichen. Karten und Trupps schwächen ein Feuer um Stufen, Kronenfeuer aber um 1 weniger. Wähle eine Löschkarte und zeige auf ein Feuer, um genau zu sehen, was daraus wird."
+"Jedes brennende Feld zeigt seine Stufe in einem kleinen Kasten: 1 (gelb) ist ein Bodenfeuer geringer Intensität, 2 (orange) ein Feuer hoher Intensität und 3 (rot) ein Kronenfeuer in den Baumwipfeln, das viel Brennstoff braucht. Karten und Trupps schwächen ein Feuer um eine Anzahl Stufen, Kronenfeuer aber um 1 weniger. Wähle eine Karte und zeige auf ein Feuer, um genau zu sehen, was daraus wird."
 ],
 [
 "Bodentrupps",
-"Bodentrupps gehen nie in die Flammen: Stationiere sie auf einem Feld ohne Feuer, am besten neben Stellen, wo es brennt oder brennen wird. Sie bleiben dauerhaft, rücken jeden Zug zum nächsten Feuer vor und schwächen es. Ihre Karte verlässt dein Deck, denn der Trupp steht jetzt auf der Karte."
+"Bodentrupps gehen nie direkt in die Flammen: Stationiere sie auf einem Feld ohne Feuer, am besten nahe an Stellen, wo es brennt oder brennen wird. Sie bleiben dauerhaft, rücken jeden Zug zum nächsten Feuer vor und schwächen es. Mit jedem überlebten Jahr rücken sie weiter vor und lernen, Feuer stärker zu schwächen."
+],
+[
+"Baue eine Strategie auf",
+"Es gibt fünf Strategien: Luftangriff, Bodentrupps, gutes Feuer, Aufklärung und Gemeinde. Jede hat Karten, die sie aufbauen, und Karten, die sich dann auszahlen. Die Nachtschicht ist nur so gut wie deine Trupps, der Gemeinsame Angriff nur so gut wie der Zug, den du davor aufgebaut hast. Belohnungskarten zeigen, mit welchen deiner Karten sie zusammenwirken. Eine Karte zu überspringen heilt 2 LP und hält dein Deck klein, sodass deine besten Karten öfter kommen."
+],
+[
+"Es wird härter",
+"Jedes zweite Jahr wird das Feuerwetter eine Stufe härter. Ab Jahr 5 breiten sich Feuer jedes Jahr leichter aus, und ab Jahr 7 starten neue Feuer mit hoher Intensität. Bosse kehren in jeder Runde stärker zurück: Hitzeglocke II schlägt an mehr Stellen zu als die Hitzeglocke. Ein einfaches Deck hält nicht ewig, also lass deine Karten zusammenwirken."
 ]
 ],
 "seasons": [

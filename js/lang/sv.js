@@ -547,7 +547,72 @@ I18N.sv = {
 "No fire": "Ingen brand",
 "Trained: the crew starts Experienced (cuts 1 more and marches 2 tiles a turn).": "Utbildad: laget börjar som Erfaret (dämpar 1 till och går 2 rutor per tur).",
 "Trained: the crew starts Veteran (cuts 2 more and marches 3 tiles a turn).": "Utbildad: laget börjar som Veteran (dämpar 2 till och går 3 rutor per tur).",
-"Trained: smoke costs no HP this turn either.": "Utbildad: inte heller rök kostar HP den här turen."
+"Trained: smoke costs no HP this turn either.": "Utbildad: inte heller rök kostar HP den här turen.",
+"The heat dome settles in: fires flare up, and a hot, dry storm starts new fire.": "Värmekupolen lägger sig: bränder flammar upp, och ett hett, torrt oväder tänder nya.",
+"Coordinated Attack. Cuts from the cards you played this turn: {n}. Fires it weakens: {f}.": "Samordnad insats. Dämpningar från korten du spelat den här turen: {n}. Bränder som försvagas: {f}.",
+"Night Shift. Crews that march and fight right now: {n}.": "Nattskift. Lag som går framåt och släcker direkt: {n}.",
+"Community Workday. Communities with FireSmart homes or sprinklers: {n}. HP healed: {h}.": "Städdag i byn. Samhällen med FireSmart-hem eller sprinkler: {n}. Läkta HP: {h}.",
+"Let this fire burn under watch: it can never become a crown fire. +1 budget, draw 1.": "Låt den här branden brinna under bevakning: den kan aldrig bli en kronbrand. +1 budget, dra 1 kort.",
+"FireSmart homes here for good: this community rarely catches fire, and fire costs half the HP.": "FireSmart-hem här för gott: samhället fattar sällan eld, och brand kostar hälften så mycket HP.",
+"Upgrade this lookout to a super lookout: Suppress and Prevent cards within 4 tiles cost 1 less, and new fires there are half as likely to start.": "Uppgradera brandtornet till ett supertorn: kort för Bekämpa och Förebygg inom 4 rutor kostar 1 mindre, och nya bränder där startar hälften så ofta.",
+"Build a lookout here for good. Suppress and Prevent cards in the highlighted 5×5 area cost 1 less.": "Bygg ett brandtorn här för gott. Kort för Bekämpa och Förebygg i det markerade 5×5-området kostar 1 mindre.",
+"Night shift: every stationed crew moves and fights now.": "Nattskift: alla placerade lag går framåt och släcker nu.",
+"Coordinated attack. Fires cut: {n}.": "Samordnad insats. Dämpade bränder: {n}.",
+"This fire is left to burn under watch. It thins the forest without becoming a crown fire.": "Den här branden får brinna under bevakning. Den gallrar skogen utan att bli en kronbrand.",
+"Community workday: brush cleared around the homes. +{h} HP.": "Städdag i byn: riset runt hemmen är borta. +{h} HP.",
+"Clean-air shelters open: smoke costs no HP for the rest of the year.": "Skyddsrum med ren luft öppnar: röken kostar inga HP resten av året.",
+"Burn Boss: the burn also takes the fuel from the fires next to it.": "Bränningsledare: bränningen tar också bränslet från bränderna intill.",
+"A ground crew fights the fire on its tile (level {a} → {b}).": "Ett brandlag bekämpar branden på sin ruta (nivå {a} → {b}).",
+"Ecosystem health: a balanced mix of young ({y}), middle-aged ({m}) and old ({o}) forest, with plenty left standing. Below {min} at the end of the year costs HP.": "Ekosystemets hälsa: en balanserad blandning av ung ({y}), medelålders ({m}) och gammal ({o}) skog, med mycket skog kvar. Under {min} i slutet av året kostar HP.",
+"Round {r}: it is stronger now. Extra places it strikes: {n}.": "Varv {r}: den är starkare nu. Extra platser där den slår till: {n}.",
+"Cuts now: {n}.": "Dämpar nu: {n}.",
+"Crews now: {n}.": "Lag nu: {n}.",
+"HP now: +{n}.": "HP nu: +{n}.",
+"Works with your {c}": "Fungerar med: {c}",
+"stays for good": "stannar för gott",
+"none": "ingen",
+"FireSmart homes: rarely catches fire, and fire costs half the HP.": "FireSmart-hem: fattar sällan eld, och brand kostar hälften så mycket HP.",
+"Under sprinklers until winter.": "Under sprinkler till vintern.",
+"Left to burn under watch.": "Brinner under bevakning.",
+"A fire lookout stands here: Suppress and Prevent cards within {n} tiles cost 1 less.": "Här står ett brandtorn: kort för Bekämpa och Förebygg inom {n} rutor kostar 1 mindre.",
+"In view of a fire lookout: Suppress and Prevent cards here cost 1 less.": "Inom synhåll för ett brandtorn: kort för Bekämpa och Förebygg kostar 1 mindre här.",
+"fire in communities": "brand i samhällen",
+"smoke": "rök",
+"poor ecosystem health": "dålig hälsa i ekosystemet",
+"crews lost": "förlorade lag",
+"Tip: FireSmart Homes, sprinklers and low-fuel forest around the cabins keep fire out of communities.": "Tips: FireSmart-hem, sprinkler och skog med lite bränsle runt stugorna håller branden borta från samhällena.",
+"Tip: smoke comes from many fires burning at once. Stop new fires early, or open Clean-Air Shelters.": "Tips: rök kommer av att många bränder brinner samtidigt. Stoppa nya bränder tidigt eller öppna Skyddsrum med ren luft.",
+"Tip: a healthy forest needs young, middle-aged and old stands. Use fuel breaks and burnouts sparingly.": "Tips: en frisk skog behöver unga, medelålders och gamla bestånd. Använd brandgator och moteldar sparsamt.",
+"Tip: keep crews close to water or burned ground, or in view of a lookout, so they always have a way out.": "Tips: håll lagen nära vatten eller bränd mark, eller inom synhåll för ett brandtorn, så att de alltid har en väg ut.",
+"Your strategy: <b>{s}</b>.": "Din strategi: <b>{s}</b>.",
+"Where your HP went": "Vart dina HP tog vägen",
+"Burned at low intensity before: this tile can never become a crown fire.": "Har redan brunnit med låg intensitet: den här rutan kan aldrig bli en kronbrand.",
+"Choose your first card": "Välj ditt första kort",
+"In your first two years you get a second pick after every season.": "Under dina två första år får du välja ett andra kort efter varje säsong.",
+"Summer is coming. Each of these cards is the start of a different strategy. You can play it on your very first summer turn.": "Sommaren närmar sig. Varje kort här är början på en egen strategi. Du kan spela det redan i din första sommartur.",
+"A new card goes on top of your draw pile, so you can play it next turn. Look for the chain: it shows which of your cards it works with.": "Ett nytt kort läggs överst i draghögen, så du kan spela det nästa tur. Leta efter kedjan: den visar vilka av dina kort det fungerar med.",
+"Skip and heal {n} HP": "Hoppa över och läk {n} HP",
+"<b>Ecosystem health</b> rewards a healthy forest: a mix of young, middle-aged and old stands, with plenty left standing. Zero fire is <i>not</i> the goal, but neither is clearing everything with fuel breaks: below {m} at the end of the year costs HP.": "<b>Ekosystemets hälsa</b> belönar en frisk skog: en blandning av unga, medelålders och gamla bestånd, med mycket skog kvar. Noll brand är <i>inte</i> målet, men det är inte heller att röja allt med brandgator: under {m} i slutet av året kostar HP.",
+"Night shift: moving out!": "Nattskift: nu går vi!",
+"All together: now!": "Alla tillsammans: nu!",
+"Nothing to attack yet": "Inget att angripa än",
+"Watching this one burn": "Den här håller vi koll på",
+"Many hands clear the brush": "Många händer röjer riset",
+"No community is ready yet": "Inget samhälle är redo än",
+"Foam loaded": "Skum laddat",
+"Burn plan approved": "Bränningsplan godkänd",
+"Works with {c}": "Fungerar med {c}",
+"Strategy": "Strategi",
+"Trained: cuts 1 more.": "Utbildad: dämpar 1 till.",
+"Trained: also heals 4 HP.": "Utbildad: läker också 4 HP.",
+"Trained: counts as 2 extra cards.": "Utbildad: räknas som 2 extra kort.",
+"Trained: heals 5 HP for each community, not 3.": "Utbildad: läker 5 HP per samhälle i stället för 3.",
+"Combo: cuts 2 next to an Experienced or Veteran crew.": "Kombo: dämpar 2 intill ett Erfaret lag eller ett Veteranlag.",
+"Air attack": "Flyginsats",
+"Ground crews": "Marklag",
+"Good fire": "God eld",
+"Intel": "Spaning",
+"HP": "HP"
 },
 "cards": {
 "peat": [
@@ -567,12 +632,12 @@ I18N.sv = {
 ],
 "bomber": [
 "Vattenbombare",
-"Släck en brand och kyl de 8 rutorna runt den. Kostar 1 mindre nära en sjö.",
+"Släck en brand och dämpa de 8 rutorna runt den med 1. Kostar 1 mindre nära en sjö.",
 ""
 ],
 "retard": [
 "Brandhämmande medel",
-"Den här rutan och dess 4 grannar brinner mycket mindre i 2 turer.",
+"Den här rutan och dess 4 grannar fattar sällan eld i 2 turer.",
 "Långtidsverkande brandhämmande medel är mest gödselsalter (ammoniumfosfat) som bromsar förbränningen [15]."
 ],
 "brk": [
@@ -582,12 +647,12 @@ I18N.sv = {
 ],
 "rx": [
 "Planerad bränning",
-"Bränn undervegetationen på den här rutan och likadana grannrutor: de kan aldrig bli en kronbrand. Säkert vid låg/måttlig risk.",
+"Bränn skogsmarken här och på likadana grannrutor: de kan aldrig bli en kronbrand. Säkert vid låg eller måttlig risk.",
 ""
 ],
 "burnout": [
 "Moteld",
-"Bränn bränslet bredvid en brand så att den svälter. Liten risk för flygbrand.",
+"Bränn av en ruta bredvid en brand, så att branden inte hittar något där. Liten risk för flygbrand.",
 "Lagen tänder moteld från en väg eller å för att svälta en annalkande brand."
 ],
 "aspen": [
@@ -597,12 +662,12 @@ I18N.sv = {
 ],
 "edu": [
 "Brandutbildning i samhället",
-"Ta bort människoorsakade antändningar den här turen, och 1 färre varje tur framöver.",
+"Ta bort människoorsakade antändningar den här turen, och 1 färre varje tur till vintern.",
 ""
 ],
 "smart": [
 "FireSmart-hem",
-"Det här samhället tar ingen brandskada resten av omgången.",
+"För gott: samhället fattar sällan eld, och brand där kostar hälften så mycket HP.",
 ""
 ],
 "evac": [
@@ -612,17 +677,17 @@ I18N.sv = {
 ],
 "sprink": [
 "Sprinklerlinje",
-"Väta ett samhälle och dess 8 grannar tills säsongen är slut.",
+"Vattna ett samhälle och dess 8 grannar till vintern: de fattar sällan eld.",
 "Lag för byggnadsskydd sätter upp sprinklers runt hus före en brand."
 ],
 "look": [
 "Brandtorn",
-"Bygg ett brandtorn. Brandkort som spelas inom 2 rutor från det kostar 1 mindre.",
+"Bygg ett brandtorn för gott. Kort för Bekämpa och Förebygg inom 2 rutor kostar 1 mindre.",
 "Brandtorn, spaningsflyg och satelliter upptäcker bränder medan de är små, så att lagen når dem snabbare."
 ],
 "superlook": [
 "Supertorn",
-"Uppgradera ett brandtorn: brandkort inom 4 rutor kostar 1 mindre och nya bränder där startar hälften så ofta.",
+"Uppgradera ett brandtorn: rabatten når 4 rutor och nya bränder där startar hälften så ofta.",
 "Ett högt torn på en höjd kan bevaka ett enormt skogsområde."
 ],
 "aid": [
@@ -682,7 +747,7 @@ I18N.sv = {
 ],
 "shelter": [
 "Skyddsrum med ren luft",
-"Röken kostar inga HP den här turen.",
+"Plan: röken kostar inga HP resten av året.",
 "Skyddsrum med filtrerad luft skyddar människor under långa rökperioder."
 ],
 "airboss": [
@@ -707,7 +772,7 @@ I18N.sv = {
 ],
 "radio": [
 "Radionät",
-"Permanent torn. Inom 15 rutor kommer lagen alltid undan och patruller fångar 2 bränder per tur.",
+"Bygg ett radiotorn för gott. Inom 15 rutor kommer lagen alltid undan och patruller fångar 2 bränder per tur.",
 "Bra kommunikation är C:et i LCES [19]."
 ],
 "mosaic": [
@@ -729,6 +794,36 @@ I18N.sv = {
 "Krisplan",
 "Plan: brand som når ett samhälle kostar halva HP resten av året.",
 "Samhällen med inövade krisplaner återhämtar sig snabbare efter brand."
+],
+"night": [
+"Nattskift",
+"Alla placerade lag går framåt och släcker direkt, och igen när du avslutar turen.",
+"Nätter är oftast svalare och fuktigare, och det bromsar bränder [23]."
+],
+"burnboss": [
+"Bränningsledare",
+"Plan: Planerad bränning, Tändningsdrönare och Moteld dämpar också varje brand de rör vid med 1.",
+"En bränningsledare leder en planerad bränning: väder, lag, tändning och ordern att avbryta."
+],
+"monitor": [
+"Övervakad brand",
+"Låt en brand under kronbrandsnivå brinna, minst 4 rutor från alla samhällen. Den blir aldrig en kronbrand. +1 budget, dra 1 kort.",
+"När inget värdefullt är direkt hotat kan myndigheter välja en ”anpassad insats”: begränsa skadan och låta branden göra sitt ekologiska arbete [24]."
+],
+"coord": [
+"Samordnad insats",
+"För varje annat kort du spelat den här turen dämpas den farligaste branden med 1.",
+"Flyg och marklag fungerar bäst tillsammans: vattnet kyler branden så att lagen når fram till kanten."
+],
+"workday": [
+"Städdag i byn",
+"För varje samhälle med FireSmart-hem eller sprinkler: läk 3 HP och röj 1 bränsle runt det.",
+"Att grannar tillsammans krattar barr, kapar låga grenar och forslar bort ris är ett av de billigaste sätten att skydda hem."
+],
+"foam": [
+"Skuminblandning",
+"Plan: vattenfällningar täcker också rutan och dess 4 grannar med skum. I 2 turer verkar det som brandhämmande medel.",
+"Skum får vattnet att fästa på bränslet, tränga djupare och släppas långsamt [25]."
 ]
 },
 "ft": {
@@ -780,11 +875,7 @@ I18N.sv = {
 ],
 "arson": [
 "Mordbrännaren",
-"En brand brinner redan nära ett samhälle, och 3 mordbränder till anläggs. De tänds alltid, och hett, om ingen patrull är där."
-],
-"pyrocb": [
-"PyroCb-storm",
-"Brandrisk +1. En kronbrand rasar redan. När den totala brandstyrkan når 6 skapar branden sitt eget åskväder: 3 blixtnedslag och våldsam vind."
+"En brand brinner redan nära ett samhälle, och 3 mordbränder till anläggs. De tänds alltid och börjar med hög intensitet, om ingen patrull är där."
 ]
 },
 "allies": {
@@ -826,7 +917,7 @@ I18N.sv = {
 "ecolog": [
 "Skogsekolog",
 "Forskare i boreal skog",
-"Asp brinner aldrig hetare än styrka 1. Plantera asp drar också ett kort."
+"Bränder i asp stannar på låg intensitet (nivå 1). Plantera asp drar också ett kort."
 ],
 "remote": [
 "Fjärranalytiker",
@@ -942,7 +1033,7 @@ I18N.sv = {
 ],
 "climate": [
 "Ett varmare klimat",
-"Klimatförändringarna gör brandsäsongerna längre och extremt brandväder vanligare i Kanada [8]. I det här spelet blir vart tredje år lite hårdare.",
+"Klimatförändringarna gör brandsäsongerna längre och extremt brandväder vanligare i Kanada [8]. I det här spelet blir brandvädret ett steg hårdare vartannat år, och från år 7 börjar nya bränder med hög intensitet.",
 ""
 ],
 "mosaic": [
@@ -989,48 +1080,61 @@ I18N.sv = {
 "Helikopterbekämpning",
 "Helikopterbekämpning betyder att bekämpa brand från helikoptrar. En helikopter bär en hink i en lång lina, fyller den i en sjö eller damm nära branden och släpper vattnet precis på brandens kant, i nära samarbete med brandmännen på marken [21][22]. En hink rymmer mycket mindre än ett vattenbombarplan, ungefär 700 till 2 600 liter beroende på helikoptern [21], men en nära vattenkälla ger många snabba fällningar. Helikoptrar flyger också brandmän och utrustning till avlägsna bränder [22]. I det här spelet dämpar Helikopterhinken en brand med 1 och är gratis inom 3 km från en sjö.",
 "Helikoptern doppar hinken i sjön, bär den över branden och släpper vattnet."
+],
+"night": [
+"Bränder på natten",
+"Nätter är oftast svalare och fuktigare, och det bromsar skogsbränder. Men forskare i Kanada har visat att torka nu får vissa stora bränder att brinna hela natten: huvudorsaken är mycket torrt bränsle [23]. En brand som aldrig vilar är svårare att begränsa och sliter ut lagen. I det här spelet ger Nattskift dina lag en extra förflyttning och en extra insats i samma tur.",
+""
 ]
 },
 "howto": [
 [
 "Mål",
-"Överlev så många säsonger du kan. Ett år har fyra säsonger på en tur var: vårplanering (inga bränder startar), försommar, högsommar och sensommar, och sedan ett vinterbokslut. Från år 2 är varannan säsong en boss. Efter varje brandsäsong lägger du till ett kort i leken, så leken växer till en strategi: flygbekämpning, brandlag, planerade bränningar, information eller skydd av samhällen. Det du bränner eller röjer formar skogen i många år framåt."
+"Håll samhällena säkra och skogen frisk så många säsonger du kan. Ett år har en lugn vår för planering, tre brandsäsonger på en tur var och ett vinterbokslut. Från år 2 är försommaren och sensommaren bossäsonger. Efter varje brandsäsong kan du lägga till ett kort i leken."
 ],
 [
 "HP",
-"HP visar hur säkra samhällena är. Du förlorar HP när branden når en stuga, när det är mycket rök, och när ekosystemets hälsa är för låg i slutet av en säsong. Vid 0 HP är omgången slut."
+"HP visar hur säkra samhällena är. Du förlorar HP när branden når en stuga, när det är mycket rök, när ett marklag går förlorat och när ekosystemet mår dåligt i slutet av året. Vid 0 HP är omgången slut."
 ],
 [
 "Budget",
-"Varje kort kostar budget (den gula siffran). Du får ny budget varje tur (3 per tur) och oanvänd budget går förlorad när turen slutar. Använd den alltså: agera mot en tändningsrisk nu i stället för att vänta och se om en brand startar."
+"Varje kort kostar budget (den gula siffran). Du får ny budget varje tur (3 per tur), och oanvänd budget går förlorad. Använd den alltså: det är billigare att hindra en brand från att starta än att bekämpa den senare."
 ],
 [
 "Ekosystemets hälsa",
-"Ekosystemets hälsa (0 till 100) mäter hur frisk skogen är: en balanserad blandning av ung, medelålders och gammal skog, med mycket skog kvar. Brandgator och moteldar sänker den. Om den är under {eco} i slutet av en säsong förlorar du HP."
+"Ekosystemets hälsa (0 till 100) är högst med en balanserad blandning av ung, medelålders och gammal skog och mycket skog kvar. Brandgator och moteldar sänker den. Om den är under {eco} i slutet av året förlorar du HP."
 ],
 [
 "Turer",
-"Varje tur visar markörer var bränder kan starta: en person med en lägereld (människoorsakad antändning) eller en blixt. Spela kort och avsluta sedan turen. Antändningar sker, bränder sprids med vinden och växer när brandrisken är hög eller värre. Den förhärskande vinden håller samma riktning 3 år i taget, så du kan planera brandgator mot den. Våren är en planeringstur: inga bränder startar, och markörerna visar redan var brandsäsongens första tur kan antändas. Intensiva bränder kastar glöd 2 rutor med vinden, kronbränder upp till 3."
+"Markörer visar var en brand kommer att försöka starta: en lägereld (människoorsakad) eller en blixt. Siffran är chansen att bränslet där fattar eld, så mindre bränsle ger lägre risk. Spela dina kort och avsluta sedan turen: nya bränder startar, och bränder sprids med vinden och växer när brandrisken är hög eller värre. Vinden håller samma riktning i 3 år, så du kan planera brandgator mot den."
 ],
 [
 "Brandprognos",
-"Rutor med en orange streckad kontur och små lågor kommer troligen att fatta eld från sina brinnande grannar när du avslutar turen: 1 låga är en rimlig chans, 3 lågor är mycket troligt. Använd det som att läsa fiendens nästa drag."
+"Rutor med orange streckad kontur fattar troligen eld från sina grannar när du avslutar turen: 1 låga är fullt möjligt, 3 lågor är mycket troligt. Lysande bågar visar var glöd kan landa: 2 rutor med vinden från intensiva bränder, upp till 3 från kronbränder."
 ],
 [
-"Planer",
-"Plankort stannar i spel till vintern och ändrar hur dina andra kort fungerar, till exempel gör de flygplan billigare eller låter placerade lag slå hårdare. Aktiva planer listas till höger. Leken blandas bara om i början av varje år, så kort du spelar kommer tillbaka senare under året."
+"Din lek",
+"Du drar 4 kort varje tur. När draghögen är tom blandas slänghögen in igen. Ett nytt kort läggs överst i draghögen, så du kan spela det nästa tur. Planer gäller till vintern. Kort märkta ”förbrukat” och planer kommer tillbaka till leken varje vår. Lag, patruller, torn och FireSmart-hem stannar på kartan för gott, och deras kort lämnar leken."
 ],
 [
 "Spela ett kort",
-"Klicka på ett kort och sedan på en markerad ruta. Det färgade området visar vad det träffar. Bekräfta med Enter, knappen Bekräfta eller genom att klicka på rutan igen. Rör dig med WASD eller piltangenterna, dra för att panorera och scrolla för att zooma."
+"Klicka på ett kort och sedan på en markerad ruta, eller dra kortet till kartan. Det färgade området visar vad det träffar. Bekräfta med Enter, knappen Bekräfta eller genom att klicka på rutan igen. Rör dig med WASD eller piltangenterna, dra för att panorera och scrolla för att zooma."
 ],
 [
 "Brandnivåer",
-"Varje brinnande ruta visar sin nivå i en liten ruta. 1 (gul) är en markbrand med låg intensitet, 2 (orange) är en brand med hög intensitet och 3 (röd) är en kronbrand, som bara skogar med tillräckligt bränsle kan nå. Kort och lag dämpar en brand med ett antal nivåer, men kronbränder dämpas 1 mindre. Välj ett släckkort och håll över en brand för att se exakt vad den blir."
+"Varje brinnande ruta visar sin nivå i en liten ruta: 1 (gul) är en markbrand med låg intensitet, 2 (orange) är en brand med hög intensitet och 3 (röd) är en kronbrand i trädtopparna, som kräver mycket bränsle. Kort och lag dämpar en brand ett antal nivåer, men kronbränder 1 mindre. Välj ett kort och håll muspekaren över en brand för att se exakt vad den blir."
 ],
 [
 "Marklag",
-"Marklag går aldrig in i lågorna: stationera dem på en ruta utan brand, helst bredvid där det brinner eller kommer att brinna. De stannar för gott, går varje tur mot närmaste brand och dämpar den. Deras kort lämnar leken, eftersom laget nu finns på kartan."
+"Marklag går aldrig rakt in i lågorna: placera dem på en ruta utan brand, helst nära där det brinner eller kommer att brinna. De stannar för gott, går varje tur mot närmaste brand och dämpar den. För varje år de klarar går de längre, och de lär sig att dämpa mer."
+],
+[
+"Bygg en strategi",
+"Det finns fem strategier: flyginsats, marklag, god eld, spaning och samhälle. Var och en har kort som bygger upp den och kort som ger utdelning. Nattskift är bara så bra som dina lag, och Samordnad insats bara så bra som turen du byggt upp före den. Belöningskort visar vilka av dina kort de fungerar med. Att hoppa över ett kort läker 2 HP och håller leken liten, så att dina bästa kort kommer oftare."
+],
+[
+"Det blir svårare",
+"Vartannat år blir brandvädret ett steg hårdare. Från år 5 sprids bränder lättare för varje år, och från år 7 börjar nya bränder med hög intensitet. Bossar kommer tillbaka starkare varje varv: Värmekupol II slår till på fler platser än Värmekupol. En enkel lek håller inte, så få dina kort att samarbeta."
 ]
 ],
 "seasons": [

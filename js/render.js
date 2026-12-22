@@ -542,7 +542,7 @@ const RENDER = (() => {
     if (cur.type === 'town') sfx('alarm');
     if (cur.type === 'pyrocb') sfx('bigthunder');
     if (cur.type === 'lightning') sfx('rumble');
-    if (cur.type === 'hurt') { floats.push({ text: `-${cur.d} HP${cur.label ? ': ' + T(cur.label) : ''}`, x: camT.x, y: camT.y - 10, col: '#ff6b6b', life: 100, big: 1 }); shake = cur.label === 'crew lost' ? 0 : 8; return; }
+    if (cur.type === 'hurt') { floats.push({ text: `-${cur.d} ${T('HP')}${cur.label ? ': ' + T(cur.label) : ''}`, x: camT.x, y: camT.y - 10, col: '#ff6b6b', life: 100, big: 1 }); shake = cur.label === 'crew lost' ? 0 : 8; return; }
     if (settings.camera && cur.x != null) {
       camT.x = tcx(cur.x); camT.y = tcy(cur.y) - 12; camT.z = Math.max(user.z, cur.type === 'pyrocb' ? 1.6 : cur.type === 'cardplay' ? 2.2 : 2.6);
       if (cur.type === 'douse' && cur.from) { camT.x = (tcx(cur.x) + tcx(cur.from[0])) / 2; camT.y = (tcy(cur.y) + tcy(cur.from[1])) / 2 - 12; }
@@ -725,7 +725,7 @@ const RENDER = (() => {
       case 'cardplay': cardPlay(e, p, now, ox, oy, cx, by); break;
       case 'boss': {
         wx.globalAlpha = .3 * Math.sin(p * Math.PI); P(wx, 0, 0, WORLD_W, WORLD_H, '#401010'); wx.globalAlpha = 1;
-        if (!e.sp) { e.sp = 1; floats = floats.filter(f => !f.bossF); floats.push({ bossF: 1, text: T('BOSS WAVE') + ': ' + BOSSES[e.boss].name, x: camT.x, y: camT.y - 30, col: '#ff6b6b', life: 150, big: 2 }); shake = 6; }
+        if (!e.sp) { e.sp = 1; floats = floats.filter(f => !f.bossF); floats.push({ bossF: 1, text: T('BOSS WAVE') + ': ' + bossName(e.boss), x: camT.x, y: camT.y - 30, col: '#ff6b6b', life: 150, big: 2 }); shake = 6; }
         break;
       }
     }
@@ -1006,6 +1006,44 @@ const RENDER = (() => {
         P(wx, ox + TW - 2, by - 18, 1, 18, '#8a8a8a'); P(wx, ox + TW - 1, by - 18, 6, 4, Math.floor(now / 300) % 2 ? '#e0322a' : '#c0302a');
         if (rnd() < .2) particles.push({ x: ox + 20, y: by - 3, vx: .1, vy: -.4, life: 40, max: 40, kind: 'smoke', s: 2 });
         say('Fire camp set up', '#ffd23f'); break;
+      }
+      case 'night': {
+        // dusk falls over the map, headlamps come on and the crew moves out
+        wx.globalAlpha = .5 * Math.min(1, p / .3); P(wx, 0, 0, WORLD_W, WORLD_H, '#0a1030'); wx.globalAlpha = 1;
+        for (const [j, a, w] of [[0, 3, 4], [1, 1, 4], [2, 0, 4], [3, 0, 3], [4, 0, 3], [5, 0, 3], [6, 0, 4], [7, 1, 5], [8, 3, 5]]) P(wx, cx + 14 + a, by - 58 + j, w, 1, '#f4f0d0');   // crescent moon
+        for (let j = 0; j < 3; j++) { const x = Math.round(ox - 14 + p * 30 + j * 11), img = ART.person('#f2c230'); wx.drawImage(img, x, by - img.height + (Math.floor(now / 140 + j) % 2 ? -1 : 0)); wx.globalAlpha = .35; for (let i = 0; i < 9; i++) P(wx, x + 7 + i, by - 14 - i * .4, 1, 2 + i * .8, '#fff2b0'); wx.globalAlpha = 1; P(wx, x + 5, by - 15, 2, 1, '#ffffff'); }
+        say('Night shift: moving out!', '#fff2b0'); break;
+      }
+      case 'coord': {
+        // arrows close in on every fire that gets cut, one after another
+        for (let i = 0; i < area.length; i++) { const [ax, ay] = area[i], q = Math.min(1, Math.max(0, (p - i * .08) / .5)), d = Math.round((1 - q) * 26) + 4, mx = ax + TW / 2, my = ay + TH / 2;
+          for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) { P(wx, mx + dx * d - 2, my + dy * d - 2, 4, 4, '#8fd3ff'); P(wx, mx + dx * (d + 5) - 1, my + dy * (d + 5) - 1, 2, 2, '#ffffff'); }
+          if (q > .8 && rnd() < .4) particles.push({ x: mx + (rnd() - .5) * 20, y: my, vx: 0, vy: -.5, life: 26, max: 26, kind: 'smoke', s: 2 }); }
+        say(area.length ? 'All together: now!' : 'Nothing to attack yet', '#8fd3ff'); break;
+      }
+      case 'monitor': {
+        // a ranger watches from a distance with binoculars and takes notes
+        drawRanger(cx - 24, by, now, false, false); P(wx, cx - 18, by - 14, 4, 2, '#2a2a2a');
+        wx.strokeStyle = '#ffd23f'; wx.setLineDash([2, 3]); wx.beginPath(); wx.moveTo(cx - 14, by - 13); wx.lineTo(cx - 14 + 16 * Math.min(1, p * 2), by - 10); wx.stroke(); wx.setLineDash([]);
+        say('Watching this one burn', '#ffd23f'); break;
+      }
+      case 'workday': {
+        // neighbours rake needles and carry brush away from the cabins
+        for (const [ax, ay] of area.length ? area : [[ox, oy]]) for (let j = 0; j < 2; j++) { const x = Math.round(ax + 4 + j * 20 + Math.sin(now / 500 + j) * 3), y = ay + TH - 1, img = ART.person(['#e05a8a', '#3b7fc4'][j]); wx.drawImage(img, x, y - img.height); const sw = Math.floor(now / 200 + j) % 2; P(wx, x + 8, y - 11 + sw, 1, 10, '#8a5a2e'); P(wx, x + 6, y - 2 + sw, 5, 1, '#c8a060'); if (rnd() < .15) particles.push({ x: x + 8, y: y - 2, vx: .5, vy: -.7, life: 18, max: 18, kind: 'spark', c: '#8a9a4a' }); }
+        say(area.length ? 'Many hands clear the brush' : 'No community is ready yet', '#8fd06a'); break;
+      }
+      case 'foam': {
+        // a test drop: the plane flies over and lays a white curtain of foam behind it
+        const y = by - 52, x = Math.round(cx - 90 + p * 180);
+        for (let i = 0; i < 90; i++) { const back = rnd() * Math.min(70, p * 180), fall = Math.min(34, back * .6) * rnd(); P(wx, x - back, y + 6 + fall, rnd() < .4 ? 2 : 1, 1, rnd() < .6 ? '#ffffff' : '#cfe2ec'); }
+        drawPlane(x, y, 1, false);
+        say('Foam loaded', '#d8f0ff'); break;
+      }
+      case 'burnboss': {
+        drawRanger(cx - 16, by, now, false, false); P(wx, cx - 2, by - 18, 12, 14, '#efe4c8'); P(wx, cx - 2, by - 18, 12, 2, '#6a4426');
+        for (let i = 0; i < Math.floor(Math.min(1, p / .6) * 4); i++) { P(wx, cx, by - 14 + i * 3, 2, 2, '#3fae4a'); P(wx, cx + 3, by - 14 + i * 3, 6, 1, '#6a6a6a'); }
+        for (let i = 0; i < 3; i++) { const f = ART.flame(4, Math.floor(now / 110 + i) % 4); wx.drawImage(f, cx + 13 + i * 4, by - 4); }
+        say('Burn plan approved', '#ffb040'); break;
       }
       case 'mosaic': case 'model': case 'ics': case 'eplan': {
         // planning cards: people around a planning table, with the plan drawn on a board behind them
