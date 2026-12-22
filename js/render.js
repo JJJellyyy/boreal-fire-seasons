@@ -14,6 +14,7 @@ const RENDER = (() => {
   const tileX = x => x * TW, tileY = y => BOARD_Y + y * TH;
   const tcx = x => x * TW + TW / 2, tcy = y => BOARD_Y + y * TH + TH / 2;
   const seasonKey = () => S.winter ? 'winter' : (season().k === 'boss' ? 'summer' : season().k);
+  const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];   // 4x4 ordered dithering
   const FONT = '"VT323", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif';
 
   function ensureSize() {
@@ -29,46 +30,159 @@ const RENDER = (() => {
   }
 
   // ---------- terrain (cached, redrawn when the map changes) ----------
-  function groundCols(k) {
-    return { spring: ['#4f8a3a', '#5c9a44', '#3f7330', '#6aa84e'], summer: ['#3f7a33', '#4a8a3a', '#336a2b', '#589a44'], autumn: ['#6a7432', '#7a843a', '#56602a', '#8a9446'], winter: ['#dfe8ee', '#eef4f8', '#c8d4dc', '#ffffff'] }[k];
+  // Ground is painted per pixel. Every pixel looks at the four nearest tiles, weighs them, and takes the strongest kind of
+  // ground. That rounds off corners and lets shores, bogs and burn scars run in natural curves instead of tile squares.
+  const GROUND = {   // [dark, mid, light, highlight] per kind of ground and season
+    spruce: { spring: ['#2f6330', '#3b7538', '#478542', '#5f9c50'], summer: ['#28592c', '#326833', '#3d773b', '#548d48'], autumn: ['#4a5a2c', '#5a6a32', '#6a783a', '#848c48'] },
+    pine: { spring: ['#4c7a38', '#5c8b40', '#6c9a48', '#8aac58'], summer: ['#44702f', '#527f38', '#628c40', '#86a050'], autumn: ['#6a6c30', '#7c7a38', '#8e8842', '#a89c52'] },
+    aspen: { spring: ['#4a8a3a', '#589c44', '#6aac4e', '#88c464'], summer: ['#3f7d34', '#4b8e3c', '#5a9c46', '#78b45a'], autumn: ['#80742e', '#968236', '#ac9240', '#ccac4e'] },
+    grass: { spring: ['#5a9a40', '#6aac4a', '#7cbc56', '#9ad06c'], summer: ['#5c9040', '#6ca048', '#80ae52', '#a4c468'], autumn: ['#8e8038', '#a49142', '#b8a250', '#d0ba68'] },
+    peat: { spring: ['#4c5c34', '#5e6e3c', '#708046', '#8e9656'], summer: ['#4a5630', '#5a663a', '#6c7842', '#8c8c50'], autumn: ['#5c4c30', '#705a36', '#866a3e', '#a4844c'] },
+    town: { spring: ['#5c9040', '#6a9e48', '#7aac52', '#94c066'], summer: ['#58843c', '#669244', '#76a04e', '#90b460'], autumn: ['#74783a', '#848642', '#96944c', '#b0a85e'] },
+    burned: { spring: ['#1c1917', '#292522', '#37322e', '#57504a'] }, brk: { spring: ['#6e5232', '#86683f', '#9a7a4c', '#b8966a'] },
+    water: { spring: ['#1d4c7a', '#255d92', '#2f70a8', '#4a90c4'] },
+    snow: { spring: ['#c4d2dc', '#d8e3ea', '#e8f0f4', '#ffffff'] }, ice: { spring: ['#8fb4cc', '#a4c6da', '#b8d6e6', '#dceef6'] }, bog: { spring: ['#b8c6c8', '#ccd8d8', '#dee8e8', '#f6fafa'] }, ash: { spring: ['#6a6e72', '#90989e', '#bcc8d0', '#e8f0f4'] }
+  };
+  const KINDS = ['spruce', 'pine', 'aspen', 'grass', 'peat', 'town', 'burned', 'brk', 'water'], WATER = 8;
+  const kindOf = t => Math.max(0, KINDS.indexOf(t.type));
+  const NS = 240;   // tiling smooth noise, one table per feature size
+  const noise = [5, 12, 30].map((cell, j) => {
+    const n = NS / cell, r = srand(77 + j * 13), g = Array.from({ length: n * n }, () => r()), out = new Float32Array(NS * NS), sm = q => q * q * (3 - 2 * q);
+    for (let y = 0; y < NS; y++) for (let x = 0; x < NS; x++) {
+      const gx = Math.floor(x / cell), gy = Math.floor(y / cell), fx = sm(x / cell - gx), fy = sm(y / cell - gy), a = (i, k) => g[((gy + k) % n) * n + (gx + i) % n];
+      out[y * NS + x] = (a(0, 0) * (1 - fx) + a(1, 0) * fx) * (1 - fy) + (a(0, 1) * (1 - fx) + a(1, 1) * fx) * fy;
+    }
+    return out;
+  });
+  const nz = (j, x, y) => noise[j][(y % NS) * NS + x % NS];
+  let groundC = null, gx2, foamC = [], foamX = [], gKeys = [], gKind = null, gSize = '';
+  const charOf = t => t.fuel0 && isForest(t) ? clamp(1 - t.fuel / t.fuel0, 0, 1) : 0;
+  const rgb = h => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+  function groundPalette(k) {
+    const wint = k === 'winter', W2 = { peat: 'bog', water: 'ice', burned: 'ash' };
+    return KINDS.map(n => { const G = wint ? GROUND[W2[n] || 'snow'] : GROUND[n]; return (G[k] || G.spring).map(rgb); });
   }
-  function charOf(t) { return t.fuel0 && isForest(t) ? clamp(1 - t.fuel / t.fuel0, 0, 1) : 0; }
+  function paintGround(k) {
+    if (gSize !== sizeKey) { gSize = sizeKey; [groundC, gx2] = mk(WORLD_W, H * TH); foamC = []; foamX = []; for (let i = 0; i < 2; i++) { const [c, x] = mk(WORLD_W, H * TH); foamC.push(c); foamX.push(x); } gKeys = []; gKind = new Uint8Array(WORLD_W * H * TH); }
+    const keysNow = S.grid.map(t => t.type + k + (t.seed % 97)), dirty = new Set();
+    for (const t of S.grid) if (keysNow[t.y * W + t.x] !== gKeys[t.y * W + t.x]) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (inb(t.x + dx, t.y + dy)) dirty.add(tile(t.x + dx, t.y + dy));
+    gKeys = keysNow;
+    if (!dirty.size) return;
+    const pal = groundPalette(k), wint = k === 'winter', kinds = S.grid.map(kindOf), sm = q => q * q * (3 - 2 * q), wgt = new Float32Array(KINDS.length);
+    const sand = (wint ? ['#c8d4dc', '#e4ecf0'] : ['#a8905e', '#cdb983']).map(rgb), singe = rgb(wint ? '#b4bcc2' : '#4e3e28'), foam = rgb(wint ? '#ffffff' : '#a4dcf0'), shoal = rgb(wint ? '#c4deea' : '#3f8cb8');
+    const berm = (wint ? ['#ffffff', '#b8c4cc'] : ['#b8986a', '#5a4026']).map(rgb);
+    for (const t of dirty) {
+      const x0 = tileX(t.x), y0 = t.y * TH, img = gx2.createImageData(TW, TH), f0 = foamX[0].createImageData(TW, TH), f1 = foamX[1].createImageData(TW, TH), D = img.data;
+      for (let j = 0; j < TH; j++) for (let i = 0; i < TW; i++) {
+        const px = x0 + i, py = y0 + j, o = (j * TW + i) * 4;
+        const wob = (nz(1, px, py) - .5) * .5 + (nz(0, px, py) - .5) * .16, wob2 = (nz(1, px + 97, py + 51) - .5) * .55 + (nz(0, px + 40, py + 9) - .5) * .18;
+        const gx = (px + .5) / TW - .5 + wob, gy = (py + .5) / TH - .5 + wob2, ix = Math.floor(gx), iy = Math.floor(gy), fx = sm(gx - ix), fy = sm(gy - iy);
+        const c0 = clamp(ix, 0, W - 1), c1 = clamp(ix + 1, 0, W - 1), r0 = clamp(iy, 0, H - 1), r1 = clamp(iy + 1, 0, H - 1);
+        wgt.fill(0); wgt[WATER] = -.04;
+        wgt[kinds[r0 * W + c0]] += (1 - fx) * (1 - fy); wgt[kinds[r0 * W + c1]] += fx * (1 - fy); wgt[kinds[r1 * W + c0]] += (1 - fx) * fy; wgt[kinds[r1 * W + c1]] += fx * fy;
+        let a = 0, b = -1; for (let q = 1; q < 9; q++) { if (wgt[q] > wgt[a]) { b = a; a = q; } else if (b < 0 || wgt[q] > wgt[b]) b = q; }
+        const m = wgt[b] > 0 ? wgt[a] - wgt[b] : 1, dith = BAYER[(py & 3) * 4 + (px & 3)] / 16;
+        gKind[py * WORLD_W + px] = a;
+        const big = nz(2, px, py) * .6 + nz(1, px + 13, py + 77) * .4, sp = ((px * 73856093) ^ (py * 19349663) ^ (px * py * 83492791)) >>> 0, r = (sp % 1000) / 1000;
+        let tone = big + (dith - .5) * .16 > .57 ? 2 : big + (dith - .5) * .16 < .4 ? 0 : 1, col;
+        if (r < .07) tone = Math.min(3, tone + 1); else if (r > .93) tone = Math.max(0, tone - 1);
+        if (a === WATER) {
+          const deep = m + (big - .5) * .3 + (dith - .5) * .12;
+          col = m < .05 ? foam : deep < .22 ? shoal : pal[a][deep > .75 ? 0 : deep > .42 ? 1 : 2];
+          if (r > .985 && m > .3) col = pal[a][3];
+          if (!wint && m < .2) { const F = nz(0, px + 60, py) > .5 ? f0 : f1; if (m > .05 && m < .11) { F.data[o] = 190; F.data[o + 1] = 230; F.data[o + 2] = 244; F.data[o + 3] = 150; } }
+        } else if (b === WATER && m < .3) col = sand[m < .12 ? 0 : 1];                                   // beach: wet sand, then dry
+        else if (a === 6 && m < .16) col = dith > m * 5 ? singe : pal[a][1];                             // singed rim of a burn scar
+        else if (b === 6 && m < .14) col = dith > .35 + m * 4 ? singe : pal[a][0];
+        else if (a === 7 && m < .14) col = berm[(gy > iy + .5) === (gx > ix + .5) ? 0 : 1];                // earth pushed up at the sides
+        else if (m < .16 && dith > .5 + m * 3) col = pal[b][tone];                                         // other borders blend into each other
+        else col = pal[a][tone];
+        D[o] = col[0]; D[o + 1] = col[1]; D[o + 2] = col[2]; D[o + 3] = 255;
+      }
+      gx2.putImageData(img, x0, y0); foamX[0].putImageData(f0, x0, y0); foamX[1].putImageData(f1, x0, y0);
+    }
+  }
+  const kindAt = (x, y) => { x = Math.round(x); y = Math.round(y - BOARD_Y); return x < 0 || y < 0 || x >= WORLD_W || y >= H * TH || !gKind ? -1 : gKind[y * WORLD_W + x]; };
+  // a pond with an irregular rim: rim colour, body and a glint
+  function pool(cx, cy, rx, ry, rim, body, hi) {
+    for (let y = -ry - 1; y <= ry + 1; y++) for (let x = -rx - 1; x <= rx + 1; x++) {
+      const d = (x / (rx + .3)) ** 2 + (y / (ry + .3)) ** 2 + (nz(0, Math.round(cx + x) + 300, Math.round(cy + y) + 300) - .5) * .7;
+      if (d < 1.35 && kindAt(cx + x, cy + y) === 4) P(tx, cx + x, cy + y, 1, 1, d > .95 ? rim : body);
+    }
+    P(tx, cx - Math.floor(rx * .5), cy - Math.max(0, ry - 1), Math.max(2, Math.round(rx * .8)), 1, hi);
+  }
+  // the small things on the forest floor
   function drawGround(t, k) {
-    const ox = tileX(t.x), oy = tileY(t.y), r = srand(t.seed), g = groundCols(k);
-    let base = g[0], spots = [g[1], g[2], g[3]];
-    if (t.type === 'water') { base = k === 'winter' ? '#a8c8dc' : '#2a68a0'; spots = k === 'winter' ? ['#c8e0ee', '#98b8cc', '#e0f0f8'] : ['#3478b0', '#245a8c', '#3d86bf']; }
-    if (t.type === 'peat') { base = k === 'winter' ? '#d0dad8' : '#5d6a3a'; spots = k === 'winter' ? ['#e0e8e8', '#b8c4c0', '#fff'] : ['#6e7b44', '#4c5730', '#7d8a4c']; }
-    if (t.type === 'burned') { base = '#2b2724'; spots = ['#3a3532', '#1c1a18', '#4a4440']; }
-    if (t.type === 'brk') { base = '#8a6a3f'; spots = ['#9a7a4c', '#7a5a32', '#a88a5a']; }
-    if (t.type === 'town') { base = k === 'winter' ? '#e8eef2' : '#6a8a44'; }
-    P(tx, ox, oy, TW, TH, base);
-    for (let i = 0; i < 44; i++) P(tx, ox + Math.floor(r() * TW), oy + Math.floor(r() * TH), 1 + (r() < .4 ? 1 : 0), 1, spots[Math.floor(r() * 3)]);
-    const ch = charOf(t);   // charred ground under a partly burned stand
-    if (ch > .15) { tx.globalAlpha = Math.min(.8, ch); for (let i = 0; i < 30; i++) P(tx, ox + Math.floor(r() * TW), oy + Math.floor(r() * TH), 2, 1, r() < .5 ? '#2b2724' : '#1c1a18'); tx.globalAlpha = 1; }
-    if (t.type === 'water') {
-      for (const n of nbrs(t, D4)) if (n.type !== 'water') {
-        const dx = n.x - t.x, dy = n.y - t.y;
-        if (dy < 0) { P(tx, ox, oy, TW, 3, '#1c4a74'); P(tx, ox, oy, TW, 1, '#c9b98a'); }
-        if (dy > 0) { P(tx, ox, oy + TH - 2, TW, 2, '#c9b98a'); P(tx, ox, oy + TH - 3, TW, 1, '#7ab0d0'); }
-        if (dx < 0) P(tx, ox, oy, 2, TH, '#c9b98a');
-        if (dx > 0) P(tx, ox + TW - 2, oy, 2, TH, '#c9b98a');
+    const ox = tileX(t.x), oy = tileY(t.y), r = srand(t.seed), wint = k === 'winter', me = kindOf(t), G = (GROUND[t.type] || GROUND.grass)[k] || (GROUND[t.type] || GROUND.grass).spring;
+    const spot = (n, fn, w = 3) => { for (let i = 0; i < n; i++) { const x = ox + 1 + Math.floor(r() * (TW - w - 1)), y = oy + 3 + Math.floor(r() * (TH - 4)); if (kindAt(x, y) === me && kindAt(x + w - 1, y) === me) fn(x, y, i); } };
+    const tuft = (x, y, a, b) => { P(tx, x, y - 1, 1, 2, a); P(tx, x + 1, y - 2, 1, 3, b); P(tx, x + 2, y - 1, 1, 2, a); };
+    const stone = (x, y) => { P(tx, x, y + 1, 4, 1, wint ? '#a8b8c4' : '#1e3018'); P(tx, x, y - 1, 3, 2, '#8c8c84'); P(tx, x + 1, y - 2, 2, 1, wint ? '#ffffff' : '#b0b0a6'); P(tx, x + 3, y, 1, 1, '#5c5c56'); };
+    const log = (x, y, a = '#7a5636', b = '#4e341e', c = '#c8a070') => { P(tx, x, y, 7, 1, wint ? '#ffffff' : a); P(tx, x, y + 1, 7, 1, b); P(tx, x + 7, y, 1, 2, c); };
+    // patches fade out toward a neighbour that is not in the same state, so they never end in a straight tile edge
+    const fade = same => { const nb = (dx, dy) => inb(t.x + dx, t.y + dy) && same(tile(t.x + dx, t.y + dy)), l = nb(-1, 0), q = nb(1, 0), u = nb(0, -1), d = nb(0, 1); return (x, y) => Math.max(l ? 0 : 1 - x / 9, q ? 0 : 1 - (TW - 1 - x) / 9, u ? 0 : 1 - y / 6, d ? 0 : 1 - (TH - 1 - y) / 6, 0) * .42; };
+    const ch = charOf(t), fc = fade(n => charOf(n) > .15 || n.type === 'burned');   // charred ground under a partly burned stand
+    if (ch > .15) for (let y = 0; y < TH; y++) for (let x = 0; x < TW; x++) if (nz(1, ox + x + 31, oy + y + 5) + (BAYER[(y & 3) * 4 + (x & 3)] / 16 - .5) * .25 < ch * .85 - fc(x, y) && kindAt(ox + x, oy + y) === me) P(tx, ox + x, oy + y, 1, 1, nz(0, ox + x, oy + y) > .55 ? '#3a332e' : '#231f1c');
+    if (t.rxd && !wint) {   // under-burned floor: black ash this year, then a fresh green carpet of fireweed
+      const fresh = t.rxFresh, fr = fade(n => n.rxd && !!n.rxFresh === !!fresh);
+      for (let y = 0; y < TH; y++) for (let x = 0; x < TW; x++) { const v = nz(1, ox + x + 150, oy + y + 90) + (BAYER[(y & 3) * 4 + (x & 3)] / 16 - .5) * .3 - fr(x, y); if (v > (fresh ? .33 : .56) && kindAt(ox + x, oy + y) === me) P(tx, ox + x, oy + y, 1, 1, fresh ? (nz(0, ox + x, oy + y) > .6 ? '#4a4440' : '#2b2724') : '#5fae48'); }
+      if (!fresh) spot(14, (x, y) => { P(tx, x, y - 1, 1, 2, '#c86aa8'); P(tx, x, y - 2, 1, 1, '#eaa0cc'); P(tx, x, y + 1, 1, 1, '#3f7a33'); }, 1);
+    }
+    switch (t.type) {
+      case 'spruce':
+        if (!wint) { spot(5, (x, y) => tuft(x, y, G[0], G[3])); spot(4, (x, y) => { P(tx, x, y, 3, 1, '#7fa06a'); P(tx, x + 1, y - 1, 1, 1, '#a4bc88'); }); }   // moss and reindeer lichen
+        if (r() < .4) spot(1, stone, 4); if (r() < .4) spot(1, (x, y) => log(x, y), 8); break;
+      case 'pine':
+        if (!wint) { spot(12, (x, y) => P(tx, x, y, 2, 1, r() < .5 ? '#a8804a' : '#8a6438'), 2); spot(4, (x, y) => tuft(x, y, G[0], G[3])); spot(2, (x, y) => { P(tx, x, y, 2, 2, '#6a4626'); P(tx, x, y, 1, 1, '#a07848'); }, 2); }   // needles and cones
+        if (r() < .5) spot(1, stone, 4); break;
+      case 'aspen':
+        if (!wint) { spot(7, (x, y) => tuft(x, y, G[0], G[3])); if (k === 'autumn') spot(18, (x, y) => P(tx, x, y, 1, 1, r() < .5 ? '#ecc23a' : '#d38a22'), 1); else spot(5, (x, y) => { P(tx, x, y, 1, 1, '#f4f4ee'); P(tx, x, y + 1, 1, 1, G[0]); }, 1); }
+        if (r() < .3) spot(1, (x, y) => log(x, y, '#e4e0d4', '#a09c90', '#c8b48a'), 8); break;
+      case 'grass': if (!wint) spot(16, (x, y) => tuft(x, y, G[0], G[3])); if (r() < .4) spot(1, stone, 4); break;
+      case 'burned':
+        spot(7, (x, y) => { P(tx, x, y, 3, 1, wint ? '#e8f0f4' : '#6a635c'); P(tx, x + 1, y - 1, 1, 1, wint ? '#fff' : '#8a837a'); });                     // ash
+        spot(2, (x, y) => log(x, y, '#2a221c', '#0e0b09', '#4a3c30'), 8);
+        if (!wint && t.age >= 0) spot(5, (x, y) => { P(tx, x, y - 1, 1, 2, '#6aa84a'); P(tx, x + 1, y - 1, 1, 1, '#8cc862'); }, 2); break;                      // first green shoots
+      case 'brk':
+        for (let y = 6; y < TH - 3; y += 7) for (let x = 0; x < TW; x += 1) { const yy = oy + y + Math.round(Math.sin((ox + x) * .16 + y) * 1); if ((x + (y & 1)) % 3 < 2 && kindAt(ox + x, yy) === me) { P(tx, ox + x, yy, 1, 1, wint ? '#b4c2cc' : '#6a4e2e'); P(tx, ox + x, yy + 2, 1, 1, wint ? '#c4d0d8' : '#75583a'); } }   // track marks of the bulldozer
+        spot(2, (x, y) => { P(tx, x, y - 2, 4, 3, '#7a5636'); P(tx, x, y - 3, 4, 1, wint ? '#ffffff' : '#d0a878'); P(tx, x + 1, y - 3, 1, 1, '#a07848'); P(tx, x, y + 1, 5, 1, '#5a4026'); }, 5);   // stumps
+        if (r() < .5) spot(1, stone, 4); break;
+      case 'peat':
+        for (let i = 0; i < 4; i++) { const x = ox + 8 + Math.floor(r() * (TW - 16)), y = oy + 5 + Math.floor(r() * (TH - 10)), big = t.wet ? 2 : 0; pool(x, y, 3 + Math.floor(r() * 3) + big, 1 + Math.floor(r() * 2), wint ? '#a8bcc6' : t.wet ? '#2c4a34' : '#38462a', wint ? '#c4dae6' : t.wet ? '#3d82bf' : '#2f4a48', wint ? '#ffffff' : t.wet ? '#9ed6f8' : '#5a7a72'); }
+        if (!wint) spot(7, (x, y) => { tuft(x, y, '#8a8a4a', '#b8b064'); if (r() < .6) P(tx, x + 1, y - 3, 1, 1, '#f8f8f0'); }); break;                      // cotton grass
+      case 'town': {   // a dirt lane past the houses, joined to the next community, with a garden and a woodpile
+        const L = inb(t.x - 1, t.y) && tile(t.x - 1, t.y).type === 'town', R = inb(t.x + 1, t.y) && tile(t.x + 1, t.y).type === 'town';
+        for (let x = L ? 0 : 3; x < (R ? TW : TW - 3); x++) { const y = oy + TH - 6 + Math.round(Math.sin((ox + x) * .15) * .8), e = (!L && x < 6) || (!R && x > TW - 7) ? 1 : 0; P(tx, ox + x, y + e, 1, 5 - e * 2, wint ? '#d4d0c4' : '#b4966a'); P(tx, ox + x, y + e, 1, 1, wint ? '#f0ece0' : '#d2b684'); P(tx, ox + x, y + 4 - e, 1, 1, wint ? '#b0b4b0' : '#8a7048'); if ((ox + x) % 7 === 3) P(tx, ox + x, y + 2, 1, 1, '#97794f'); }
+        for (let i = 0; i < 4; i++) { P(tx, ox + 1 + i * 2, oy + 4, 1, 1, wint ? '#dfe8ee' : '#8ac25a'); P(tx, ox + 1 + i * 2, oy + 6, 1, 1, wint ? '#dfe8ee' : i % 2 ? '#e0584a' : '#8ac25a'); if (!wint) P(tx, ox + 1 + i * 2, oy + 5, 1, 1, '#5a3e2a'); }
+        P(tx, ox + 34, oy + 6, 5, 3, '#7a5636'); for (let i = 0; i < 3; i++) P(tx, ox + 34 + i * 2, oy + 6 + (i % 2), 1, 1, '#d0a878'); if (wint) P(tx, ox + 34, oy + 5, 5, 1, '#ffffff'); break;
+      }
+      case 'water': {
+        const near = nbrs(t, D4).filter(n => n.type !== 'water');
+        if (wint) { for (let i = 0; i < 2; i++) { let x = ox + 6 + r() * 26, y = oy + 6 + r() * 12; for (let j = 0; j < 9; j++) { if (kindAt(x, y) === WATER) P(tx, x, y, 1, 1, '#eef8fc'); x += 1; y += r() < .4 ? (r() < .5 ? 1 : -1) : 0; } } break; }   // cracks in the ice
+        if (!near.length) break;
+        const lily = 2 + Math.floor(r() * 3), lx = ox + 10 + Math.floor(r() * 18), ly = oy + 8 + Math.floor(r() * 9);
+        if (r() < .7) for (let i = 0; i < lily; i++) { const x = lx + i * 4 - 4, y = ly + (i * 5) % 4; if (kindAt(x, y) !== WATER || kindAt(x + 2, y) !== WATER) continue; P(tx, x, y, 3, 1, '#5aa04a'); P(tx, x, y - 1, 2, 1, '#7cc05e'); P(tx, x, y + 1, 3, 1, '#1a4470'); if (i === 1) P(tx, x + 1, y - 2, 1, 1, '#f8e8f0'); }
+        for (let i = 0; i < 26; i++) {   // reeds wherever shallow water meets the beach
+          const x = ox + Math.floor(r() * TW), y = oy + 3 + Math.floor(r() * (TH - 4));
+          if (kindAt(x, y) !== WATER || (kindAt(x, y + 3) === WATER && kindAt(x - 4, y) === WATER && kindAt(x + 4, y) === WATER)) continue;
+          const h = 3 + Math.floor(r() * 3); P(tx, x, y - h, 1, h + 1, k === 'autumn' ? '#b09a4a' : '#6a9a44'); if (r() < .5) P(tx, x, y - h, 1, 2, '#7a4e2a');
+        }
       }
     }
-    if (t.type === 'peat') for (let i = 0; i < 4; i++) { const px = 3 + Math.floor(r() * (TW - 10)), py = 3 + Math.floor(r() * (TH - 7)); P(tx, px + ox, py + oy, 6, 2, t.wet ? '#3d82bf' : k === 'winter' ? '#b0c4cc' : '#34502f'); P(tx, px + ox + 1, py + oy, 4, 1, t.wet ? '#7ec1f0' : '#3f5a36'); }
-    if (t.type === 'town') { P(tx, ox, oy + TH - 6, TW, 4, k === 'winter' ? '#c8b89a' : '#b99a6a'); P(tx, ox, oy + TH - 6, TW, 1, '#d8ba8a'); P(tx, ox, oy + TH - 2, TW, 1, '#8a7048'); }
-    if (t.type === 'brk') for (let i = 0; i < 4; i++) P(tx, ox, oy + 3 + i * 6, TW, 1, '#6e5232');
-    if (t.rxd && k !== 'winter') {   // under-burned floor: black ash this year, then a fresh green carpet of fireweed
-      const fresh = t.rxFresh;
-      for (let i = 0; i < (fresh ? 70 : 24); i++) P(tx, ox + Math.floor(r() * TW), oy + Math.floor(r() * TH), 2, 1, fresh ? (r() < .6 ? '#2b2724' : '#4a4440') : (r() < .5 ? '#7ac25a' : '#c86aa8'));
+    if (t.retard > 0 && t.drop && t.type !== 'water') {   // retardant stays on the ground as a red stain, foam as a white one
+      const c = t.drop === 2 ? ['#cfdde4', '#ffffff'] : ['#943030', '#b8463e'], fd = fade(n => n.retard > 0 && n.drop === t.drop);
+      for (let y = 0; y < TH; y++) for (let x = 0; x < TW; x++) { const v = nz(1, ox + x + 77, oy + y + 200) - fd(x, y); if (v + (BAYER[(y & 3) * 4 + (x & 3)] / 16 - .5) * .5 > .52 && kindAt(ox + x, oy + y) === me) P(tx, ox + x, oy + y, 1, 1, c[v > .68 ? 1 : 0]); }
     }
   }
   function objectsFor(t, k) {
     // sprites [{img, x, y, by, t}] with by = base line, for painter's order
     const out = [], r = srand(t.seed * 13 + 7), ox = tileX(t.x), oy = tileY(t.y);
-    const pk = k === 'winter' ? 'autumn' : k;
+    const pk = k;
     const scorch = t.fire >= 2, ch = charOf(t);
-    const add = (img, bx, by, keep) => { if (t.crew && !keep && bx < 22) return; out.push({ img, x: Math.round(ox + bx - img.width / 2), y: Math.round(oy + by - img.height), by: oy + by, t }); };
+    const add = (img, bx, by, keep) => { if (t.crew && !keep && bx < 22) return;
+      while (kindAt(ox + bx, oy + by - 1) === WATER && Math.abs(bx - TW / 2) > 3) bx += bx < TW / 2 ? 2 : -2;   // no tree stands in the lake
+      out.push({ img, x: Math.round(ox + bx - img.width / 2), y: Math.round(oy + by - img.height), by: oy + by, t }); };
     // a crew's tile keeps a small clearing; the tent itself is drawn with the crew (drawCrew), so it never runs ahead of a marching crew
+    if (t.tower && buildSite === t.x + ',' + t.y) return out;
     if (t.tower) { add(ART.tower(), TW / 2, TH - 4); return out; }
     if (t.radioT) return out;   // the radio tower stands in a small clearing (drawn on top, with its animation)   // the lookout stands in a small clearing
     if (t.type === 'spruce' || t.type === 'pine' || t.type === 'peat') {
@@ -86,17 +200,17 @@ const RENDER = (() => {
       const af = t.rxd ? fuelFor(t) : t.fuel, n = 2 + Math.min(3, Math.round(af));
       for (let i = 0; i < n; i++) {
         const bx = 6 + r() * (TW - 12), by = 7 + r() * (TH - 7), h = 13 + af * 5 + Math.floor(r() * 4);
-        add(k === 'winter' || r() < ch ? ART.snag(h - 3, t.seed + i) : ART.aspen(h, scorch ? PAL.scorch : PAL.aspen[pk], t.seed + i), bx, by);
+        add(r() < ch ? ART.snag(h - 3, t.seed + i) : k === 'winter' ? ART.bare(h, t.seed + i) : ART.aspen(h, scorch ? PAL.scorch : PAL.aspen[pk], t.seed + i), bx, by);
       }
     } else if (t.type === 'burned') {
-      for (let i = 0; i < 4; i++) add(ART.snag(7 + Math.floor(r() * 10), t.seed + i), 5 + r() * (TW - 10), 7 + r() * (TH - 7));
+      for (let i = 0; i < 4; i++) add(ART.snag(7 + Math.floor(r() * 12), t.seed + i), 5 + r() * (TW - 10), 7 + r() * (TH - 7));
     } else if (t.type === 'grass') {
       if (t.age >= 1) add(ART.spruce(7, PAL.spruce[pk], t.seed), 7 + r() * 26, 12 + r() * 10);
-      if (t.age >= 1 && r() < .6) add(ART.aspen(9, PAL.aspen[pk], t.seed), 7 + r() * 26, 12 + r() * 10);
+      if (t.age >= 1 && r() < .6) add(k === 'winter' ? ART.bare(9, t.seed) : ART.aspen(9, PAL.aspen[pk], t.seed), 7 + r() * 26, 12 + r() * 10);
     } else if (t.type === 'town') {
       const roofs = [['#b23a3a', '#8a2a2a', '#d25a4a'], ['#3a5a8a', '#2a4a6a', '#5a7aaa'], ['#5a4a3a', '#3a2a1a', '#7a6a5a']];
-      add(ART.cabin(roofs[t.seed % 3], t.prot, t.seed), 12, 18);
-      add(ART.cabin(roofs[(t.seed >> 2) % 3], t.prot, t.seed + 1), 29, 23);
+      add(ART.cabin(roofs[t.seed % 3], t.prot, t.seed, k === 'winter'), 12, 18);
+      add(ART.cabin(roofs[(t.seed >> 2) % 3], t.prot, t.seed + 1, k === 'winter'), 29, 23);
     }
     return out;
   }
@@ -105,44 +219,50 @@ const RENDER = (() => {
     const r = srand(t.seed + 5), ox = tileX(t.x), oy = tileY(t.y);
     for (let i = 0; i < 16; i++) { const px = ox + 2 + Math.floor(r() * (TW - 4)), py = oy + 4 + Math.floor(r() * (TH - 6)); P(tx, px, py, 1, 3, '#5aa83e'); if (r() < .6 && k !== 'autumn') { P(tx, px, py - 2, 1, 2, '#e06aa8'); P(tx, px, py - 2, 1, 1, '#f4a0cc'); } }
   }
-  // front edge of the board: a cross-section that shows what is under each bottom-row tile
+  // front edge of the board: a cross-section that shows what is under the bottom row. Lakes are bowls, not boxes.
   function drawFront(k) {
-    const fy = BOARD_Y + H * TH, wint = k === 'winter';
-    for (let x = 0; x < W; x++) {
-      const t = tile(x, H - 1), ox = tileX(x), r = srand(t.seed + 99);
-      if (t.type === 'water') {
-        const cols = wint ? ['#cfe4f0', '#9ec0d4', '#7aa0b8', '#5a8098'] : ['#4a90c8', '#2a68a0', '#1f5486', '#173f68'];
-        for (let i = 0; i < 4; i++) P(tx, ox, fy + i * 5, TW, 6, cols[i]);
-        P(tx, ox, fy, TW, 1, wint ? '#ffffff' : '#a8daf8');
-        P(tx, ox, fy + FRONT - 4, TW, 4, '#4a3a2a'); P(tx, ox, fy + FRONT - 4, TW, 1, '#6a5a40');
-        for (let i = 0; i < 4; i++) P(tx, ox + Math.floor(r() * TW), fy + 4 + Math.floor(r() * 14), 1, 1, '#bfe6ff');
-      } else if (t.type === 'peat') {
-        P(tx, ox, fy, TW, FRONT, '#2a1e14');
-        P(tx, ox, fy, TW, 3, wint ? '#dfe8ee' : '#6e7b44'); P(tx, ox, fy + 3, TW, 2, '#4a3a22');
-        for (let i = 0; i < 26; i++) P(tx, ox + Math.floor(r() * TW), fy + 5 + Math.floor(r() * 14), 3 + Math.floor(r() * 4), 1, r() < .5 ? '#3e2c1c' : '#1a120c');
-        P(tx, ox, fy + 19, TW, 1, '#3d6a8a');   // water table
-        P(tx, ox, fy + 20, TW, FRONT - 20, '#1e2a2e');
-      } else {
-        const top = wint ? '#dfe8ee' : t.type === 'burned' ? '#2b2724' : t.type === 'brk' ? '#8a6a3f' : '#2f5a28';
-        P(tx, ox, fy, TW, FRONT, '#5a3e2a');
-        P(tx, ox, fy, TW, 3, top); P(tx, ox, fy + 3, TW, 4, t.type === 'burned' ? '#1c1a18' : '#3a2416');
-        P(tx, ox, fy + 12, TW, 1, '#4a3222'); P(tx, ox, fy + 18, TW, FRONT - 18, '#6a5a4a');
-        for (let i = 0; i < 10; i++) P(tx, ox + Math.floor(r() * TW), fy + 8 + Math.floor(r() * 14), 2, 1, r() < .5 ? '#7a5e44' : '#2e1e12');
-        for (let i = 0; i < 3; i++) P(tx, ox + Math.floor(r() * (TW - 4)), fy + 19 + Math.floor(r() * 4), 3, 2, '#8a8a80');   // stones
-        if (isForest(t) && t.type !== 'grass') for (let i = 0; i < 3; i++) { let rx = ox + 4 + Math.floor(r() * (TW - 8)); for (let j = 0; j < 7; j++) { P(tx, rx, fy + 3 + j, 1, 1, '#2a180c'); rx += r() < .5 ? -1 : 1; } }   // roots
+    const fy = BOARD_Y + H * TH, wint = k === 'winter', bot = [];
+    for (let x = 0; x < WORLD_W; x++) bot.push(gKind[(H * TH - 1) * WORLD_W + x]);
+    const shore = new Array(WORLD_W).fill(99);   // distance to the nearest dry column
+    for (let x = 0, d = 99; x < WORLD_W; x++) { d = bot[x] === WATER ? d + 1 : 0; shore[x] = d; }
+    for (let x = WORLD_W - 1, d = 99; x >= 0; x--) { d = bot[x] === WATER ? d + 1 : 0; shore[x] = Math.min(shore[x], d); }
+    const top = wint ? { d: '#dfe8ee', 4: '#ccd8d8' } : { d: '#2f5a28', 4: '#6e7b44', 6: '#2b2724', 7: '#8a6a3f', 3: '#5c9040' };
+    for (let x = 0; x < WORLD_W; x++) {
+      const b = bot[x], n = nz(0, x, 50), n2 = nz(1, x, 120), peat = b === 4;
+      const clay = 11 + Math.round(n2 * 4), rock = 17 + Math.round(nz(1, x, 20) * 5);
+      for (let y = 0; y < FRONT; y++) {
+        const sp = nz(0, x, y + 140), s2 = ((x * 7349 ^ y * 9151) >>> 0) % 100;
+        let c = peat ? (y < rock ? (sp > .62 ? '#3e2c1c' : sp < .3 ? '#1a120c' : '#2a1e14') : '#1e2a2e') : y < clay ? (sp > .66 ? '#6a4a34' : s2 < 4 ? '#7a5e44' : '#5a3e2a') : y < rock ? (s2 < 5 ? '#6a4e36' : '#4a3222') : (sp > .62 ? '#7e7060' : sp < .32 ? '#57493c' : '#6a5a4a');
+        const lip = 3 + (n > .55 ? 1 : 0);
+        if (y < lip) c = top[b] || top.d; else if (y < lip + 2 + (n > .7 ? 1 : 0)) c = b === 6 ? '#1c1a18' : '#38241a';
+        if (y === rock && peat) c = '#3d6a8a';   // water table
+        if (b === WATER) {
+          const depth = Math.min(FRONT - 4, 3 + Math.round(Math.sqrt(shore[x]) * 4.2 + n * 2));
+          if (y < depth) { const q = y / (FRONT - 4); c = y === 0 ? (wint ? '#ffffff' : '#a8daf8') : wint ? (q < .25 ? '#cfe4f0' : q < .5 ? '#9ec0d4' : q < .75 ? '#7aa0b8' : '#5a8098') : q < .22 ? '#4a90c8' : q < .48 ? '#2a68a0' : q < .74 ? '#1f5486' : '#173f68'; if (y > 2 && s2 < 1) c = '#7ab8dc'; }
+          else if (y < depth + 2) c = '#a08a5c';
+        }
+        P(tx, x, fy + y, 1, 1, c);
       }
+    }
+    for (let x = 0; x < W; x++) {
+      const t = tile(x, H - 1), ox = tileX(x), r = srand(t.seed + 99); if (t.type === 'water') continue;
+      for (let i = 0; i < 3; i++) { const sx = ox + 2 + Math.floor(r() * (TW - 7)), sy = fy + 17 + Math.floor(r() * 5); if (bot[sx] === WATER) continue; P(tx, sx, sy, 4, 2, '#8a8a80'); P(tx, sx, sy, 3, 1, '#a8a89c'); P(tx, sx, sy + 2, 4, 1, '#463a30'); }   // stones
+      if (isForest(t) && t.type !== 'grass') for (let i = 0; i < 3; i++) { let rx = ox + 4 + Math.floor(r() * (TW - 8)); for (let j = 0; j < 8; j++) { if (bot[clamp(rx, 0, WORLD_W - 1)] !== WATER) P(tx, rx, fy + 4 + j, 1, 1, j < 4 ? '#7a5a3c' : '#5e4530'); rx += r() < .5 ? -1 : 1; } }   // roots
     }
     P(tx, 0, fy + FRONT - 1, WORLD_W, 1, '#140c08');
   }
   function drawTerrain() {
     const k = seasonKey();
     tx.clearRect(0, 0, WORLD_W, WORLD_H);
+    paintGround(k);
+    tx.drawImage(groundC, 0, BOARD_Y);
     for (const t of S.grid) drawGround(t, k);
     for (const t of S.grid) drawFlowers(t, k);
     const objs = [];
     for (const t of S.grid) objs.push(...objectsFor(t, k));
-    tx.globalAlpha = .28;
-    for (const o of objs) P(tx, o.x + o.img.width / 2 - 1, o.by - 2, Math.max(3, o.img.width * .7), 2, '#06140c');
+    // shadows fall to the lower right, as soft ellipses at the foot of each object
+    tx.globalAlpha = k === 'winter' ? .2 : .3;
+    for (const o of objs) { const w = Math.max(4, Math.round(o.img.width * .8)), x0 = o.x + Math.round(o.img.width * .4); for (let j = -1; j <= 1; j++) P(tx, x0 + Math.abs(j) + j, o.by - 1 + j, w - Math.abs(j) * 2, 1, k === 'winter' ? '#4a6a86' : '#06140c'); }
     tx.globalAlpha = 1;
     objs.sort((a, b) => a.by - b.by);
     // trees standing just in front of a community are see-through so homes stay visible
@@ -151,10 +271,14 @@ const RENDER = (() => {
       if (o.t.type !== 'town' && townBehind(o.t) && o.img.height > (o.by - tileY(o.t.y)) + 4) tx.globalAlpha = .45;
       tx.drawImage(o.img, o.x, o.y);
       tx.globalAlpha = 1;
+      if (o.t.retard > 0 && o.t.drop && o.t.type !== 'town') {   // retardant or foam clings to the crowns
+        const r = srand(o.x * 31 + o.by), c = o.t.drop === 2 ? '#e8f2f6' : '#a83c36', hw = o.img.width * .22;
+        for (let i = 0; i < o.img.height * .28; i++) P(tx, o.x + o.img.width / 2 + (r() - .5) * hw * 2 * (.4 + i * 2 / o.img.height), o.y + 2 + i * 2.2, 1 + (r() < .5), 1, c);
+      }
     }
     if (k === 'winter') {
       const r = srand(42);
-      tx.globalCompositeOperation = 'source-atop'; tx.globalAlpha = .35; P(tx, 0, BOARD_Y - 40, WORLD_W, H * TH + 40, '#eef6ff'); tx.globalAlpha = 1; tx.globalCompositeOperation = 'source-over';
+      tx.globalCompositeOperation = 'source-atop'; tx.globalAlpha = .1; P(tx, 0, BOARD_Y - 40, WORLD_W, H * TH + 40, '#dcecff'); tx.globalAlpha = 1; tx.globalCompositeOperation = 'source-over';
       for (let i = 0; i < W * H * 3; i++) P(tx, Math.floor(r() * WORLD_W), BOARD_Y - 20 + Math.floor(r() * (H * TH + 20)), 1, 1, '#ffffff');
     }
     drawFront(k);
@@ -163,7 +287,6 @@ const RENDER = (() => {
 
   // ---------- backdrop: dithered sky, 3-tone clouds, shaded mountains, staggered forest (cached) ----------
   let bgKey = '', skyC, foreC;
-  const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
   const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
   function skyCols(k) {
     if (S.boss === 'heat') return ['#b85a3a', '#c86a40', '#d8804a', '#e8a060', '#f0b870', '#f4cc84'];
@@ -209,8 +332,8 @@ const RENDER = (() => {
     });
     const layers = [
       { base: SKY - 16, pal: PAL.haze1, h: [10, 17], gap: [3, 9], jit: 3 },
-      { base: SKY - 4, pal: PAL.haze2, h: [13, 22], gap: [4, 10], jit: 3 },
-      { base: SKY + 9, pal: PAL.haze3, h: [16, 27], gap: [4, 11], jit: 2 }
+      { base: SKY - 4, pal: k === 'winter' ? PAL.haze2w : PAL.haze2, h: [13, 22], gap: [4, 10], jit: 3 },
+      { base: SKY + 9, pal: k === 'winter' ? PAL.haze3w : PAL.haze3, h: [16, 27], gap: [4, 11], jit: 2 }
     ];
     layers.forEach((L, li) => {
       const ground = x => L.base + Math.round(Math.sin(x * .021 + li * 2) * 3 + Math.sin(x * .07 + li) * 1.5);
@@ -257,24 +380,43 @@ const RENDER = (() => {
 
   // ---------- dynamic layer ----------
   function drawWater(time) {
-    if (seasonKey() === 'winter') return;
-    for (const t of S.grid) if (t.type === 'water') {
-      const r = srand(t.seed + Math.floor(time / 700)), ox = tileX(t.x), oy = tileY(t.y);
-      for (let i = 0; i < 3; i++) { const px = ox + 3 + Math.floor(r() * (TW - 10)), py = oy + 4 + Math.floor(r() * (TH - 9)); P(wx, px, py, 5, 1, '#7ec1f0'); P(wx, px + 1, py - 1, 3, 1, '#a8daf8'); }
+    if (seasonKey() === 'winter' || !foamC.length) return;
+    wx.globalAlpha = .45 + .45 * Math.sin(time / 900); wx.drawImage(foamC[0], 0, BOARD_Y);        // foam laps at the shore
+    wx.globalAlpha = .45 - .45 * Math.sin(time / 900); wx.drawImage(foamC[1], 0, BOARD_Y); wx.globalAlpha = 1;
+    for (const t of S.grid) if (t.type === 'water') {   // ripples slide slowly, each fading in and out at its own pace
+      const ox = tileX(t.x), oy = tileY(t.y);
+      for (let i = 0; i < 5; i++) {
+        const life = 2600 + i * 370, q = ((time + t.seed * 7 + i * 977) % life) / life, r = srand(t.seed + i * 31 + Math.floor((time + t.seed * 7 + i * 977) / life)), a = Math.sin(q * Math.PI);
+        const px = Math.round(ox + 3 + r() * (TW - 10) + q * 4), py = Math.round(oy + 3 + r() * (TH - 7)), w = 2 + Math.round(a * 4);
+        if (kindAt(px - 1, py) !== WATER || kindAt(px + w, py) !== WATER) continue;
+        wx.globalAlpha = a * .8; P(wx, px, py, w, 1, i % 2 ? '#6ab0dc' : '#8fd0f0'); if (w > 4) P(wx, px + 1, py - 1, w - 3, 1, '#c4ecff');
+      }
+      wx.globalAlpha = 1;
     }
+  }
+  // one flame that keeps its place and only licks and breathes
+  function flameAt(x, by, h, time, i = 0) {
+    h = Math.round(h * (.9 + .14 * Math.sin(time / 170 + i * 2.1))); if (h < 2) return;
+    const img = ART.flame(h, Math.floor(time / 110 + i * 1.7) % 4); wx.drawImage(img, Math.round(x - img.width / 2), Math.round(by - h));
+  }
+  function glowAt(cx, cy, rx, ry, col, a) { const img = ART.glow(Math.round(rx), Math.round(ry), col); wx.globalAlpha = Math.max(0, Math.min(1, a)); wx.drawImage(img, Math.round(cx - img.width / 2), Math.round(cy - img.height / 2)); wx.globalAlpha = 1; }
+  function fireOn(t, f, time, k = 1) {   // k: 0..1 how far the fire has taken hold
+    k = Math.max(0, Math.min(1, k));
+    const ox = tileX(t.x), oy = tileY(t.y), r = srand(t.seed + 3), breathe = .06 * Math.sin(time / 260 + t.seed);
+    glowAt(ox + TW / 2, oy + TH / 2 - (f === 3 ? 8 : 0), TW * (f === 3 ? .95 : f === 2 ? .8 : .66), TH * (f === 3 ? 1.35 : f === 2 ? .95 : .72), f === 3 ? '#ff3a10' : f === 2 ? '#ff5a14' : '#ff7a1a', (.5 + f * .14 + breathe) * k);
+    const n = f === 1 ? 6 : f === 2 ? 9 : 12, hmax = (f === 1 ? 9 : f === 2 ? 18 : 34) * k, pts = [];
+    for (let i = 0; i < n; i++) pts.push([ox + 3 + ((i + .2 + r() * .6) / n) * (TW - 6), oy + 7 + r() * (TH - 7), hmax * (.45 + r() * .55), i]);
+    if (f === 3) for (let i = 0; i < 4; i++) pts.push([ox + 6 + i * 9 + r() * 3, oy + 2 + r() * 5 - 6, 14 + r() * 10, i + 20]);   // the crowns themselves
+    pts.sort((a, b) => a[1] - b[1]);
+    for (const [px, py, h0, i] of pts) { const h = i < 20 ? h0 * (1.15 - .55 * (py - oy) / TH) : h0; if (kindAt(px, py - 1) === WATER) continue; flameAt(px, py, h, time, i + t.seed % 7); }
+    for (let i = 0; i < 5; i++) { const a = (Math.floor(time / 240) + i * 3 + t.seed) % 5; P(wx, ox + 3 + (i * 8 + t.seed) % (TW - 6), oy + TH - 4 - (i * 5) % (TH - 8), 1, 1, a < 2 ? '#ffd23f' : a < 4 ? '#ff7a1a' : '#a8301a'); }   // glowing embers in the litter
   }
   function drawFires(time) {
     for (const t of S.grid) {
       if (t.fire <= 0 || veil.has(t.x + ',' + t.y)) continue;
-      const ox = tileX(t.x), oy = tileY(t.y), f = t.fire, r = srand(t.seed + Math.floor(time / 120));
-      wx.globalAlpha = .18 + f * .1; P(wx, ox - 2, oy - (f === 3 ? 20 : 5), TW + 4, TH + (f === 3 ? 22 : 7), f === 3 ? '#ff3a10' : '#ff7a1a'); wx.globalAlpha = 1;
-      const n = f === 1 ? 4 : f === 2 ? 7 : 11, hmax = f === 1 ? 9 : f === 2 ? 17 : 36;
-      const pts = [];
-      for (let i = 0; i < n; i++) pts.push([ox + 3 + r() * (TW - 6), oy + 6 + r() * (TH - 6), Math.max(4, Math.floor(hmax * (.5 + r() * .5)))]);
-      pts.sort((a, b) => a[1] - b[1]);
-      for (const [px, py, h] of pts) { const img = ART.flame(h, Math.floor(time / 110 + px) % 4); wx.drawImage(img, Math.round(px - img.width / 2), Math.round(py - img.height)); }
-      if (t.type === 'peat' && f === 1) for (let i = 0; i < 8; i++) P(wx, ox + Math.floor(r() * TW), oy + Math.floor(r() * TH), 1, 1, '#ffb84a');
-      if (rnd() < .25 * f) particles.push({ x: ox + rnd() * TW, y: oy + 4 - (f === 3 ? 24 : 4), vx: 0, vy: -.25 - rnd() * .2, life: 60 + rnd() * 50, max: 110, kind: 'smoke', s: 2 + f });
+      const ox = tileX(t.x), oy = tileY(t.y), f = t.fire;
+      fireOn(t, f, time);
+      if (rnd() < .12 * f + .06) particles.push({ x: ox + 4 + rnd() * (TW - 8), y: oy + 4 - (f === 3 ? 26 : f * 5), vx: 0, vy: -.25 - rnd() * .2, life: 70 + rnd() * 60, max: 130, kind: 'smoke', s: 1.5 + f, c: f === 3 ? 2 : t.type === 'peat' ? 1 : 0 });
       if (f >= 2 && rnd() < .3 * f) particles.push({ x: ox + rnd() * TW, y: oy - (f === 3 ? 22 : 4), vx: (rnd() - .5) * .6, vy: -.6 - rnd() * .6, life: 25 + rnd() * 20, max: 45, kind: 'ember', s: 1 });
     }
   }
@@ -282,7 +424,7 @@ const RENDER = (() => {
     const w = S.weather || { windTo: 0, ws: 0 }, [dx, dy] = D8[w.windTo], wv = .12 * w.ws;
     for (const p of particles) {
       p.life--; p.x += p.vx + dx * wv; p.y += p.vy + dy * wv * .5;
-      if (p.kind === 'smoke') { wx.globalAlpha = Math.max(0, Math.min(.45, p.life / p.max)); P(wx, p.x, p.y, p.s + (1 - p.life / p.max) * 4, p.s, '#8a8f94'); }
+      if (p.kind === 'smoke') { const q = p.life / p.max, img = ART.puff(Math.round(clamp(p.s * .6 + (1 - q) * Math.min(3.4, p.s * 1.1), 1, 8)), p.c || 0); wx.globalAlpha = Math.max(0, Math.min(.5, q * .9)); wx.drawImage(img, Math.round(p.x - img.width / 2), Math.round(p.y - img.height / 2)); }
       else if (p.kind === 'ember') { P(wx, p.x, p.y, 1, 1, p.life > 15 ? '#ffd23f' : '#ff7a1a'); }
       else if (p.kind === 'water') { P(wx, p.x, p.y, 1, 2, '#bfe6ff'); p.vy += .05; }
       else if (p.kind === 'spark') { P(wx, p.x, p.y, 1, 1, p.c || '#fff6a0'); p.vy += .04; }
@@ -296,15 +438,15 @@ const RENDER = (() => {
   function drawMarker(m, time) {
     const ox = tileX(m.x), oy = tileY(m.y), on = Math.floor(time / 400) % 2, t = tile(m.x, m.y);
     const ch = igniteChance(t, m.kind);
-    wx.globalAlpha = .5; P(wx, ox + 1, oy + 1, TW - 2, TH - 2, '#0a0a0a'); wx.globalAlpha = 1;
+    wx.globalAlpha = .42; P(wx, ox + 2, oy + 1, TW - 4, TH - 2, '#0a0a0a'); P(wx, ox + 1, oy + 2, 1, TH - 4, '#0a0a0a'); P(wx, ox + TW - 2, oy + 2, 1, TH - 4, '#0a0a0a'); wx.globalAlpha = 1;
     if (m.kind === 'lightning') {
       const col = on ? '#ffe066' : '#fff7c2';
-      [[9, 0], [8, 1], [7, 2], [6, 3], [6, 4], [7, 4], [8, 4], [9, 4], [8, 5], [7, 6], [6, 7], [5, 8]].forEach(([x, y]) => P(wx, ox + 6 + x - 4, oy - 6 + y * 2, 3, 2, col));
-      P(wx, ox + 4, oy - 10, 13, 3, '#c8c8d0'); P(wx, ox + 6, oy - 12, 8, 2, '#e0e0e8'); P(wx, ox + 4, oy - 8, 13, 1, '#9a9aa8');
+      wx.drawImage(ART.cloud(26, 2, ['#5a6078', '#868ca4', '#b8bdd0']), ox + 3, oy - 15);
+      [[9, 0], [8, 1], [7, 2], [6, 3], [6, 4], [7, 4], [8, 4], [9, 4], [8, 5], [7, 6], [6, 7], [5, 8]].forEach(([x, y]) => P(wx, ox + 8 + x - 4, oy - 5 + y * 2, 3, 2, on ? '#c8961a' : '#e0b030')); [[9, 0], [8, 1], [7, 2], [6, 3], [6, 4], [7, 4], [8, 4], [9, 4], [8, 5], [7, 6], [6, 7], [5, 8]].forEach(([x, y]) => P(wx, ox + 8 + x - 4, oy - 5 + y * 2, 2, 2, col));
     } else {
-      const img = ART.person(m.kind === 'arson' ? '#8a1a1a' : '#d86a1a', m.kind === 'arson');
-      wx.drawImage(img, ox + 7, oy + TH - 18 - (on ? 1 : 0));
-      if (m.kind === 'human') { P(wx, ox + 18, oy + TH - 6, 6, 1, '#6a4a2a'); P(wx, ox + 19, oy + TH - 9 - on, 4, 3, '#ff7a1a'); P(wx, ox + 20, oy + TH - 10 - on, 2, 2, '#ffd23f'); }
+      const bad = m.kind === 'arson', fx0 = ox + 12, fy0 = oy + TH - 5;
+      if (bad) { fig('stand', fx0, fy0, ARSONIST); lineAt(fx0 + 4, fy0 - 6, fx0 + 5, fy0 - 11, '#8a5a2e'); flameAt(fx0 + 6, fy0 - 10, 5, time); glowAt(fx0 + 6, fy0 - 12, 7, 6, '#ff7a1a', .4); }
+      else { fig(on ? 'stand' : 'dig', fx0, fy0, CAMPER); glowAt(ox + 24, fy0 - 2, 9, 6, '#ff7a1a', .5); lineAt(ox + 21, fy0, ox + 27, fy0 - 1, '#6a4a2a'); lineAt(ox + 27, fy0, ox + 21, fy0 - 1, '#8a5a2e'); flameAt(ox + 24, fy0, 6, time); }
     }
     // chance that the strike or spark actually catches in the fuel here, as a number (it drops after a prescribed burn, fuel break, ...)
     const pc = Math.round(ch * 100), col = ch > .6 ? '#e0322a' : ch > .35 ? '#f08a24' : ch > .15 ? '#f2c230' : '#8fe08a', s = String(Math.min(99, pc));
@@ -355,14 +497,15 @@ const RENDER = (() => {
   function line(kind) { const L = LINES[kind], n = pokes[kind] = (pokes[kind] || 0) + 1; return kind === 'moose' ? L[Math.min(L.length - 1, n - 1)] : L[Math.floor(rnd() * L.length)]; }
   let spVer = -1, spCache = [], crCache = [], pyCache = [], cpCache = [];
   let wild = [], wildKey = '', lastChat = 0, nextChat = 60000 + Math.random() * 120000;
+  const mapKey = () => sizeKey + S.grid[0].seed + '.' + S.grid[S.grid.length - 1].seed;   // a new run on a map of the same size is a new map
   function initWild() {
-    wildKey = sizeKey; wild = [];
+    wildKey = mapKey(); wild = [];
     const land = S.grid.filter(t => ['grass', 'aspen', 'peat'].includes(t.type)), lake = S.grid.filter(t => t.type === 'water');
     if (land.length) { const t = land[Math.floor(rnd() * land.length)]; wild.push({ k: 'moose', x: tcx(t.x), y: tcy(t.y) + 6, tx: tcx(t.x), ty: tcy(t.y) + 6, wait: 0, flip: 1 }); }
     if (lake.length) { const t = lake[Math.floor(rnd() * lake.length)]; wild.push({ k: 'loon', x: tcx(t.x), y: tcy(t.y) + 4, dive: 0 }); }
   }
   function updWild(now, dt) {
-    if (wildKey !== sizeKey) initWild();
+    if (wildKey !== mapKey()) initWild();
     for (const a of wild) {
       if (a.k === 'moose') {
         const tl = tileAt(a.x, a.y);
@@ -376,19 +519,28 @@ const RENDER = (() => {
     }
   }
   function tileAt(x, y) { const tx = Math.floor(x / TW), ty = Math.floor((y - BOARD_Y) / TH); return inb(tx, ty) ? tile(tx, ty) : null; }
+  // moose, 22 x 18, facing right: standing, two walking steps, or head down grazing
+  const MB = ['......................', '......................', '......................', '...lllllhhh...........', '..lbbbbbbbbbl.........', '.dbbbbbbbbbbbb........', '.dbbbbbbbbbbbb........', '.dbbbbbbbbbbbd........', '..dbbbbbbbbdd.........', '..ddddbbbddd..........'];
+  const MH = ['...........aa....aa...', '..........a.aa..aa.a..', '...........aaaaaaa....', '.............bb.......', '............lbbb......', '............bbkbb.....', '............bbbbbs....', '...........bbb.bbs....', '...........bb..n......', '...........b..........'];
+  const ML = [['...d.b....d.b', '...d.b....d.b', '...d.b....d.b', '...d.b....d.b', '...d.b....d.b', '...k.k....k.k'], ['..d..b....d..b', '..d..b....d..b', '..d...b..d...b', '.d....b..d...b', '.d....b..d...b', '.k....k..k...k'], ['...db......db', '...db......db', '...db......bd', '...bd......bd', '...bd......bd', '...kk......kk']];
+  const MP = { l: '#8a6240', h: '#9a7048', b: '#6a4628', d: '#4a2e1a', k: '#241610', a: '#d8c098', s: '#a88a68', n: '#4a2e1a' }, moose = {};
+  function mooseImg(step, graze) {
+    const key = step + '' + graze; if (moose[key]) return moose[key];
+    const [c, x] = mk(22, 18), put = (rows, ox, oy) => rows.forEach((r, j) => [...r].forEach((ch, i) => { if (MP[ch]) P(x, ox + i, oy + j, 1, 1, MP[ch]); }));
+    put(ML[step], 0, 12); put(MB, 0, 3); put(MH, graze ? 1 : 0, graze ? 7 : 0);
+    return moose[key] = c;
+  }
+  const LOON = ['........kk..', '.......krkbb', '.......kk...', '.......wk...', '.kwkwkkww...', 'kkkwkwkkw...', '.kwwwwwww...'], LP = { k: '#1c2024', w: '#eef0ea', r: '#d8322a', b: '#5a6068' };   // checkered back, white collar, red eye
   function drawWild(now) {
     for (const a of wild) {
       const x = Math.round(a.x), y = Math.round(a.y);
       if (a.k === 'moose') {
-        const f = a.flip, X = (o, w) => f > 0 ? x + o : x - o - w, step = a.wait > 0 ? 0 : Math.floor(now / 180) % 2;
-        P(wx, X(-6, 12), y - 9, 12, 5, '#5a3a22'); P(wx, X(-6, 12), y - 9, 12, 1, '#7a5432');                 // body
-        P(wx, X(5, 4), y - 11, 4, 3, '#4a2e1a'); P(wx, X(8, 2), y - 9, 2, 2, '#3a2414');                     // head and snout
-        P(wx, X(4, 1), y - 13, 1, 2, '#c8b08a'); P(wx, X(3, 3), y - 14, 3, 1, '#c8b08a'); P(wx, X(7, 3), y - 14, 3, 1, '#c8b08a');   // antlers
-        P(wx, X(-5, 1), y - 4, 1, 4 - step, '#3a2414'); P(wx, X(-2, 1), y - 4, 1, 3 + step, '#3a2414'); P(wx, X(2, 1), y - 4, 1, 4 - step, '#3a2414'); P(wx, X(4, 1), y - 4, 1, 3 + step, '#3a2414');
+        const step = a.wait > 0 ? 0 : 1 + Math.floor(now / 180) % 2, graze = a.wait > 0 && Math.floor(now / 1700) % 3 === 0;
+        shadowAt(x, y, 14); blitDir(mooseImg(step, graze), x - 11, y - 18, a.flip);
       } else if (a.k === 'loon' && !S.winter && a.dive <= 0) {
         const bob = Math.floor(now / 500) % 2;
-        P(wx, x - 3, y - 2 + bob, 6, 2, '#1a1a1a'); P(wx, x - 2, y - 2 + bob, 1, 1, '#f4f4ee'); P(wx, x + 0, y - 2 + bob, 1, 1, '#f4f4ee');
-        P(wx, x + 2, y - 4 + bob, 2, 2, '#1a1a1a'); P(wx, x + 4, y - 3 + bob, 1, 1, '#3a3a3a'); P(wx, x - 4, y + bob, 9, 1, '#5a9ad0');
+        LOON.forEach((r, j) => [...r].forEach((ch, i) => { if (LP[ch]) P(wx, x - 6 + i, y - 7 + j + bob, 1, 1, LP[ch]); }));
+        P(wx, x - 7, y + bob, 13, 1, '#8fd0f0'); P(wx, x - 10 - bob, y + 1, 4, 1, '#5a9ad0'); P(wx, x + 5 + bob, y + 1, 3, 1, '#5a9ad0');
       }
     }
   }
@@ -430,7 +582,25 @@ const RENDER = (() => {
 
 
   // ---------- little people ----------
-  function bucket(x, y, full) { P(wx, x, y, 3, 3, '#9aa4ac'); P(wx, x, y, 3, 1, '#c8d0d6'); if (full) P(wx, x + 1, y, 1, 1, '#5fb0ff'); }
+  const FF = { hat: ['#f6f2e6', '#c4bcac'], shirt: ['#f6d24a', '#c89a22'], pants: ['#4e6a3e', '#34482a'] };        // wildland firefighter, white hard hat
+  const HOT = { hat: ['#e8443a', '#a82a22'], shirt: ['#f6d24a', '#c89a22'], pants: ['#3e4a56', '#28323c'] };       // hotshot, red hard hat
+  const RANGER = { hat: ['#a8824a', '#74562c'], shirt: ['#5a9a5e', '#3a7042'], pants: ['#6a5a3e', '#4a3e2a'] };
+  const VOLUNTEER = { hat: ['#f2f0e8', '#b8b4a8'], shirt: ['#d8443a', '#9a2a24'], pants: ['#3a3a44', '#26262e'] };
+  const CAMPER = { hair: '#4a3020', shirt: ['#e8803a', '#b05a20'], pants: ['#4a5a8a', '#303c62'] }, ARSONIST = { hair: '#1e1614', shirt: ['#5a2a30', '#3a1a20'], pants: ['#2e2e38', '#1e1e26'] };
+  const FOLK = [{ hair: '#6a3a1a', shirt: ['#e86a94', '#b04468'], pants: ['#4a5a8a', '#303c62'] }, { hair: '#2a1e18', skin: ['#a8744a', '#7a5030'], shirt: ['#4a90d0', '#2f66a0'], pants: ['#5a4a3a', '#3e3228'] }, { hair: '#c89a4a', shirt: ['#9a7ab8', '#6e5290'], pants: ['#3e4a56', '#28323c'] }, { hair: '#1e1a18', skin: ['#d8a070', '#a87448'], shirt: ['#f2c230', '#b88a1a'], pants: ['#4e6a3e', '#34482a'] }];
+  function shadowAt(x, by, w, a = .28) { wx.globalAlpha = a; P(wx, x - w / 2, by - 1, w, 1, '#06140c'); P(wx, x - w / 2 + 1, by, w - 2, 1, '#06140c'); wx.globalAlpha = 1; }
+  // a person with their feet on by, centred on x. pose: stand, back, walk, dig, kid
+  function fig(pose, x, by, o, flip) { const img = CARDART.sprite(pose, o, flip); shadowAt(x, by, 7); wx.drawImage(img, Math.round(x - img.width / 2), Math.round(by - img.height)); }
+  function walker(x, by, o, now, flip, ph = 0, ms = 130) { const s = Math.floor(now / ms + ph) % 2; fig(s ? 'walk' : 'pass', x, by - (s ? 0 : 1) + (s ? 0 : 1), o, flip); }
+  function lineAt(x0, y0, x1, y1, c, w = 1) { const n = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)))); for (let i = 0; i <= n; i++) P(wx, x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, w, 1, c); }
+  // digging with a Pulaski: raised over the shoulder, then into the soil. Returns true on the stroke
+  function digger(x, by, o, now, ph = 0, flip = false, ms = 210) {
+    const s = Math.floor(now / ms + ph * 1.3) % 3, d = flip ? -1 : 1;
+    if (s === 0) { fig('stand', x, by, o, flip); lineAt(x + 3 * d, by - 6, x - 1 * d, by - 16, '#8a5a2e'); P(wx, x - 1 * d - (d > 0 ? 3 : 1), by - 17, 5, 2, '#c8ccd0'); P(wx, x - 1 * d - (d > 0 ? 3 : 1), by - 15, 1, 1, '#7a8086'); }
+    else { fig('dig', x, by, o, flip); lineAt(x + 3 * d, by - 6, x + 8 * d, by - 1, '#8a5a2e'); P(wx, x + 8 * d - 1, by - 2, 3, 2, '#c8ccd0'); P(wx, x + 8 * d - 1, by, 3, 1, '#7a8086'); if (s === 1 && rnd() < .35) particles.push({ x: x + 8 * d, y: by - 2, vx: (.4 + rnd() * .7) * d, vy: -.8 - rnd() * .8, life: 20, max: 20, kind: 'spark', c: rnd() < .5 ? '#86603a' : '#5a3e28' }); }
+    return s === 1;
+  }
+  function bucket(x, y, full) { P(wx, x, y - 1, 3, 1, '#6a7278'); P(wx, x, y, 3, 3, '#9aa4ac'); P(wx, x + 2, y, 1, 3, '#707a82'); P(wx, x, y, 3, 1, full ? '#5fb0ff' : '#c8d0d6'); }
   // ---------- radio network: a repeater mast on the map and walkie-talkies on crews and patrols ----------
   // a radio watchtower: timber lookout legs and cab with a satellite dish and whip antenna on the roof
   function drawMast(t, now, grow = 1) {
@@ -473,28 +643,49 @@ const RENDER = (() => {
     P(wx, x, y - 6, 1, 3, '#2a2a2a'); P(wx, x - 1, y - 3, 3, 5, '#1e1e1e'); P(wx, x, y - 2, 1, 1, Math.floor(now / 500 + seed) % 2 ? '#5fff7a' : '#2a6a34'); P(wx, x, y, 1, 1, '#5a5a5a');
     if (Math.floor(now / 700 + seed) % 3 === 0) { P(wx, x + 2, y - 7, 1, 1, '#8fe0ff'); P(wx, x + 3, y - 8, 1, 2, '#8fe0ff'); P(wx, x + 4, y - 9, 1, 3, '#8fe0ff'); }
   }
-  function drawRanger(x, y, now, flip, carry = true) {
-    const img = ART.person('#3f7a4a'), bob = Math.floor(now / 180) % 2 ? -1 : 0;
-    wx.drawImage(img, Math.round(x - img.width / 2), Math.round(y - img.height + bob));
-    P(wx, Math.round(x - 4), Math.round(y - 15 + bob), 9, 1, '#8a6a3a'); P(wx, Math.round(x - 2), Math.round(y - 16 + bob), 5, 1, '#8a6a3a');   // ranger hat
-    if (carry) bucket(Math.round(x + (flip ? -6 : 4)), Math.round(y - 7 + bob), true);
+  function drawRanger(x, y, now, flip, carry = true) {   // with the bucket in hand a ranger is on the move, otherwise standing
+    if (carry) { walker(x, y, RANGER, now, flip, 0, 170); bucket(Math.round(x + (flip ? -7 : 4)), Math.round(y - 6 + Math.floor(now / 170) % 2), true); }
+    else fig('stand', x, y, RANGER, flip);
   }
   function drawCrew(t, now) {
     const ox = tileX(t.x), oy = tileY(t.y), by = oy + TH - 3;
-    // a small orange tent and two wildland firefighters in yellow
-    { const tent = ART.tent(); wx.drawImage(tent, Math.round(ox + 11 - tent.width / 2), by - tent.height); }
-    for (let j = 0; j < 2; j++) {
-      const img = ART.person('#f2c230'), x = ox + 22 + j * 8;
-      {
-        const sw = Math.floor(now / 400 + j) % 2;
-        wx.drawImage(img, x, by - img.height);
-        P(wx, x + 8, by - 13 + sw, 1, 10, '#8a5a2e'); P(wx, x + 7, by - 4 + sw, 3, 2, '#b8bcc0');   // shovel
-      }
-      P(wx, x + 2, by - 15, 5, 1, '#f4f4ee');   // white hard hat
-    }
+    // a small orange tent and two wildland firefighters in yellow: one leans on a shovel, one keeps working
+    { const tent = ART.tent(); shadowAt(ox + 12, by, 20); wx.drawImage(tent, Math.round(ox + 11 - tent.width / 2), by - tent.height); }
+    fig('stand', ox + 25, by - 1, FF); lineAt(ox + 30, by - 12, ox + 30, by - 3, '#8a5a2e'); P(wx, ox + 29, by - 3, 3, 3, '#b8bcc0'); P(wx, ox + 29, by - 13, 3, 1, '#6a4422');
+    if (Math.floor(now / 2600 + t.seed) % 3 === 0) digger(ox + 34, by + 1, FF, now, t.seed % 5, false, 380); else { fig('stand', ox + 35, by + 1, FF, true); if (Math.floor(now / 500 + t.seed) % 5 === 0) P(wx, ox + 31, by - 7, 1, 2, '#f0c8a0'); }
     const r = crewRank(t);   // experience chevrons over the crew: 1 = experienced, 2 = veteran
-    for (let i = 0; i < r; i++) { const cx = ox + 32, cy = by - 22 - i * 4; P(wx, cx - 3, cy, 2, 1, '#ffd23f'); P(wx, cx - 1, cy - 1, 2, 1, '#ffd23f'); P(wx, cx + 1, cy, 2, 1, '#ffd23f'); P(wx, cx - 4, cy + 1, 1, 1, '#c99a20'); P(wx, cx + 3, cy + 1, 1, 1, '#c99a20'); }
+    for (let i = 0; i < r; i++) chevron(ox + 31, by - 19 - i * 4);
   }
+  function chevron(cx, cy, a = 1) { wx.globalAlpha = a; [[-3, 0], [-1, -1], [1, 0]].forEach(([x, y]) => { P(wx, cx + x, cy + y, 2, 1, '#ffd23f'); P(wx, cx + x, cy + y + 1, 2, 1, '#b8861a'); }); P(wx, cx - 4, cy + 1, 1, 1, '#ffd23f'); P(wx, cx + 3, cy + 1, 1, 1, '#ffd23f'); wx.globalAlpha = 1; }
+
+  // ---------- staging: a clearing in front of the houses where people can be seen working ----------
+  const stages = {};
+  function stageImg(rx, ry, road) {
+    const k = seasonKey(), key = rx + '_' + ry + k + !!road; if (stages[key]) return stages[key];
+    const [c, x] = mk(rx * 2, ry * 2), G = GROUND.grass[k] || GROUND.snow.spring;
+    for (let j = 0; j < ry * 2; j++) for (let i = 0; i < rx * 2; i++) {
+      const u = (i + .5 - rx) / rx, v = (j + .5 - ry) / ry, d = Math.pow(Math.abs(u), 2.6) + Math.pow(Math.abs(v), 2.6) + (nz(1, i + 20, j + 160) - .5) * .5, b = BAYER[(j & 3) * 4 + (i & 3)] / 16;
+      if (d > .72 + b * .26) continue;
+      const n = nz(1, i, j + 40) * .6 + nz(0, i, j) * .4 + (b - .5) * .12;
+      P(x, i, j, 1, 1, d > .7 ? G[0] : n > .6 ? G[2] : n < .38 ? G[0] : G[1]);
+    }
+    if (road) for (let i = 4; i < rx * 2 - 4; i++) { const y = ry + 2 + Math.round(Math.sin(i * .07) * 1); for (let j = 0; j < 9; j++) if (nz(0, i, j + 80) * .5 + BAYER[(j & 3) * 4 + (i & 3)] / 32 < Math.min(i - 3, rx * 2 - 4 - i) / 16) P(x, i, y + j, 1, 1, j === 0 ? '#cdb184' : j === 8 ? '#80663f' : (j === 3 || j === 6) ? '#9c7e52' : '#b4966a'); }
+    const r = srand(rx * 7 + ry); for (let i = 0; i < rx * .7; i++) { const a = r() * 6.28, q = Math.sqrt(r()) * .75, px = rx + Math.cos(a) * q * rx, py = ry + Math.sin(a) * q * ry; if (road && py > ry - 1 && py < ry + 13) continue; P(x, px, py, 1, 2, G[3]); }
+    return stages[key] = c;
+  }
+  // returns the ground line for the actors. q: 0..1 fades the clearing in
+  function stage(e, q, rx = 52, ry = 17, road = false) {
+    const cx = tileX(e.x) + TW / 2, cy = Math.min(tileY(e.y) + TH + 9, BOARD_Y + H * TH - 9), img = stageImg(rx, ry, road);
+    wx.globalAlpha = Math.max(0, Math.min(1, q)); wx.drawImage(img, Math.round(cx - rx), Math.round(cy - ry)); wx.globalAlpha = 1;
+    return cy + 5;
+  }
+  function board(x, by, w, h) {   // a wooden notice board, x = left edge; returns the top left of the paper
+    shadowAt(x + w / 2, by, w - 4); P(wx, x + 3, by - 8, 2, 8, '#7a5232'); P(wx, x + w - 5, by - 8, 2, 8, '#5a3a22');
+    P(wx, x, by - 8 - h, w, h, '#6a4426'); P(wx, x, by - 8 - h, w, 1, '#9a6a40'); P(wx, x + 1, by - 7 - h, w - 2, h - 2, '#f0e6cc'); P(wx, x + 1, by - 10, w - 2, 1, '#d4c6a4');
+    return [x + 2, by - 6 - h];
+  }
+  function sparkle(x, y, now, ph = 0, c = '#fffbe0') { const s = Math.floor(now / 110 + ph) % 7; if (s > 3) return; P(wx, x, y, 1, 1, c); if (s === 1 || s === 2) { P(wx, x - 1, y, 3, 1, c); P(wx, x, y - 1, 1, 3, c); } }
+  function radioWaves(x, y, now, c = '#8fe0ff') { const n = Math.floor(now / 160) % 5; for (let i = 0; i < Math.min(3, n); i++) { P(wx, x + 2 + i * 2, y - 1 - i, 1, 2 + i * 2, c); } }
 
   // ---------- cinematics ----------
   const DUR = { crewlost: 4800, crewout: 2400, crewmove: 1700, rankup: 1600, cardplay: 3400, douse: 4400, crewact: 1800, lightning: 2600, zombie: 4600, smoulder: 2600, crown: 2400, human: 2800, arson: 2600, town: 2200, pyrocb: 4400, spot: 1700, boss: 2800, hurt: 900 };
@@ -524,16 +715,16 @@ const RENDER = (() => {
     if (!events.length) return;
     if (!cur && !queue.length) { batchIdx = 0; fast = false; }
     queue = queue.concat(events);
-    for (const e of queue) if (['lightning', 'zombie', 'smoulder', 'human', 'arson', 'spot', 'crewact'].includes(e.type)) veil.add(e.x + ',' + e.y);
+    for (const e of queue) if (['lightning', 'zombie', 'smoulder', 'human', 'arson', 'spot', 'crewact', 'crown'].includes(e.type)) veil.add(e.x + ',' + e.y);
     if (!cur) nextEvent();
   }
   function nextEvent() {
     cur = queue.shift() || null;
     if (!cur) { camT.x = user.x; camT.y = user.y; camT.z = user.z; fast = false; return; }
     batchIdx++;
-    cur.t0 = performance.now(); cur.dur = (cur.type === 'cardplay' && cur.k === 'bomber' ? 7000 : cur.type === 'cardplay' && cur.k === 'heli' ? 6400 : cur.type === 'crewmove' ? 1100 + 600 * Math.max(1, cur.n || 1) : DUR[cur.type] || 1200) * (settings.camera ? 1 : .55);
+    cur.t0 = performance.now(); cur.dur = (cur.type === 'cardplay' && cur.k === 'bomber' ? 7000 : cur.type === 'cardplay' && cur.k === 'scoop2' ? 5600 : cur.type === 'cardplay' && ['shuttle', 'birddog', 'airboss'].includes(cur.k) ? 4400 : cur.type === 'cardplay' && cur.k === 'heli' ? 6400 : cur.type === 'crewmove' ? 1100 + 600 * Math.max(1, cur.n || 1) : DUR[cur.type] || 1200) * (settings.camera ? 1 : .55);
     if (cur.type === 'hurt') sfx('hurt');
-    if (cur.type === 'cardplay' && cur.k === 'crew' && cur.f0) veil.add(cur.x + ',' + cur.y);
+    if (cur.type === 'cardplay' && ['crew', 'hotshot', 'handline', 'scoop2'].includes(cur.k) && cur.f0) veil.add(cur.x + ',' + cur.y);
     if (cur.type === 'crewlost') sfx('rumble');
     if (cur.type === 'douse') setTimeout(() => sfx('splash'), cur.dur * .4);
     if (cur.type === 'boss') sfx('horn');
@@ -558,12 +749,25 @@ const RENDER = (() => {
   function bolt(x0, y0, x1, y1, seed, col, branch = true) {
     const r = srand(seed); let px = x0, py = y0; const steps = 14;
     for (let i = 1; i <= steps; i++) {
-      const nx = x0 + (x1 - x0) * i / steps + (i < steps ? (r() - .5) * 16 : 0), ny = y0 + (y1 - y0) * i / steps;
+      const nx = x0 + (x1 - x0) * i / steps + (i < steps ? (r() - .5) * (branch ? 15 : 11) : 0), ny = y0 + (y1 - y0) * i / steps;
       const n = Math.max(1, Math.abs(nx - px), Math.abs(ny - py));
-      for (let j = 0; j < n; j++) { P(wx, px + (nx - px) * j / n - .5, py + (ny - py) * j / n, 3, 2, col); P(wx, px + (nx - px) * j / n, py + (ny - py) * j / n, 1, 1, '#ffffff'); }
+      for (let j = 0; j < n; j++) { P(wx, px + (nx - px) * j / n - (branch ? 1 : 0), py + (ny - py) * j / n, branch ? 3 : 1, 1, col); if (branch) P(wx, px + (nx - px) * j / n, py + (ny - py) * j / n, 1, 1, '#ffffff'); }
       if (branch && i > 3 && i < steps - 2 && r() < .3) bolt(nx, ny, nx + (r() - .5) * 40, ny + 16 + r() * 16, seed + i * 7, col, false);
       px = nx; py = ny;
     }
+  }
+  // glowing cracks that fork outward from a point in the ground
+  function cracks(cx, cy, n, len, now, seed, thin) {
+    // dry ground splitting open: jagged, forking, dark at the rim with the fire showing in places
+    const r = srand(seed + 5), run = (a, x, y, len, fork) => {
+      for (let j = 0; j < len; j++) {
+        if (j % 3 === 0) a += (r() - .5) * 1.5; x += Math.cos(a); y += Math.sin(a) * .5;
+        const hot = nz(0, Math.round(x) + 60, Math.round(y) + 60) + .22 * Math.sin(now / 170 + j * .5) - j / len * .3;
+        if (!thin) P(wx, x, y + 1, 1, 1, '#140a06'); P(wx, x, y, 1, 1, hot > .55 ? '#ffd06a' : hot > .36 ? '#ff7a1a' : hot > .16 ? '#b83a14' : '#3a1a0e');
+        if (fork && j > 3 && r() < .16) run(a + (r() < .5 ? -1 : 1), x, y, (len - j) * .6, false);
+      }
+    };
+    for (let i = 0; i < n; i++) run(i / n * 6.283 + r() * .6, cx, cy, len, true);
   }
   function drawEvent(now) {
     if (!cur) return;
@@ -577,7 +781,8 @@ const RENDER = (() => {
         // the storm darkens, two warning flickers, then the strike and ignition
         wx.globalAlpha = .55 * Math.min(1, p * 3) * (p > .8 ? (1 - p) * 5 : 1); P(wx, 0, 0, WORLD_W, WORLD_H, '#0a0a24'); wx.globalAlpha = 1;
         if ((p > .22 && p < .25) || (p > .33 && p < .35)) { bolt(cx + 50, 0, cx + 30, oy - 30, e.x * 17 + e.y + Math.floor(p * 10), '#d8d8ff', false); flash = 2; }
-        if (p > .45 && p < .58) { bolt(cx + 24, 0, cx, by - 4, e.x * 31 + e.y, '#fff6a0'); flash = 5; shake = Math.max(shake, 5); if (!e.th) { e.th = 1; sfx('thunder'); } }
+        { const img = ART.cloud(110, 3, ['#23263c', '#343852', '#4a4f6c']), a = Math.min(1, p * 4) * (p > .8 ? (1 - p) * 5 : 1); wx.globalAlpha = a; wx.drawImage(img, Math.round(cx - 34), oy - 96); wx.drawImage(ART.cloud(70, 5, ['#1c1f34', '#2c3048', '#3e4360']), Math.round(cx - 62), oy - 84); wx.globalAlpha = 1; }
+        if (p > .45 && p < .58 && !(p > .5 && p < .52)) { glowAt(cx, by - 6, 46, 26, '#fff0a0', .7); bolt(cx + 24, oy - 58, cx, by - 4, e.x * 31 + e.y, '#fff6a0'); flash = 3; shake = Math.max(shake, 5); if (!e.th) { e.th = 1; sfx('thunder'); } }
         if (p >= .55) { reveal(); if (!e.sp) { e.sp = 1; for (let i = 0; i < 36; i++) particles.push({ x: cx, y: by - 4, vx: (rnd() - .5) * 2.4, vy: -rnd() * 2.4, life: 36, max: 36, kind: 'spark' }); floats.push({ text: 'Lightning strike!', x: cx, y: oy - 20, col: '#ffe066', life: 80 }); } }
         break;
       }
@@ -585,19 +790,19 @@ const RENDER = (() => {
         // walks in, crouches by the campfire, walks off: the fire is left behind and takes hold
         const walkIn = Math.min(1, p / .3), out = Math.max(0, (p - .62) / .38);
         const px = ox - 26 + walkIn * 26 - out * 46, crouch = p > .3 && p < .6;
-        const img = ART.person(e.type === 'arson' ? '#8a1a1a' : '#d86a1a', e.type === 'arson');
-        if (crouch) wx.drawImage(img, 0, 0, img.width, img.height - 4, Math.round(px), by - 11, img.width, img.height - 4);
-        else wx.drawImage(img, Math.round(px), by - 15 + (Math.floor(now / 120) % 2 ? -1 : 0));
+        const o = e.type === 'arson' ? ARSONIST : CAMPER, X = px + 5;
+        if (crouch) { fig('dig', X, by, o); lineAt(X + 4, by - 5, X + 8, by - 2, '#8a5a2e'); if (e.type === 'arson') P(wx, X + 8, by - 4, 2, 2, Math.floor(now / 90) % 2 ? '#ffd23f' : '#ff7a1a'); }
+        else { walker(X, by, o, now, out > 0, 0, out > 0 && e.type === 'arson' ? 80 : 130); if (e.type === 'arson' && p < .3) { lineAt(X + 4, by - 6, X + 5, by - 11, '#8a5a2e'); flameAt(X + 6, by - 10, 5, now); } else if (e.type !== 'arson') P(wx, X + (out > 0 ? 2 : -5), by - 10, 3, 5, '#4a7a4a'); }   // torch, or a backpack
         if (p > .3 && !e.lit) { e.lit = 1; sfx(e.type === 'arson' ? 'arson' : 'campfire'); }
-        if (p > .3) { const g = Math.min(1, (p - .3) / .4); P(wx, cx + 4, by - 1, 8, 2, '#6a4a2a'); const fh = Math.round(3 + g * 10); const img2 = ART.flame(fh, Math.floor(now / 110) % 4); wx.drawImage(img2, Math.round(cx + 8 - img2.width / 2), by - fh); }
+        if (p > .3) { const g = Math.min(1, (p - .3) / .4); glowAt(cx + 8, by - 3, 8 + g * 14, 6 + g * 9, '#ff7a1a', .5); for (let i = 0; i < 5; i++) P(wx, cx + 3 + i * 3, by + (i % 2), 2, 1, '#8a8a84'); lineAt(cx + 4, by, cx + 11, by - 2, '#6a4a2a'); lineAt(cx + 12, by, cx + 5, by - 2, '#8a5a2e'); flameAt(cx + 8, by, 3 + g * 10, now); if (g > .5) { flameAt(cx + 13, by + 1, g * 6, now, 2); flameAt(cx + 3, by + 1, g * 5, now, 3); } }
         if (p > .62) { reveal(); if (!e.sp) { e.sp = 1; floats.push({ text: e.type === 'arson' ? 'Arson!' : 'Campfire left burning!', x: cx, y: oy - 16, col: '#ffa040', life: 90 }); } }
         if (p > .4 && p < .9 && rnd() < .5) particles.push({ x: cx + 8, y: by - 6, vx: (rnd() - .5) * .6, vy: -rnd() * 1.4, life: 26, max: 26, kind: 'ember', s: 1 });
         break;
       }
       case 'smoulder': {   // drought: lightning-lit peat starts to smoulder, smoke seeping out of cracks in the ground
         const crack = Math.min(1, p / .4);
-        for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2 + .4, L = 3 + crack * 9; for (let j = 0; j < L; j++) P(wx, cx + Math.cos(a) * j, by - 3 + Math.sin(a) * j * .45, 1, 1, j % 2 ? '#c0461a' : '#ff8a2a'); }
-        if (rnd() < .8) particles.push({ x: cx + (rnd() - .5) * 18, y: by - 3, vx: (rnd() - .5) * .3, vy: -.4 - rnd() * .5, life: 60, max: 60, kind: 'smoke', s: 3 });
+        for (let i = 0; i < 4; i++) cracks(cx - 12 + i * 8, by - 4 - (i * 5) % 11, 2, 2 + crack * 6, now, e.x * 7 + e.y + i, true); glowAt(cx, by - 5, 10 + crack * 10, 6 + crack * 6, '#ff5a14', .35 + .15 * Math.sin(now / 200));
+        if (rnd() < .8) particles.push({ x: cx + (rnd() - .5) * 18, y: by - 3, vx: (rnd() - .5) * .3, vy: -.4 - rnd() * .5, life: 60, max: 60, kind: 'smoke', s: 3, c: 1 });
         if (p > .3 && !e.sp) { e.sp = 1; floats.push({ text: 'Lightning sets the dry peat smouldering!', x: cx, y: oy - 22, col: '#ffa040', life: 120 }); }
         if (p > .6) reveal();
         break;
@@ -605,11 +810,14 @@ const RENDER = (() => {
       case 'zombie': {
         const crack = Math.min(1, p / .25);
         wx.globalAlpha = .65 * (p > .85 ? (1 - p) * 6.6 : 1); P(wx, 0, 0, WORLD_W, WORLD_H, '#100608'); wx.globalAlpha = 1;
-        for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2, L = 4 + crack * 13; for (let j = 0; j < L; j++) P(wx, cx + Math.cos(a) * j, by - 2 + Math.sin(a) * j * .5, 1, 1, j % 3 ? '#ff7a1a' : '#ffd23f'); }
+        glowAt(cx, by - 4, 14 + crack * 26, 9 + crack * 16, '#ff4a10', (.45 + .15 * Math.sin(now / 150)) * (p > .85 ? (1 - p) * 6.6 : 1)); cracks(cx, by - 2, 6, 5 + crack * 17, now, e.x * 7 + e.y, p > .5);
+        for (let y = -3; y <= 3; y++) { const w = crack * 9 * Math.sqrt(1 - y * y / 12); P(wx, cx - w, by - 2 + y, w * 2, 1, y < -1 ? '#ff7a1a' : '#180a06'); }   // the hole it climbs out of
         if (p > .1 && p < .3) shake = Math.max(shake, 2);
         if (p > .25) {
           const rise = Math.min(1, (p - .25) / .45), img = ART.zombie(Math.floor(now / 160) % 2), vis = Math.max(1, Math.round(img.height * rise));
           wx.drawImage(img, 0, 0, img.width, vis, Math.round(cx - img.width / 2), Math.round(by - vis), img.width, vis);
+          for (let i = 0; i < 7; i++) P(wx, cx - 10 + i * 3, by - 2 + (i % 2), 3, 2, i % 3 ? '#3a2a1c' : '#5a4028');   // lip of torn peat in front of it
+          if (rnd() < .3) particles.push({ x: cx + (rnd() - .5) * 20, y: by - 4, vx: (rnd() - .5) * .3, vy: -.5, life: 60, max: 60, kind: 'smoke', s: 3, c: 2 });
           if (rnd() < .7) particles.push({ x: cx + (rnd() - .5) * 14, y: by - 2, vx: (rnd() - .5), vy: -1 - rnd(), life: 34, max: 34, kind: 'ember', s: 1 });
           if (!e.sp) { e.sp = 1; floats.push({ text: 'ZOMBIE FIRE', x: cx, y: oy - 30, col: '#ff5a2a', life: 140, big: 1 }); shake = 7; }
         }
@@ -619,9 +827,16 @@ const RENDER = (() => {
       case 'crown': {
         // flames race up into the canopy: a tall column with a pulsing glow
         const g = Math.min(1, p / .4), pulse = .5 + .5 * Math.sin(now / 90);
-        wx.globalAlpha = .25 + .2 * pulse; P(wx, ox - 6, oy - 40 * g, TW + 12, TH + 40 * g, '#ff3a10'); wx.globalAlpha = 1;
-        for (let i = 0; i < 6; i++) { const h = Math.max(4, Math.round((18 + (i * 7) % 16) * (.4 + g))), img = ART.flame(h, Math.floor(now / 90 + i) % 4); wx.drawImage(img, Math.round(ox + 4 + i * 6 - img.width / 2), by - h); }
+        glowAt(cx, by - 14 - g * 14, 24 + g * 16, 16 + g * 30, '#ff3a10', .45 + .2 * pulse);
+        for (let i = 0; i < 5; i++) {   // each tree torches in turn, from the lower branches to the top
+          const q = clamp((p - i * .05) / .3, 0, 1), x = ox + 4 + ((i * 3) % 5) * 8, y = by - 4 + (i % 2) * 4, top = 12 + (i * 11) % 22; if (!q) continue;
+          for (let h = 0; h <= top * q; h += 9) flameAt(x + Math.sin(h + i) * 2, y - h - (i * 5) % 7, 17 + g * 5 - h * .25, now, i * 3 + h);
+          flameAt(x + 3, y + 3, 7 + (i * 5) % 5, now, i + 12);
+        }
+        
+        if (rnd() < .5) particles.push({ x: cx + (rnd() - .5) * 30, y: oy - 26 * g, vx: (rnd() - .5) * .3, vy: -.7, life: 80, max: 80, kind: 'smoke', s: 5, c: 2 });
         if (rnd() < .8) particles.push({ x: cx + (rnd() - .5) * 26, y: oy - 20 * g, vx: (rnd() - .5) * 1.2, vy: -1.2 - rnd() * 1.4, life: 40, max: 40, kind: 'ember', s: 1 });
+        if (p > .9) reveal();
         if (!e.sp) { e.sp = 1; floats.push({ text: 'Crown fire!', x: cx, y: oy - 44, col: '#ff5a2a', life: 100, big: 1 }); shake = 4; }
         break;
       }
@@ -632,15 +847,20 @@ const RENDER = (() => {
           for (let i = 0; i < 7; i++) {
             const q = Math.min(1, p * 1.4 - i * .05); if (q <= 0) continue;
             const qx = x0 + (x1 - x0) * q, qy = y0 + (y1 - y0) * q - Math.sin(q * Math.PI) * 30;
-            P(wx, qx + (i % 3) - 1, qy + (i % 2), 2, 2, i % 2 ? '#ffd23f' : '#ff7a1a');
+            for (let j = 5; j >= 0; j--) { const k = q - j * .02; if (k < 0 || q >= 1) continue; const tx0 = x0 + (x1 - x0) * k, ty = y0 + (y1 - y0) * k - Math.sin(k * Math.PI) * (26 + i * 3); P(wx, tx0 + Math.sin(now / 90 + i * 2) + (i % 3) * 2 - 2, ty + (i % 4), j ? 1 : 2, j ? 1 : 2, j === 0 ? '#fff0a0' : j < 3 ? '#ff9a2a' : '#a83a1a'); }
           }
         }
-        if (p > .7) { reveal(); if (!e.sp) { e.sp = 1; sfx('spot'); floats.push({ text: T('Spot fire: embers jumped {n} km', { n: e.dist || 2 }), x: cx, y: oy - 18, col: '#ffb040', life: 90 }); } }
+        if (p > .68) { const g = (p - .68) / .32; glowAt(cx, by - 4, 8 + g * 16, 6 + g * 9, '#ff7a1a', .6 * (1 - g * .4)); }
+        if (p > .7) { reveal(); if (!e.sp) { e.sp = 1; sfx('spot'); for (let i = 0; i < 14; i++) particles.push({ x: cx, y: by - 3, vx: (rnd() - .5) * 1.8, vy: -rnd() * 1.6, life: 26, max: 26, kind: 'ember', s: 1 }); floats.push({ text: T('Spot fire: embers jumped {n} km', { n: e.dist || 2 }), x: cx, y: oy - 18, col: '#ffb040', life: 90 }); } }
         break;
       }
       case 'town': {
-        if (Math.floor(now / 140) % 2) { wx.globalAlpha = .35; P(wx, ox, oy - 12, TW, TH + 12, '#ff2020'); wx.globalAlpha = 1; }
-        if (rnd() < .6) particles.push({ x: ox + rnd() * TW, y: oy - 4, vx: 0, vy: -.4 - rnd() * .3, life: 70, max: 70, kind: 'smoke', s: 4 });
+        const g = Math.min(1, p / .25) * Math.min(1, (1 - p) / .15), pu = .5 + .5 * Math.sin(now / 130);   // fire at the edge of the community: flames behind the houses, embers over the roofs, a warning light
+        glowAt(cx, oy + 8, 34, 24, '#ff3a14', g * (.4 + .3 * pu));
+        [[-3, 6, 14], [1, 14, 11], [-4, 21, 16], [3, 26, 9], [40, 9, 13], [44, 17, 16], [39, 26, 11], [20, 28, 7], [27, 29, 6]].forEach(([x, y, h], i) => flameAt(ox + x, oy + y, g * h, now, i));   // the houses stay in view
+        for (let i = 0; i < 2; i++) flameAt(ox + 7 + i * 17, oy + 3 + i * 5, g * 5, now, i + 11);
+        if (rnd() < .6) particles.push({ x: ox + rnd() * TW, y: oy, vx: (rnd() - .5) * .8, vy: -.8 - rnd(), life: 34, max: 34, kind: 'ember', s: 1 });
+        if (rnd() < .6) particles.push({ x: ox + rnd() * TW, y: oy - 4, vx: 0, vy: -.4 - rnd() * .3, life: 70, max: 70, kind: 'smoke', s: 4, c: 2 });
         if (!e.sp) { e.sp = 1; floats.push({ text: T('Fire reaches homes') + ` -${e.d}`, x: cx, y: oy - 20, col: '#ff6b6b', life: 100 }); shake = 7; }
         break;
       }
@@ -648,68 +868,76 @@ const RENDER = (() => {
         // the fire's own thunderstorm boils up, black with a fire-lit base, then throws lightning and embers
         wx.globalAlpha = .45 * Math.min(1, p * 3); P(wx, 0, 0, WORLD_W, WORLD_H, '#140c10'); wx.globalAlpha = 1;
         const img = ART.pyrocb(40 + Math.min(1, p / .45) * 110, 2), base = tcy(e.y) - 6, x0 = Math.round(tcx(e.x) - img.width / 2);
+        glowAt(tcx(e.x) - 8, base - 4, img.width * .34, 22, '#ff4a10', .6);
         wx.drawImage(img, x0, base - img.height);
+        for (let i = 0; i < 4; i++) { const s = ART.puff(6 + i % 3, 2); wx.globalAlpha = .55; wx.drawImage(s, Math.round(tcx(e.x) - 20 + i * 8 + Math.sin(now / 500 + i) * 3), Math.round(base - 12 - (now / 60 + i * 9) % 22)); wx.globalAlpha = 1; }   // smoke feeding the column
+        if (p > .3 && Math.floor(now / 90) % 9 === 0) glowAt(x0 + img.width * (.35 + (Math.floor(now / 800) % 3) * .12), base - img.height * .62, 26, 18, '#d8c8ff', .7);   // sheet lightning inside
         if (rnd() < .9) particles.push({ x: tcx(e.x) + (rnd() - .5) * img.width * .5, y: base - img.height * .3, vx: (rnd() - .5) * 1.6, vy: -.5 - rnd() * 1.2, life: 50, max: 50, kind: 'ember', s: 1 });
-        if (p > .3 && rnd() < .08) { bolt(x0 + img.width * (.3 + rnd() * .4), base - img.height * .7, x0 + img.width * (.2 + rnd() * .6), base - img.height * .35, Math.floor(now), '#e8d8ff', false); flash = 2; }
-        if (p > .4) e.hits.forEach(([hx, hy], i) => { if (p > .45 + i * .14 && p < .56 + i * .14) { bolt(tcx(e.x), base - img.height * .4, tcx(hx), tcy(hy), i * 99 + hx, '#fff6a0'); flash = 5; shake = Math.max(shake, 6); if (!e['th' + i]) { e['th' + i] = 1; sfx('thunder'); } } });
+        if (p > .3 && rnd() < .08) { bolt(x0 + img.width * (.3 + rnd() * .4), base - img.height * .7, x0 + img.width * (.2 + rnd() * .6), base - img.height * .35, Math.floor(now), '#e8d8ff', false); }
+        if (p > .4) e.hits.forEach(([hx, hy], i) => { if (p > .45 + i * .14 && p < .56 + i * .14) { bolt(tcx(e.x), base - img.height * .4, tcx(hx), tcy(hy), i * 99 + hx, '#fff6a0'); glowAt(tcx(hx), tcy(hy), 30, 18, '#fff0a0', .7); flash = 3; shake = Math.max(shake, 6); if (!e['th' + i]) { e['th' + i] = 1; sfx('thunder'); } } });
         if (!e.sp) { e.sp = 1; floats.push({ text: 'PyroCb thunderstorm!', x: tcx(e.x), y: SKY - 30, col: '#ffe066', life: 150, big: 1 }); }
         break;
       }
       case 'douse': {
         // first the start (a strike, or a camper's fire), then the patrol's reaction
         if (p < .3) {
-          if (e.kind === 'lightning') { wx.globalAlpha = .4; P(wx, 0, 0, WORLD_W, WORLD_H, '#0a0a24'); wx.globalAlpha = 1; if (p > .12 && p < .2) { bolt(cx + 24, 0, cx, by - 4, e.x * 31 + e.y, '#fff6a0'); flash = 4; if (!e.th) { e.th = 1; sfx('thunder'); } } }
-          else { const img = ART.person('#d86a1a'); wx.drawImage(img, 0, 0, img.width, img.height - 4, Math.round(cx - 16), by - 11, img.width, img.height - 4); if (!e.cs) { e.cs = 1; say(cx - 12, by - 18, pick(['Just a little campfire...', 'Marshmallow time!'])); } }
-          const g = Math.min(1, p / .3), f = ART.flame(Math.round(2 + g * 5), Math.floor(now / 100) % 4); wx.drawImage(f, Math.round(cx - f.width / 2), by - Math.round(2 + g * 5));
+          if (e.kind === 'lightning') { wx.globalAlpha = .4; P(wx, 0, 0, WORLD_W, WORLD_H, '#0a0a24'); wx.globalAlpha = 1; if (p > .12 && p < .2) { glowAt(cx, by - 6, 36, 20, '#fff0a0', .6); bolt(cx + 24, Math.max(0, oy - 90), cx, by - 4, e.x * 31 + e.y, '#fff6a0'); flash = 3; if (!e.th) { e.th = 1; sfx('thunder'); } } }
+          else { fig('dig', cx - 11, by, CAMPER); if (!e.cs) { e.cs = 1; say(cx - 12, by - 18, pick(['Just a little campfire...', 'Marshmallow time!'])); } }
+          const g = Math.min(1, p / .3), h = 2 + g * 6; glowAt(cx, by - 2, 6 + g * 8, 5 + g * 5, '#ff7a1a', .5); lineAt(cx - 4, by, cx + 4, by - 1, '#6a4a2a'); flameAt(cx, by, h, now);
           break;
         }
-        if (e.kind !== 'lightning' && p < .85) { const run = Math.max(0, (p - .5) / .3), img = ART.person('#d86a1a'); wx.drawImage(img, Math.round(cx - 16 - run * 50), by - img.height + (run > 0 && Math.floor(now / 90) % 2 ? -1 : 0)); if (p > .5 && !e.sorry) { e.sorry = 1; say(cx - 20, by - 20, 'Sorry!! Sorry!'); } }
+        if (e.kind !== 'lightning' && p < .85) { const run = Math.max(0, (p - .5) / .3), X = cx - 11 - run * 50; if (run > 0) walker(X, by, CAMPER, now, true, 0, 80); else fig('stand', X, by, CAMPER); if (p > .5 && !e.sorry) { e.sorry = 1; say(cx - 20, by - 20, 'Sorry!! Sorry!'); } }
         if (!e.yell) { e.yell = 1; const [fx1, fy1] = [tcx(e.from[0]), tcy(e.from[1])]; say(fx1, fy1 - 12, e.kind === 'lightning' ? pick(['Smoke! On my way!', 'Strike! Grab the bucket!']) : pick(['Hey! There is a fire ban!', 'Hey! Not in this weather!'])); }
         p = (p - .3) / .7;
         const [fx0, fy0] = [tcx(e.from[0]), tcy(e.from[1]) + 6], run = Math.min(1, p / .35);
         const rx = fx0 + (cx - 10 - fx0) * run, ry = fy0 + (by - fy0) * run, flip = cx < fx0;
-        const alive = p < .78, fh = alive ? 4 + Math.round(4 * Math.sin(now / 90) ** 2) : 0;
-        if (alive) { const img = ART.flame(fh, Math.floor(now / 100) % 4); wx.drawImage(img, Math.round(cx - img.width / 2), by - fh); if (rnd() < .3) particles.push({ x: cx, y: by - fh, vx: (rnd() - .5) * .4, vy: -.8, life: 20, max: 20, kind: 'ember', s: 1 }); }
-        if (p < .35) drawRanger(rx, ry + (Math.floor(now / 90) % 2 ? -2 : 0), now, flip);   // running, hopping
+        const alive = p < .78, fh = alive ? (p > .5 ? 5 : 8) : 0;
+        for (let i = 0; i < 9; i++) P(wx, cx - 5 + (i * 4) % 11, by - 1 + i % 3, 2, 1, i % 3 ? '#2b2724' : '#4a4440');
+        if (alive) { glowAt(cx, by - 2, 14, 9, '#ff7a1a', .45); flameAt(cx, by, fh, now); flameAt(cx + 4, by + 1, fh * .6, now, 2); if (rnd() < .3) particles.push({ x: cx, y: by - fh, vx: (rnd() - .5) * .4, vy: -.8, life: 20, max: 20, kind: 'ember', s: 1 }); }
+        if (p < .35) { walker(rx, ry, RANGER, now, flip, 0, 80); bucket(Math.round(rx + (flip ? -7 : 4)), Math.round(ry - 6 + Math.floor(now / 80) % 2), true); }   // running
         else {
           const hop = Math.floor(now / 120) % 2 ? -2 : 0; drawRanger(cx - 10, by + hop, now, false, false);
           for (let i = 0; i < 3; i++) { const q = (p - .38 - i * .13) / .13; if (q < 0 || q > 1) continue;
-            bucket(Math.round(cx - 6), by - 10 + hop, false);
-            for (let j = 0; j < 6; j++) { const qq = Math.min(1, q + j * .05), wx0 = cx - 5 + 10 * qq, wy0 = by - 10 - Math.sin(qq * Math.PI) * 10 + qq * 8; P(wx, wx0, wy0, 2, 1, j % 2 ? '#5fb0ff' : '#bfe6ff'); }
+            bucket(Math.round(cx - 5), by - 10 + hop, false);
+            for (let j = 0; j < 12; j++) { const qq = q * 1.3 - j * .035; if (qq < 0 || qq > 1) continue; P(wx, cx - 4 + 8 * qq + (j % 3) - 1, by - 10 - Math.sin(qq * Math.PI) * 9 + qq * 9 + (j % 2), j < 4 ? 2 : 1, 1, j % 3 ? '#5fb0ff' : '#e4f8ff'); }
             if (q > .8 && rnd() < .6) particles.push({ x: cx + (rnd() - .5) * 6, y: by - 3, vx: (rnd() - .5) * 1.4, vy: -rnd() * 1.4, life: 20, max: 20, kind: 'water', s: 1 });
           }
         }
-        if (p > .78) { if (rnd() < .5) particles.push({ x: cx + (rnd() - .5) * 8, y: by - 4, vx: (rnd() - .5) * .3, vy: -.5, life: 40, max: 40, kind: 'smoke', s: 2 }); }
+        if (p > .78) { if (rnd() < .5) particles.push({ x: cx + (rnd() - .5) * 8, y: by - 4, vx: (rnd() - .5) * .3, vy: -.5, life: 46, max: 46, kind: 'smoke', s: 2, c: 1 }); }
         if (p > .5 && !e.sp) { e.sp = 1; floats.push({ text: pick(['Splash! Fire out.', 'Got it early!', 'Bucket brigade!']), x: cx, y: oy - 22, col: '#8fe0ff', life: 90 }); }
         if (p > .82 && !e.done) { e.done = 1; say(cx - 10, by - 18, pick(['Phew.', 'Drown, stir, feel. Done.', 'Too easy.'])); }
         break;
       }
       case 'crewact': if (!e.yl) { e.yl = 1; say(cx + 8, oy - 6, { lightning: 'Whoa, close one! Go!', human: 'Is that a campfire?!', arson: 'Someone lit that on purpose!', spot: 'Spot fire! Move!' }[e.react] || pick(['On it!', 'Smoke ahead, crew!', 'Tools up!'])); } cardPlayCrew(e, p, now, ox, oy, cx, by, true); break;
       case 'crewmove': {   // a stationed crew marches tile by tile toward the nearest fire, carrying its camp
-        const pts = (e.path || [e.from, [e.x, e.y]]).map(([x, y]) => [tileX(x), tileY(y)]), q = Math.min(1, p / .85), img = ART.person('#f2c230');
+        const pts = (e.path || [e.from, [e.x, e.y]]).map(([x, y]) => [tileX(x), tileY(y)]), q = Math.min(1, p / .85);
         const at = k => { const f = Math.max(0, Math.min(1, k)) * (pts.length - 1), i = Math.min(pts.length - 2, Math.floor(f)), r = f - i; return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * r, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * r]; };
         // dotted trail along the tiles they walked
         wx.strokeStyle = '#ffd23f'; wx.globalAlpha = .6; wx.setLineDash([2, 3]); wx.beginPath(); wx.moveTo(pts[0][0] + TW / 2, pts[0][1] + TH / 2 + 6);
         for (let k = 0; k <= 20; k++) { if (k / 20 > q) break; const [x, y] = at(k / 20); wx.lineTo(x + TW / 2, y + TH / 2 + 6); }
         wx.stroke(); wx.setLineDash([]); wx.globalAlpha = 1;
         for (let j = 0; j < 2; j++) {
-          const [px, py] = at(q - j * .06), x = px + 22 + j * 8, y = py + TH - 3;
-          wx.drawImage(img, Math.round(x), Math.round(y) - img.height + (q < 1 && Math.floor(now / 140 + j) % 2 ? -1 : 0)); P(wx, Math.round(x) + 2, Math.round(y) - 15, 5, 1, '#f4f4ee');
-          P(wx, Math.round(x) + 8, Math.round(y) - 13, 1, 10, '#8a5a2e');
-          if (j === 1) P(wx, Math.round(x) - 3, Math.round(y) - 11, 4, 5, '#d0641e');   // the folded tent on the back
-          if (q < 1 && Math.floor(now / 90 + j) % 3 === 0) P(wx, Math.round(x) + 1, Math.round(y) - 1, 2, 1, '#c8b890');   // dust from boots
+          const [px, py] = at(q - j * 12 / Math.max(TW, Math.hypot(pts[pts.length - 1][0] - pts[0][0], pts[pts.length - 1][1] - pts[0][1]))), x = px + 22 + (q >= 1 ? j * 9 : 0), y = py + TH - 3 + j;
+          const [nx0] = at(Math.min(1, q + .05)), left = nx0 < px - .5; if (q < 1) walker(x + 4, y, FF, now, left, j); else fig('stand', x + 4, y, FF, left);
+          const d = left ? -1 : 1; if (j === 1) { P(wx, x + 4 - d * 5 - 1, y - 10, 4, 6, '#d0641e'); P(wx, x + 4 - d * 5 - 1, y - 10, 4, 1, '#f08a3a'); } else { lineAt(x + 4 - d * 4, y - 12, x + 4 + d * 4, y - 7, '#8a5a2e'); P(wx, x + 4 + d * 4 - 1, y - 8, 3, 2, '#c8ccd0'); }   // the folded tent on one back, tools over the other's shoulder
+          if (q < 1 && Math.floor(now / 90 + j) % 3 === 0) particles.push({ x: x + 3, y: y - 1, vx: -.1, vy: -.12, life: 14, max: 14, kind: 'smoke', s: 1, c: 1 });   // dust from boots
         }
         if (q >= 1) { const tent = ART.tent(); wx.drawImage(tent, Math.round(ox + 11 - tent.width / 2), by - tent.height); }   // camp pitched on arrival
         if (!e.sp) { e.sp = 1; say(tcx(e.from[0]) + 8, tileY(e.from[1]) - 6, e.dist <= 1 ? 'Fire ahead! Tools out!' : pick(['Moving up!', 'Marching to the smoke!', 'On our way, keep the escape route open!'])); }
         break;
       }
-      case 'rankup': {   // a crew that survived another year gains experience
+      case 'rankup': {   // a crew that survived another year gains experience: new chevrons drop in over a small gold burst
+        const n = e.r || 0, g = clamp(p / .35, 0, 1);
+        if (e.up !== false) { glowAt(ox + 31, by - 12, 24, 18, '#ffd23f', .5 * Math.sin(Math.min(1, p / .8) * Math.PI)); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283 + p, d = 8 + g * 9; if (p < .7) sparkle(ox + 31 + Math.cos(a) * d, by - 14 + Math.sin(a) * d * .7, now, i, '#ffe88a'); } }
+        for (let i = 0; i < n; i++) chevron(ox + 31, by - 19 - i * 4 - (i === n - 1 ? Math.round((1 - g) ** 2 * 26) : 0));
+        for (let j = 0; j < 2; j++) if (Math.floor(now / 180 + j) % 2 && p < .8) P(wx, ox + 21 + j * 18, by - 13, 1, 4, '#f6d24a');   // arms up
         if (!e.sp) { e.sp = 1; floats.push({ text: T(e.up === false ? 'Crew survived the year: marches 1 tile further' : e.r === 2 ? 'Crew is now Veteran!' : 'Crew is now Experienced!'), x: cx, y: oy - 20, col: '#ffd23f', life: 110 }); sfx('click'); }
         break;
       }
       case 'crewout': {   // a lookout's radio warning: the crew walks out to a safety zone
-        const img = ART.person('#f2c230');
-        for (let j = 0; j < 2; j++) { const x = ox - 14 + Math.min(1, p / .6) * (14 + j * 10); wx.drawImage(img, Math.round(x), by - img.height + (Math.floor(now / 140 + j) % 2 ? -1 : 0)); P(wx, Math.round(x) + 2, by - 15, 5, 1, '#f4f4ee'); }
+        const q = Math.min(1, p / .65);
+        for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283; if ((i + Math.floor(now / 120)) % 3) P(wx, cx + 4 + Math.cos(a) * 21, by - 5 + Math.sin(a) * 9, 2, 1, '#8fd3ff'); }   // the safety zone
+        for (let j = 0; j < 2; j++) { const x = ox - 34 + q * 46 + j * 11, y = by - 1 + j * 2; if (q < 1) { walker(x, y, FF, now, false, j, 90); particles.length < 900 && rnd() < .2 && particles.push({ x: x - 3, y, vx: -.2, vy: -.15, life: 16, max: 16, kind: 'smoke', s: 1, c: 1 }); } else fig('stand', x, y, FF, true); if (j) drawWalkie(x + 6, y - 7, now, 2); }
         if (!e.sp) { e.sp = 1; floats.push({ text: 'Lookout warning: crew pulls back to safety', x: cx, y: oy - 18, col: '#8fd3ff', life: 110 }); }
         break;
       }
@@ -717,7 +945,7 @@ const RENDER = (() => {
         // deliberately quiet: the screen dims, the fire is the only light, a cairn appears. No jokes, no shake.
         const d = Math.min(1, p / .3);
         wx.globalAlpha = .7 * d * (p > .9 ? (1 - p) * 10 : 1); P(wx, 0, 0, WORLD_W, WORLD_H, '#05050a'); wx.globalAlpha = 1;
-        for (let i = 0; i < 5; i++) { const h = 14 + ((i * 7) % 9), img = ART.flame(h, Math.floor(now / 140 + i) % 4); wx.globalAlpha = .85; wx.drawImage(img, Math.round(ox - 4 + i * 10 - img.width / 2), by - h); wx.globalAlpha = 1; }
+        glowAt(cx, by - 8, 40, 26, '#ff4a14', .4 * d * (1 - p * .6)); wx.globalAlpha = .9; for (let i = 0; i < 6; i++) flameAt(ox - 4 + i * 9, by - (i % 2) * 3, (14 + ((i * 7) % 9)) * (1 - p * .75), now * .7, i); wx.globalAlpha = 1;
         if (p > .45) { const x = ox + 6, y = oy + TH - 4; wx.globalAlpha = Math.min(1, (p - .45) / .2); P(wx, x, y - 2, 7, 2, '#7a7a74'); P(wx, x + 1, y - 4, 5, 2, '#9a9a92'); P(wx, x + 2, y - 6, 3, 2, '#b4b4ac'); P(wx, x + 3, y - 12, 1, 6, '#6a4426'); P(wx, x + 4, y - 12, 2, 2, '#f4f4ee'); wx.globalAlpha = 1; }
         if (p > .2 && !e.sp) { e.sp = 1; floats.push({ text: 'A ground crew was lost', x: cx, y: oy - 26, col: '#f4f4ee', life: 200, big: 1, slow: 1 }); }
         break;
@@ -734,326 +962,424 @@ const RENDER = (() => {
 
   // ---------- card close-ups ----------
   function cardPlayCrew(e, p, now, ox, oy, cx, by, stationed) {
-    const walk = stationed ? 1 : Math.min(1, p / .3);
-    for (let j = 0; j < 2; j++) {
-      const img = ART.person('#f2c230'), x = ox - 20 + walk * (16 + j * 10) + (stationed ? 0 : 0);
-      wx.drawImage(img, Math.round(x), by - img.height + (walk < 1 && Math.floor(now / 120 + j) % 2 ? -1 : 0)); P(wx, Math.round(x) + 2, by - 15, 5, 1, e.hot ? '#e0322a' : '#f4f4ee');
-      const sw = walk >= 1 ? Math.floor(now / 160 + j) % 2 : 0;
-      P(wx, Math.round(x) + 8, by - 13 + sw * 2, 1, 10, '#8a5a2e'); P(wx, Math.round(x) + 7, by - 4 + sw * 2, 3, 2, '#b8bcc0');
-      if (walk >= 1 && rnd() < .25) particles.push({ x: x + 9, y: by - 2, vx: .6 + rnd() * .6, vy: -1 - rnd(), life: 18, max: 18, kind: 'spark', c: '#86603a' });
+    const walk = stationed ? 1 : Math.min(1, p / .3), o = e.hot ? HOT : FF, dug = clamp((p - .3) / .5, 0, 1);
+    if (e.f0) {   // the fire shrinks from its old strength to the new one, and never burns past the fireguard
+      const f = e.f0 + ((e.f1 ?? (e.f0 === 3 ? 2 : Math.max(0, e.f0 - 2))) - e.f0) * dug, hs = [6, 9, 7, 5];
+      glowAt(cx + 12, by - 5, 18, 14, '#ff5a14', .3 * f);
+      for (let i = 0; i < 4; i++) flameAt(cx + 6 + i * 4, by - 2 + (i % 2) * 2, f * hs[i] * .9, now, i);
+      if (rnd() < .25) particles.push({ x: cx + 12, y: by - 6 - f * 6, vx: 0, vy: -.4, life: 50, max: 50, kind: 'smoke', s: 2, c: dug > .5 ? 1 : 0 });
     }
-    if (e.f0) {   // the fire shrinks from its old strength to the new one
-      const f = e.f0 + ((e.f1 ?? (e.f0 === 3 ? 2 : Math.max(0, e.f0 - 2))) - e.f0) * Math.min(1, Math.max(0, (p - .3) / .5));
-      for (let i = 0; i < 3; i++) { const h = Math.round(f * (5 + i * 2)); if (h < 2) continue; const img = ART.flame(h, Math.floor(now / 100 + i) % 4); wx.drawImage(img, Math.round(cx + 4 + i * 5 - img.width / 2), by - h); }
+    const gx = cx + 2, gl = Math.round((TH - 3) * dug);   // fireguard: a strip of bare mineral soil dug between the crew and the fire
+    for (let j = 0; j < gl; j++) { const q = j / (TH - 3), w = 5 + Math.round(nz(0, j * 5, 40) * 2), x0 = gx + 3 - Math.round(Math.sin(q * Math.PI) * 8) + Math.round(nz(0, j * 3, 90) * 2); for (let i = 0; i < w; i++) { if ((i === 0 || i === w - 1) && nz(0, i * 40, j * 6) < .5) continue; P(wx, x0 + i, by + 2 - j, 1, 1, i === w - 1 ? '#4e3622' : nz(0, i * 9 + 30, j * 7) > .6 ? '#9a744a' : '#7a5632'); } }
+    if (stationed) { const tent = ART.tent(); wx.drawImage(tent, Math.round(ox - 1 - tent.width / 2), by - tent.height - 2); }
+    const n = e.hot && !stationed ? 3 : 2;
+    for (let j = 0; j < n; j++) {
+      const x = ox - 24 + walk * (28 + (j % 2) * 9 - (j > 1 ? 9 : 0)) - (1 - walk) * j * 8, y = by - 6 + (j % 2) * 7 + (j > 1 ? 4 : 0);
+      if (walk < 1) { walker(x, y, o, now, false, j); lineAt(x - 3, y - 11, x + 4, y - 7, '#8a5a2e'); P(wx, x + 4, y - 8, 3, 1, '#c8ccd0'); }
+      else digger(x, y, o, now, j, false, stationed ? 170 : 200);
     }
     if (p > .45 && !e.sp) { e.sp = 1; floats.push({ text: e.hot ? (e.f0 ? 'Hotshots cut a fireguard and stay on' : 'Hotshot crew stationed for good') : e.f0 ? (stationed ? 'Stationed crew attacks!' : 'Crew digs a fireguard') : 'Crew stationed for good', x: cx, y: oy - 16, col: '#ffd23f', life: 90 }); }
   }
-  // the water bomber's run: comes in, skims the nearest lake to scoop, climbs, drops on the fire and leaves
-  function drawPlane(x, y, dir, scoop) {
-    const X = (a, w) => dir > 0 ? x + a : x - a - w;
-    P(wx, X(0, 22), y, 22, 5, '#ffd23f'); P(wx, X(0, 22), y + 4, 22, 1, '#c99a20');   // fuselage, belly
-    P(wx, X(9, 5), y - 1, 5, 2, '#f0c030'); P(wx, X(6, 12), y - 2, 12, 1, '#e8b422');  // high wing
-    P(wx, X(-1, 3), y - 4, 3, 5, '#e8b422');                                            // tail fin
-    P(wx, X(17, 3), y + 1, 3, 2, '#3a5a7a');                                            // cockpit
-    P(wx, X(8, 1), y - 3, 1, 2, '#3a3a3a'); P(wx, X(14, 1), y - 3, 1, 2, '#3a3a3a');    // engines
-    P(wx, X(3, 2), y + 1, 2, 1, '#b23a3a'); P(wx, X(12, 3), y + 2, 3, 1, '#b23a3a');    // red stripe
-    if (scoop) for (let i = 0; i < 4; i++) P(wx, X(-2 - i * 3 - rnd() * 3, 2), y + 5 - rnd() * 4, 2, 1, rnd() < .5 ? '#ffffff' : '#bfe6ff');
+  // ---------- aircraft ----------
+  function blitDir(img, x, y, dir) { x = Math.round(x); y = Math.round(y); if (dir > 0) wx.drawImage(img, x, y); else { wx.save(); wx.translate(x + img.width, y); wx.scale(-1, 1); wx.drawImage(img, 0, 0); wx.restore(); } }
+  function prop(x, y, h, now, ph = 0) { const s = Math.floor(now / 35 + ph) % 3; if (s === 0) P(wx, x, y, 1, h, '#e8e8e0'); else if (s === 1) P(wx, x, y + 1, 1, h - 2, '#a8a89e'); else { P(wx, x, y, 1, 2, '#c8c8c0'); P(wx, x, y + h - 2, 1, 2, '#c8c8c0'); } }
+  // x, y = top left of the aircraft
+  function drawPlane(x, y, dir, scoop) {   // yellow amphibious water bomber
+    const now = performance.now(), X = (a, w) => dir > 0 ? x + a : x + 26 - a - w;
+    blitDir(CARDART.sprite('scooper'), x, y, dir); prop(X(18, 1), y, 7, now);
+    if (Math.floor(now / 500) % 2) P(wx, X(3, 1), y - 1, 1, 1, '#ff5a4a');   // beacon on the tail
+    if (scoop) for (let i = 0; i < 16; i++) { const b = rnd() * 22; P(wx, X(6 - b, 1), y + 11 - Math.sin(Math.min(1, b / 14) * Math.PI) * 6 * rnd(), 1 + (rnd() < .4), 1, rnd() < .55 ? '#ffffff' : '#a8dcf4'); }   // rooster tail behind the hull
   }
-  function bomberRun(e, p, now) {
+  function drawTanker(x, y, dir) { const now = performance.now(), X = a => dir > 0 ? x + a : x + 32 - a; blitDir(CARDART.sprite('tanker'), x, y, dir); prop(X(16), y + 5, 7, now); prop(X(21), y + 5, 7, now, 1); if (Math.floor(now / 500) % 2) P(wx, X(1), y - 1, 1, 1, '#ff5a4a'); }
+  const SPOTTER = ['aa..............', 'aab.............', 'aabb...cggc.....', 'awwwwwwwggGww...', 'rrrrrrrrrrrrrrk.', '.WWWWWWWWWWWWWk.', '...WWsssssWW....', '......s..s......'];
+  const spotters = {};
+  function drawSpotter(x, y, dir, orange) {   // small high-wing spotter plane
+    const key = +!!orange; if (!spotters[key]) { const [c, cx] = mk(16, 8), pal = orange ? { a: '#ff9a3a', b: '#c8641a', w: '#ffb45a', W: '#d8741e', r: '#ffffff', c: '#e8a050', g: '#8cc4e0', G: '#2e4a66', k: '#3a3a3a', s: '#8a4a14' } : { a: '#4a90d0', b: '#2f66a0', w: '#fbfaf4', W: '#c8ccd0', r: '#3b7fc4', c: '#e4e4de', g: '#8cc4e0', G: '#2e4a66', k: '#3a3a3a', s: '#8a9298' }; SPOTTER.forEach((r, j) => [...r].forEach((ch, i) => { if (pal[ch]) P(cx, i, j, 1, 1, pal[ch]); })); P(cx, 5, 2, 7, 1, pal.w); spotters[key] = c; }
+    blitDir(spotters[key], x, y, dir); prop(dir > 0 ? x + 15 : x, y + 2, 5, performance.now());
+  }
+  // a falling curtain of liquid behind and below an aircraft: dense and wavy near the tanks, breaking into drops lower down
+  function curtain(x, top, bottom, dir, cols, now, spread = 16) {
+    const n = bottom - top; if (n < 2) return;
+    for (let y = 0; y < n; y++) {
+      const t = y / n, w = 4 + t * spread, x0 = x - dir * (t * t * 14) - w / 2, d = Math.max(1, Math.round(w * (1.05 - t * .55)));
+      for (let i = 0; i < d; i++) { const q = nz(0, Math.round(i * 7 + now * .02), Math.round(y * 3 - now * .16) + 4800); if (q < .28 + t * .16) continue; P(wx, x0 + (i / d) * w + (q - .5) * 3, top + y, 1, t > .5 ? 2 : 1, cols[q > .66 ? 2 : q > .48 ? 1 : 0]); }
+    }
+  }
+  const WATERC = ['#3f8fd0', '#8fd0f4', '#f0fbff'], REDC = ['#8e2626', '#c83c34', '#f08070'], FOAMC = ['#b8d0dc', '#e4f0f4', '#ffffff'];
+  function mist(x, y, w, n, c = 1) { for (let i = 0; i < n; i++) particles.push({ x: x + (rnd() - .5) * w, y: y - rnd() * 13, vx: (rnd() - .5) * .5, vy: -.15 - rnd() * .35, life: 36 + rnd() * 24, max: 60, kind: 'smoke', s: 3, c }); }
+  const nearLake = e => { const L = S.grid.filter(t => t.type === 'water').sort((a, b) => Math.hypot((a.x - e.x) * TW, (a.y - e.y) * TH) - Math.hypot((b.x - e.x) * TW, (b.y - e.y) * TH))[0]; return L ? [tcx(L.x), tcy(L.y)] : null; };
+  // fires in the area, shown with their old strength until the drop (cut: 0..1 how far they have been knocked down)
+  function oldFires(e, now, cut) { (e.area || [[e.x, e.y]]).forEach(([ax, ay], i) => { const f = (e.before || [e.f0])[i], t = tile(ax, ay), left = 1 - cut; if (f > 0 && left > .05 && t) { if (t.fire > 0 && veil.has(ax + ',' + ay) === false && cut > 0) return; fireOn(t, f, now, left); } }); }
+  // the water bomber's run: comes in, skims the nearest lake to scoop, climbs, drops on the fire and leaves
+  function bomberRun(e, p, now, dropText = 'Water drop!') {
     if (!e.path) {   // plan the flight once
-      const T = [tcx(e.x), tcy(e.y)], lakes = S.grid.filter(t => t.type === 'water');
-      const L = lakes.length ? lakes.sort((a, b) => Math.hypot(tcx(a.x) - T[0], tcy(a.y) - T[1]) - Math.hypot(tcx(b.x) - T[0], tcy(b.y) - T[1]))[0] : null;
-      const Lp = L ? [tcx(L.x), tcy(L.y)] : [T[0] - 160, T[1]];
-      const dir = T[0] >= Lp[0] ? 1 : -1;
+      const T = [tcx(e.x), tcy(e.y)], L = nearLake(e), Lp = L || [T[0] - 160, T[1]], dir = T[0] >= Lp[0] ? 1 : -1;
       e.path = { T, L: Lp, lake: !!L, dir, start: [Lp[0] - dir * 220, Lp[1] - 70], end: [T[0] + dir * 260, T[1] - 80] };
     }
     const { T, L, lake, dir, start, end } = e.path, lerp = (a, b, q) => a + (b - a) * q, ease = q => q * q * (3 - 2 * q);
     let x, y, alt, phase;
-    if (p < .3) { const q = ease(p / .3); x = lerp(start[0], L[0] - dir * 24, q); y = lerp(start[1], L[1], q); alt = lerp(60, 2, q); phase = 'in'; }
-    else if (p < .45) { const q = (p - .3) / .15; x = lerp(L[0] - dir * 24, L[0] + dir * 24, q); y = L[1]; alt = 2; phase = lake ? 'scoop' : 'in'; }
-    else if (p < .78) { const q = ease((p - .45) / .33); x = lerp(L[0] + dir * 24, T[0] - dir * 12, q); y = lerp(L[1], T[1], q); alt = 2 + Math.sin(q * Math.PI) * 40 + q * 20; phase = 'cruise'; }
-    else if (p < .88) { const q = (p - .78) / .1; x = lerp(T[0] - dir * 12, T[0] + dir * 20, q); y = T[1]; alt = 22; phase = 'drop'; }
-    else { const q = (p - .88) / .12; x = lerp(T[0] + dir * 20, end[0], q); y = lerp(T[1], end[1], q); alt = 22 + q * 40; phase = 'out'; }
-    // fires keep burning until the drop lands
-    if (p < .84) e.area.forEach(([ax, ay], i) => { const f = (e.before || [])[i]; if (f > 0) for (let j = 0; j < 3; j++) { const h = Math.round(f * (4 + j * 2)); const img = ART.flame(h, Math.floor(now / 100 + j + i) % 4); wx.drawImage(img, Math.round(tileX(ax) + 8 + j * 10 - img.width / 2), tileY(ay) + TH - 3 - h); } });
-    if (phase === 'scoop') { if (!e.sc) { e.sc = 1; sfx('splash'); floats.push({ text: 'Scooping water from the lake', x: L[0], y: L[1] - 30, col: '#8fe0ff', life: 110 }); } if (rnd() < .8) particles.push({ x: x - dir * 4, y: y + 2, vx: -dir * (.5 + rnd()), vy: -rnd() * 1.2, life: 22, max: 22, kind: 'water', s: 1 }); }
-    if (phase === 'drop') { for (let i = 0; i < 10; i++) P(wx, x - dir * (rnd() * 20), y - alt + 6 + rnd() * (alt - 4), 1, 3, rnd() < .5 ? '#bfe6ff' : '#5fb0ff'); if (!e.dr) { e.dr = 1; sfx('splash'); floats.push({ text: 'Water drop!', x: T[0], y: T[1] - 40, col: '#8fe0ff', life: 100 }); } }
-    if (p > .84 && !e.bu) { e.bu = 1; burst(e); for (const [ax, ay] of e.area) for (let i = 0; i < 4; i++) particles.push({ x: tileX(ax) + rnd() * TW, y: tileY(ay) + TH - 6, vx: (rnd() - .5) * .3, vy: -.4, life: 50, max: 50, kind: 'smoke', s: 3 }); }
+    if (p < .3) { const q = ease(p / .3); x = lerp(start[0], L[0] - dir * 12, q); y = lerp(start[1], L[1], q); alt = lerp(60, 1, q); phase = 'in'; }
+    else if (p < .45) { const q = (p - .3) / .15; x = lerp(L[0] - dir * 12, L[0] + dir * 12, q); y = L[1]; alt = 1; phase = lake ? 'scoop' : 'in'; }
+    else if (p < .78) { const q = ease((p - .45) / .33); x = lerp(L[0] + dir * 12, T[0] - dir * 12, q); y = lerp(L[1], T[1], q); alt = 1 + Math.sin(q * Math.PI) * 40 + q * 27; phase = 'cruise'; }
+    else if (p < .88) { const q = (p - .78) / .1; x = lerp(T[0] - dir * 12, T[0] + dir * 20, q); y = T[1]; alt = 28; phase = 'drop'; }
+    else { const q = (p - .88) / .12; x = lerp(T[0] + dir * 20, end[0], q); y = lerp(T[1], end[1], q); alt = 28 + q * 40; phase = 'out'; }
+    if (p < .9) oldFires(e, now, Math.max(0, (p - .83) / .07));   // fires keep burning until the drop lands
+    if (phase === 'scoop') { if (!e.sc) { e.sc = 1; sfx('splash'); floats.push({ text: 'Scooping water from the lake', x: L[0], y: L[1] - 30, col: '#8fe0ff', life: 110 }); } if (rnd() < .8) particles.push({ x: x - dir * 8, y: y + 2, vx: -dir * (.5 + rnd()), vy: -rnd() * 1.2, life: 22, max: 22, kind: 'water', s: 1 }); }
+    const py = y - alt - 9;
+    if (phase === 'drop' || (phase === 'out' && p < .91)) { const q = Math.min(1, (p - .78) / .05); curtain(x - dir * 3, py + 11, py + 11 + (T[1] + 8 - py - 11) * q, dir, WATERC, now, 30); if (!e.dr) { e.dr = 1; sfx('splash'); floats.push({ text: dropText, x: T[0], y: T[1] - 40, col: '#8fe0ff', life: 100 }); } if (p > .82 && rnd() < .8) mist(T[0], T[1] + 8, 44, 1); }
+    if (p > .84 && !e.bu) { e.bu = 1; for (const [ax, ay] of e.area || [[e.x, e.y]]) { mist(tcx(ax), tcy(ay) + 8, TW * .8, 6); for (let i = 0; i < 8; i++) particles.push({ x: tcx(ax) + (rnd() - .5) * TW, y: tcy(ay) + 8, vx: (rnd() - .5) * 1.6, vy: -rnd() * 1.6, life: 24, max: 24, kind: 'water', s: 1 }); } }
     if (!e.snd) { e.snd = 1; sfx('plane'); }
-    // shadow on the ground, then the aircraft
-    wx.globalAlpha = .25; P(wx, x - (dir > 0 ? 0 : 22), y + 4, 22, 2, '#000'); wx.globalAlpha = 1;
-    drawPlane(Math.round(x), Math.round(y - alt - 4), dir, phase === 'scoop');
+    if (phase !== 'scoop') { const w = Math.max(8, 26 - alt * .2); wx.globalAlpha = .28 - Math.min(.14, alt * .002); P(wx, x - w / 2, y + 4, w, 2, '#000'); P(wx, x - w * .12, y + 2, w * .3, 6, '#000'); wx.globalAlpha = 1; }   // shadow on the ground, then the aircraft
+    drawPlane(Math.round(x - 13), Math.round(py), dir, phase === 'scoop');
     camT.x = x; camT.y = y - 20; camT.z = Math.max(user.z, 2);
   }
-
+  // the air tanker flies low along the line and lays red retardant, which stays on the ground
+  const tankerX = (e, p) => { const xs = e.area.map(a => a[0]), x0 = tileX(Math.min(...xs)) - 6, x1 = tileX(Math.max(...xs) + 1) + 6; return x0 - 90 + (p * 1.5 - .2) * (x1 - x0 + 180); };
+  function tankerRun(e, p, now) {
+    const xs = e.area.map(a => a[0]), x0 = tileX(Math.min(...xs)) - 6, x1 = tileX(Math.max(...xs) + 1) + 6, y = tcy(e.y), x = tankerX(e, p), top = y - 46;
+    wx.globalAlpha = .2; P(wx, x, y + 6, 30, 2, '#000'); wx.globalAlpha = 1;
+    if (x > x0 - 6 && x < x1 + 14) { for (let i = 0; i < 3; i++) curtain(x + 8 - i * 7, top + 10, y + 8 - i * 2, 1, REDC, now + i * 300, 14); if (rnd() < .5) particles.push({ x: x - 6, y: y + 4, vx: (rnd() - .5) * .4, vy: -.2, life: 16, max: 16, kind: 'spark', c: '#d85048' }); }
+    drawTanker(Math.round(x), Math.round(top), 1);
+    if (!e.snd) { e.snd = 1; sfx('plane'); }
+  }
   // the helitack run: a helicopter with a bucket on a long line flies to the nearest lake, dips the bucket so it
   // visibly fills, carries it over the fire and opens it
-  function drawHeli(x, y, dir, now) {
+  function drawHeli(x, y, dir, now) {   // x = centre of the cabin
     const X = (a, w) => dir > 0 ? x + a : x - a - w;
-    P(wx, X(4, 12), y, 12, 6, '#e0322a'); P(wx, X(12, 4), y + 1, 4, 3, '#bfe6ff');       // body, bubble window
-    P(wx, X(-10, 14), y + 2, 14, 2, '#c0302a'); P(wx, X(-11, 2), y - 1, 2, 4, '#c0302a');   // tail boom and fin
-    P(wx, X(5, 10), y + 7, 10, 1, '#3a3a3a');                                               // skids
-    P(wx, X(9, 1), y - 2, 1, 2, '#3a3a3a');
-    const r = Math.floor(now / 40) % 2; P(wx, X(r ? -4 : 2, r ? 26 : 14), y - 3, r ? 26 : 14, 1, '#d8d8d8');   // spinning rotor
-    if (Math.floor(now / 60) % 2) P(wx, X(-12, 1), y - 2, 1, 5, '#d8d8d8');
+    P(wx, X(-19, 14), y + 2, 14, 2, '#d8322a'); P(wx, X(-19, 14), y + 3, 14, 1, '#9a2220'); P(wx, X(-21, 3), y - 2, 3, 6, '#d8322a'); P(wx, X(-21, 3), y - 2, 1, 6, '#f4f4ee');   // tail boom and fin
+    P(wx, X(-6, 13), y, 13, 7, '#e0382e'); P(wx, X(-5, 11), y, 11, 1, '#f4766a'); P(wx, X(-6, 13), y + 4, 13, 1, '#f4f4ee'); P(wx, X(-5, 11), y + 6, 11, 1, '#9a2220');            // body with a white stripe
+    P(wx, X(3, 5), y + 1, 5, 4, '#7ab8d8'); P(wx, X(3, 5), y + 1, 5, 1, '#d4f0fc'); P(wx, X(5, 1), y + 1, 1, 4, '#9a2220'); P(wx, X(-3, 3), y + 1, 3, 2, '#7ab8d8');               // windows
+    P(wx, X(-7, 15), y + 9, 15, 1, '#4a4a4a'); P(wx, X(-4, 1), y + 7, 1, 2, '#4a4a4a'); P(wx, X(4, 1), y + 7, 1, 2, '#4a4a4a'); P(wx, X(8, 1), y + 8, 1, 1, '#4a4a4a');          // skids
+    P(wx, X(-1, 2), y - 2, 2, 2, '#5a5a5a');
+    const r = Math.floor(now / 38) % 4, w = [32, 22, 10, 22][r]; P(wx, x - w / 2, y - 3, w, 1, r === 2 ? '#8a9098' : '#dfe4e8'); wx.globalAlpha = .25; P(wx, x - 16, y - 3, 32, 1, '#ffffff'); wx.globalAlpha = 1;   // main rotor
+    const s = Math.floor(now / 45) % 2; if (s) P(wx, X(-20, 1), y - 4, 1, 9, '#dfe4e8'); else P(wx, X(-23, 7), y + 1, 7, 1, '#dfe4e8');   // tail rotor
   }
   function drawHeliBucket(x, y, fill, tip) {   // an orange collapsible bucket; fill 0..1 shows the water level
     x = Math.round(x); y = Math.round(y);
-    P(wx, x - 4, y, 9, 7, '#f08a24'); P(wx, x - 4, y, 9, 1, '#c86a14'); P(wx, x - 3, y + 7, 7, 1, '#c86a14');
-    const h = Math.round(fill * 5); if (h > 0 && !tip) P(wx, x - 3, y + 6 - h, 7, h, '#5fb0ff');
-    if (h > 0 && !tip) P(wx, x - 3, y + 6 - h, 7, 1, '#bfe6ff');
+    lineAt(x, y - 4, x - 4, y, '#3a3a3a'); lineAt(x, y - 4, x + 4, y, '#3a3a3a');
+    P(wx, x - 4, y, 9, 6, '#f08a24'); P(wx, x - 4, y, 3, 6, '#ffaa4a'); P(wx, x + 3, y, 2, 6, '#c86a14'); P(wx, x - 3, y + 6, 7, 1, '#c86a14'); P(wx, x - 4, y, 9, 1, '#8a4a10');
+    const h = Math.round(fill * 5); if (h > 0 && !tip) { P(wx, x - 3, y + 6 - h, 7, h, '#5fb0ff'); P(wx, x - 3, y + 6 - h, 7, 1, '#d4f0ff'); }
   }
   function heliRun(e, p, now) {
     if (!e.path) {
-      const T = [tcx(e.x), tcy(e.y)], lakes = S.grid.filter(t => t.type === 'water');
-      const L = lakes.length ? lakes.sort((a, b) => Math.hypot(tcx(a.x) - T[0], tcy(a.y) - T[1]) - Math.hypot(tcx(b.x) - T[0], tcy(b.y) - T[1]))[0] : null;
-      const Lp = L ? [tcx(L.x), tcy(L.y)] : [T[0] - 120, T[1]], dir = T[0] >= Lp[0] ? 1 : -1;
+      const T = [tcx(e.x), tcy(e.y)], Lp = nearLake(e) || [T[0] - 120, T[1]], dir = T[0] >= Lp[0] ? 1 : -1;
       e.path = { T, L: Lp, dir, start: [Lp[0] - dir * 160, Lp[1] - 80], end: [T[0] + dir * 200, T[1] - 90] };
     }
     const { T, L, dir, start, end } = e.path, lerp = (a, b, q) => a + (b - a) * q, ease = q => q * q * (3 - 2 * q);
-    let x, y, alt, line = 26, fill = 0, tip = false;
+    let x, y, alt, line = 17, fill = 0, tip = false;
     if (p < .22) { const q = ease(p / .22); x = lerp(start[0], L[0], q); y = lerp(start[1], L[1], q); alt = lerp(70, 40, q); }
-    else if (p < .5) { const q = (p - .22) / .28; x = L[0] + Math.sin(now / 300) * 1.5; y = L[1]; alt = 40; line = 26 + Math.sin(Math.min(1, q * 1.4) * Math.PI) * 10; fill = Math.min(1, Math.max(0, (q - .25) / .45));
+    else if (p < .5) { const q = (p - .22) / .28; x = L[0] + Math.sin(now / 300) * 1.5; y = L[1]; alt = 40; line = 17 + Math.sin(Math.min(1, q * 1.4) * Math.PI) * 18; fill = Math.min(1, Math.max(0, (q - .25) / .45));
       if (q > .25 && q < .7 && rnd() < .6) particles.push({ x: x + (rnd() - .5) * 10, y: y - 2, vx: (rnd() - .5) * .8, vy: -rnd() * 1.2, life: 18, max: 18, kind: 'water', s: 1 });
       if (q > .3 && !e.sc) { e.sc = 1; sfx('splash'); floats.push({ text: 'Filling the bucket at the lake', x: L[0], y: L[1] - 40, col: '#8fe0ff', life: 110 }); } }
     else if (p < .78) { const q = ease((p - .5) / .28); x = lerp(L[0], T[0], q); y = lerp(L[1], T[1], q); alt = 40 + Math.sin(q * Math.PI) * 14; fill = 1;
       if (rnd() < .3) particles.push({ x: x, y: y - alt + line + 8, vx: 0, vy: .6, life: 14, max: 14, kind: 'water', s: 1 }); }
     else if (p < .9) { x = T[0]; y = T[1]; alt = 40; tip = true; fill = 1 - (p - .78) / .12;
-      for (let i = 0; i < 8; i++) P(wx, x - 4 + rnd() * 9, y - alt + line + 8 + rnd() * (alt - line - 8), 1, 3, rnd() < .5 ? '#bfe6ff' : '#5fb0ff');
+      curtain(x, y - alt + line + 14, T[1] + 8, dir, WATERC, now, 12); if (rnd() < .6) mist(T[0], T[1] + 8, 26, 1);
       if (!e.dr) { e.dr = 1; sfx('splash'); floats.push({ text: 'Bucket drop!', x: T[0], y: T[1] - 50, col: '#8fe0ff', life: 100 }); } }
     else { const q = ease((p - .9) / .1); x = lerp(T[0], end[0], q); y = lerp(T[1], end[1], q); alt = 40 + q * 30; }
-    if (p < .86 && e.f0) for (let j = 0; j < 3; j++) { const h = Math.round(e.f0 * (4 + j * 2)), img = ART.flame(h, Math.floor(now / 100 + j) % 4); wx.drawImage(img, Math.round(T[0] - 10 + j * 8 - img.width / 2), T[1] + TH / 2 - 3 - h); }
-    if (p > .86 && !e.bu) { e.bu = 1; for (let i = 0; i < 5; i++) particles.push({ x: T[0] - 10 + rnd() * 20, y: T[1] + 6, vx: (rnd() - .5) * .3, vy: -.4, life: 50, max: 50, kind: 'smoke', s: 3 }); }
+    if (p < .92) oldFires(e, now, Math.max(0, (p - .82) / .09));
+    if (p > .86 && !e.bu) { e.bu = 1; mist(T[0], T[1] + 8, 26, 6); }
     if (!e.snd) { e.snd = 1; sfx('plane'); }
-    const hy = Math.round(y - alt);
-    wx.globalAlpha = .25; P(wx, Math.round(x) - 8, Math.round(y) + 4, 16, 2, '#000'); wx.globalAlpha = 1;
-    P(wx, Math.round(x), hy + 8, 1, Math.round(line), '#3a3a3a');   // the long line
-    drawHeliBucket(x, hy + 8 + line, fill, tip);
-    drawHeli(Math.round(x) - (dir > 0 ? 8 : -8) * 0 - 8, hy, dir, now);
+    const hy = Math.round(y - alt), sway = Math.round(Math.sin(now / 420) * 2) - (p > .5 && p < .78 ? dir * 4 : 0);   // the bucket trails behind in forward flight
+    wx.globalAlpha = .25; P(wx, Math.round(x) - 8, Math.round(y) + 6, 16, 2, '#000'); P(wx, Math.round(x) - 14 - (dir < 0 ? -20 : 0), Math.round(y) + 6, 8, 1, '#000'); wx.globalAlpha = 1;
+    lineAt(x, hy + 9, x + sway, hy + 8 + line - 3, '#3a3a3a');   // the long line
+    drawHeliBucket(x + sway, hy + 9 + line, fill, tip);
+    if (p > .22 && p < .5) for (let i = 0; i < 3; i++) { const q = (now / 900 + i / 3) % 1; wx.globalAlpha = 1 - q; for (let a = 0; a < 6.28; a += .35) P(wx, x + Math.cos(a) * (6 + q * 13), y + 5 + Math.sin(a) * (2 + q * 5), 2, 1, '#c4ecff'); wx.globalAlpha = 1; }   // rotor wash on the water
+    drawHeli(Math.round(x), hy, dir, now);
     camT.x = x; camT.y = y - 24; camT.z = Math.max(user.z, 2.2);
   }
+  function drawTruck(x, by, kind, now, moving) {   // fire engine for the volunteers, crew carrier for mutual aid; drives to the right
+    const red = kind === 'volunteer', [l, m, d] = red ? ['#e8584a', '#c8302a', '#8e1e1c'] : ['#8ab46a', '#5f8a48', '#3f6230'], b = moving && Math.floor(now / 90) % 2 ? 1 : 0, y = by - 14 - b;
+    shadowAt(x + 15, by, 30);
+    P(wx, x, y + 3, 20, 8, m); P(wx, x, y + 3, 20, 1, l); P(wx, x, y + 10, 20, 1, d);
+    if (red) { P(wx, x + 1, y, 18, 1, '#e8e8e0'); P(wx, x + 1, y + 2, 18, 1, '#a8a8a0'); for (let i = 2; i < 19; i += 3) P(wx, x + i, y + 1, 1, 1, '#c8c8c0'); P(wx, x + 2, y + 5, 5, 4, '#d8dcdc'); P(wx, x + 9, y + 5, 4, 4, '#8e1e1c'); P(wx, x + 15, y + 5, 3, 3, '#d8dcdc'); P(wx, x, y + 9, 20, 1, '#f4f0e0'); }
+    else { for (let i = 0; i < 4; i++) { P(wx, x + 2 + i * 4, y + 4, 3, 3, '#7ab8d8'); P(wx, x + 2 + i * 4, y + 4, 3, 1, '#d4f0fc'); } P(wx, x, y + 8, 20, 1, '#f2c230'); }
+    P(wx, x + 20, y + 1, 7, 10, m); P(wx, x + 20, y + 1, 7, 1, l); P(wx, x + 27, y + 6, 2, 5, m); P(wx, x + 22, y + 3, 5, 3, '#7ab8d8'); P(wx, x + 22, y + 3, 5, 1, '#d4f0fc'); P(wx, x + 20, y + 10, 9, 1, d); P(wx, x + 28, y + 7, 1, 2, '#fff2b0');
+    for (const wxx of [3, 21]) { P(wx, x + wxx, by - 4, 5, 4, '#262424'); P(wx, x + wxx + 1, by - 5, 3, 1, '#262424'); P(wx, x + wxx + 2, by - 3, 1, 1, '#a8a8a0'); }
+    const on = Math.floor(now / 160) % 2; P(wx, x + 21, y - 1, 2, 2, on ? '#ff4a3a' : '#7a2420'); P(wx, x + 24, y - 1, 2, 2, on ? '#24487a' : '#5fb0ff'); if (on) glowAt(x + 22, y, 9, 6, '#ff3a2a', .5);
+    if (moving && rnd() < .5) particles.push({ x: x - 1, y: by - 1, vx: -.4, vy: -.15, life: 24, max: 24, kind: 'smoke', s: 1.5, c: 1 });
+  }
+  function drawDozer(x, by, now) {   // pushes to the right
+    const j = Math.floor(now / 80) % 2, img = CARDART.sprite('dozer', undefined, true); shadowAt(x + 10, by, 20); wx.drawImage(img, Math.round(x), by - 11 - j);
+    for (let i = 0; i < 5; i++) P(wx, x + 2 + (i * 3 + Math.floor(now / 90)) % 14, by - 2, 1, 1, '#7a7472');   // moving track plates
+    if (rnd() < .3) particles.push({ x: x + 3, y: by - 13, vx: -.1, vy: -.4, life: 22, max: 22, kind: 'smoke', s: 1.5, c: 2 });
+  }
+  // a low surface fire creeping over the floor of a tile behind a slanting front; q: 0..1 how far it has come
+  function creep(ax, ay, q, now, hmax = 7) {
+    const ox = tileX(ax), oy = tileY(ay), front = -8 + q * (TW + 18);
+    const n = 7; for (let i = 0; i < n; i++) { const y = 4 + i / (n - 1) * (TH - 5), x = front - (y - TH / 2) * .4 + (nz(1, ox + 60 + i * 9, oy + 33) - .5) * 10; if (x > 1 && x < TW - 1 && q < .99) { if (i % 3 === 0) glowAt(ox + x, oy + y - 2, 9, 7, '#ff6a14', .45); flameAt(ox + x, oy + y + 1, hmax * (.6 + nz(0, i * 17, oy) * .6), now, i); } }
+    if (q > 0 && q < 1 && rnd() < .3) particles.push({ x: ox + clamp(front, 2, TW - 2), y: oy + rnd() * TH - 4, vx: .05, vy: -.35, life: 70, max: 70, kind: 'smoke', s: 2.5, c: 1 });
+    return ox + front;
+  }
+  function person2(i, x, by, now, flip, move) { const o = FOLK[i % FOLK.length]; if (move) walker(x, by, o, now, flip, i); else fig('stand', x, by, o, flip); }
   function cardPlay(e, p, now, ox, oy, cx, by) {
     if (e.k === 'bomber') { bomberRun(e, p, now); return; }
+    if (e.k === 'scoop2') { bomberRun(e, p, now, 'Second scoop and drop'); return; }
     if (e.k === 'heli') { heliRun(e, p, now); return; }
+    const raw = p, inOut = Math.min(1, raw / .08, (1 - raw) / .02);   // for things that fade in and out with the scene
     p = Math.max(0, Math.min(1, (p - .12) / .7));   // start once the camera has arrived, hold the end so it can be seen
-    if (p > .5 && !e.bu) { e.bu = 1; burst(e); }
+    if (p > .5 && !e.bu) { e.bu = 1; if (e.area && ['aspen', 'smart'].includes(e.k)) burst(e); }
     const k = e.k, say = (text, col = '#f4f4ee') => { if (p > .35 && !e.sp) { e.sp = 1; floats.push({ text, x: cx, y: oy - 18, col, life: 90 }); } };
     const area = (e.area || []).map(([x, y]) => [tileX(x), tileY(y)]);
     switch (k) {
       case 'crew': cardPlayCrew(e, p, now, ox, oy, cx, by, false); if (p > .95) veil.delete(e.x + ',' + e.y); break;
       case 'patrol': {
-        const g = Math.min(1, p / .6);   // the 3x3 beat is paced out, then the ranger takes up the walk
-        wx.strokeStyle = '#7fe08a'; wx.setLineDash([2, 3]); const L = TW * 3, H3 = TH * 3, x0 = tileX(e.x - 1), y0 = tileY(e.y - 1);
-        wx.beginPath(); const per = 2 * (L + H3) * g; let left = per; const seg = [[L, 0], [0, H3], [-L, 0], [0, -H3]]; let px = x0 + .5, py = y0 + .5; wx.moveTo(px, py);
-        for (const [dx, dy] of seg) { const len = Math.abs(dx + dy), u = Math.min(1, left / len); px += dx * u; py += dy * u; wx.lineTo(px, py); left -= len; if (left <= 0) break; }
-        wx.stroke(); wx.setLineDash([]);
-        drawRanger(x0 + (px - x0) , py + 6, now, false);
+        const g = Math.min(1, p / .8);   // the 3x3 beat is paced out, then the ranger takes up the walk
+        const L = TW * 3 - 6, H3 = TH * 3 - 6, x0 = tileX(e.x - 1) + 3, y0 = tileY(e.y - 1) + 3, per = 2 * (L + H3), at = d => d < L ? [x0 + d, y0, 0] : d < L + H3 ? [x0 + L, y0 + d - L, 0] : d < 2 * L + H3 ? [x0 + L - (d - L - H3), y0 + H3, 1] : [x0, y0 + H3 - (d - 2 * L - H3), 1];
+        for (let d = 0; d < per * g; d += 5) { const [x, y] = at(d), age = per * g - d; P(wx, x + (Math.floor(d / 5) % 2 ? 1 : -1) * (y === y0 || y === y0 + H3 ? 0 : 1), y + (y === y0 || y === y0 + H3 ? (Math.floor(d / 5) % 2 ? 1 : -1) : 0), 2, 1, age < 12 ? '#ffffff' : '#8fe89a'); }   // footprints
+        const [px, py, fl] = at(per * g * .999); drawRanger(px, py, now, !!fl);
+        if (p > .85) sparkle(px + 6, py - 12, now, 0, '#8fe89a');
         say('Patrol on duty for good', '#7fe08a'); break;
       }
-      case 'bomber': {
-        if (p > .35 && p < .75) for (const [ax, ay] of area) for (let i = 0; i < 6; i++) P(wx, ax + rnd() * TW, ay - 20 + rnd() * (TH + 16), 1, 4, rnd() < .5 ? '#bfe6ff' : '#5fb0ff');
-        say('Water drop!', '#8fe0ff'); break;
-      }
-      case 'retard': {
-        if (p > .3 && p < .7) for (const [ax, ay] of area) for (let i = 0; i < 6; i++) P(wx, ax + rnd() * TW, ay - 20 + rnd() * (TH + 16), 1, 4, rnd() < .5 ? '#e05a5a' : '#b23a3a');
-        say('Retardant line', '#ff8a8a'); break;
-      }
+      case 'retard': tankerRun(e, raw, now); say('Retardant line', '#ff8a8a'); break;
       case 'rx': case 'burnout': {
-        // a crew member with a drip torch walks across, leaving a low line of flame on the forest floor
-        const wxp = ox - 8 + p * (TW + 16), img = ART.person('#f2c230', true);
-        wx.drawImage(img, Math.round(wxp), by - img.height);
-        for (let x = ox; x < Math.min(ox + TW, wxp); x += 4) { const h = 3 + ((x + Math.floor(now / 100)) % 3); const f = ART.flame(h, Math.floor(now / 110 + x) % 4); wx.drawImage(f, Math.round(x), by - h); }
+        // a crew member with a drip torch walks a strip; low flames creep over the forest floor behind them and leave black ash
+        const list = e.area && e.area.length ? e.area : [[e.x, e.y]], q = Math.min(1, p / .9);
+        list.forEach(([ax, ay], i) => creep(ax, ay, clamp(q * 1.25 - i * .06, 0, 1), now, k === 'rx' ? 7 : 10));
+        const x = ox + 6 + q * (TW - 2), y = by - 1;
+        if (q < 1) walker(x, y, FF, now, false, 0, 190); else fig('stand', x, y, FF, true);
+        P(wx, x - 7, y - 7, 3, 4, '#d8443a'); P(wx, x - 7, y - 7, 1, 4, '#f07a6a'); P(wx, x - 6, y - 8, 1, 1, '#c8ccd0'); lineAt(x - 8, y - 6, x - 10, y - 4, '#4a4a4a');   // drip torch held behind
+        if (q < 1) { const d = (now % 300) / 300; P(wx, x - 11, y - 4 + d * 4, 1, 2, '#ffd23f'); P(wx, x - 11, y - 3 + d * 4, 1, 1, '#ff7a1a'); }
         say(k === 'rx' ? 'Burning the forest floor' : 'Burnout lit', '#ffb040'); break;
       }
       case 'brk': {
-        // a small bulldozer pushes through, leaving bare soil
-        for (const [ax, ay] of area) { const q = Math.min(1, p * 1.3), dx = ax - 6 + q * (TW + 4), dy = ay + TH - 10;
-          P(wx, ax, dy + 3, Math.max(0, dx - ax), 5, '#8a6a3f');
-          P(wx, dx, dy, 12, 6, '#e8b422'); P(wx, dx + 2, dy - 4, 5, 4, '#c89a1a'); P(wx, dx + 3, dy - 3, 3, 2, '#bfe6ff'); P(wx, dx, dy + 6, 12, 2, '#2a2a2a'); P(wx, dx + 12, dy - 1, 2, 9, '#8a8a8a'); }
+        // a bulldozer clears each tile down to bare soil; young trees topple in front of the blade
+        area.forEach(([ax, ay], i) => {
+          const q = clamp(p * 1.15 - i * .05, 0, 1), edge = ax - 4 + q * (TW + 2);
+          for (let j = 0; j < 3; j++) { const tx0 = ax + 12 + j * 11, d = edge + 18 - tx0; if (d < 0 || d > 26) continue; const a = Math.min(1.5, d * .08), base = ay + TH - 3 - j % 2 * 5; for (let r = 0; r < 14; r++) P(wx, tx0 + Math.sin(a) * r - (r < 3 ? 0 : (14 - r) * .22), base - Math.cos(a) * r, r < 3 ? 1 : 1 + (14 - r) * .45, 1, r < 3 ? '#4a2e1c' : r % 3 ? '#1f5230' : '#2f6e3e'); }
+          if (q < 1) { for (let j = 0; j < 6; j++) P(wx, edge + 19 + (j * 3) % 5, ay + TH - 5 - j % 3 * 2, 3, 2, ['#9a7a4c', '#6e5232', '#4a3620'][j % 3]); drawDozer(Math.round(edge), ay + TH - 3, now + i * 60); if (rnd() < .5) particles.push({ x: edge + 21, y: ay + TH - 6, vx: rnd() * .7, vy: -.5 - rnd() * .7, life: 18, max: 18, kind: 'spark', c: '#86603a' }); }
+        });
         say('Fuel break cut', '#e8c070'); break;
       }
       case 'look': case 'superlook': {
-        const rr = (k === 'look' ? 2 : 4) * Math.min(1, p / .7);
-        wx.strokeStyle = '#8fd3ff'; wx.globalAlpha = 1 - p * .6; wx.beginPath(); wx.ellipse(cx, by - 4, (rr + .5) * TW, (rr + .5) * TH, 0, 0, Math.PI * 2); wx.stroke(); wx.globalAlpha = 1;
-        if (Math.floor(now / 200) % 2) P(wx, cx - 1, by - 36, 3, 2, '#ffe08a');   // the lookout's binocular glint
+        const up = k === 'superlook', build = Math.min(1, raw / .35), img = ART.tower(), base = tileY(e.y) + TH - 4;
+        if (build < 1 && !up) {   // the tower goes up from the ground, timber by timber, while a carpenter hammers
+          const vis = Math.max(2, Math.round(img.height * build));
+          wx.drawImage(img, 0, img.height - vis, img.width, vis, Math.round(cx - img.width / 2), base - vis, img.width, vis); digger(ox + 5, by, FOLK[1], now, 0, false, 120); if (Math.floor(now / 120) % 3 === 1) sparkle(ox + 13, by - 4, now);
+        } else {
+          const rr = (up ? 4 : 2) + .5, q = clamp((p - .3) / .5, 0, 1), a0 = now / 900, R1 = rr * TW * q, R2 = rr * TH * q, ty = base - 28;
+          for (let i = 0; i < 90; i++) { const a = i / 90 * 6.283; P(wx, cx + Math.cos(a) * R1, by - 8 + Math.sin(a) * R2, i % 3 ? 2 : 1, 1, i % 2 ? '#8fd3ff' : '#d8f0ff'); }
+          for (let d = 5; d < 60; d++) { const f = d / 60, w = 1 + d * .13; for (let j = -w; j <= w; j++) { const a = a0 + j * .012, px = cx + Math.cos(a) * R1 * f, py = ty + (by - 8 - ty) * f + Math.sin(a) * R2 * f; if ((Math.round(px) + Math.round(py)) % 2 === 0) { wx.globalAlpha = .5 * (1 - f * .6); P(wx, px, py, 1, 1, '#fff2b0'); } } } wx.globalAlpha = 1;   // the lookout's gaze sweeps round
+          if (up) { P(wx, cx - 1, base - 50, 2, 10, '#8a8e92'); P(wx, cx + 1, base - 50, 8, 5, Math.floor(now / 200) % 2 ? '#8fd3ff' : '#6ab4e8'); P(wx, cx + 1, base - 48, 8, 1, '#ffffff'); if (rnd() < .2) particles.push({ x: cx + (rnd() - .5) * 14, y: base - 36, vx: (rnd() - .5) * .6, vy: -.6, life: 22, max: 22, kind: 'spark', c: '#ffe08a' }); }   // promoted: a pennant on the roof
+          sparkle(cx + Math.cos(a0) * 5, ty - 3, now, 0, '#ffffff');
+        }
         say(k === 'look' ? 'Lookout staffed' : 'Super lookout: eyes everywhere', '#8fd3ff'); break;
       }
       case 'sprink': {
-        for (const [ax, ay] of area) for (let i = 0; i < 3; i++) { const a = now / 200 + i * 2.1; for (let j = 0; j < 8; j++) P(wx, ax + TW / 2 + Math.cos(a) * j * 2, ay + TH / 2 - 8 + j * .4 - Math.sin(j / 8 * Math.PI) * 5, 1, 1, '#bfe6ff'); }
+        const land = (e.area || [[e.x, e.y]]).filter(([x, y]) => tile(x, y).type !== 'water');
+        land.forEach(([ax, ay], n) => {
+          const sx = tileX(ax) + TW / 2, sy = tileY(ay) + TH - 4, on = clamp((p - n * .03) / .15, 0, 1); if (!on) return;
+          lineAt(sx, sy - 9, sx - 3, sy, '#6a7076'); lineAt(sx, sy - 9, sx + 3, sy, '#4a5056'); P(wx, sx - 1, sy - 11, 3, 2, '#d8443a'); P(wx, sx, sy - 9, 1, 9, '#8a9096');   // tripod with a red head
+          const a = Math.sin(now / 420 + n * .9), dir = Math.cos(now / 420 + n * .9) > 0 ? 1 : -1;   // the jet sweeps from side to side
+          for (const [m, h] of [[1, 15], [.62, 11]]) for (let j = 0; j < 22; j++) { const q = j / 21, x = sx + a * q * 19 * m, y = sy - 11 - Math.sin(q * Math.PI * .86) * h * on + q * q * 13; if (q > .45 && (j * 7 + Math.floor(now / 50)) % 3 === 0) continue; P(wx, x, y, q < .4 ? 1 : 1 + (j % 2), 1, q < .3 ? '#ffffff' : j % 2 ? '#a8dcf4' : '#6ab8e4'); }
+          if (rnd() < .25) particles.push({ x: sx + a * 19, y: sy, vx: a * .4, vy: -.5, life: 14, max: 14, kind: 'water', s: 1 });
+          for (let i = 0; i < 6; i++) { const wxp = tileX(ax) + 4 + (i * 13 + n * 7) % 32, wyp = tileY(ay) + 6 + (i * 7 + n * 5) % 17; if (p > .25 + i * .06) { P(wx, wxp, wyp, 3, 1, '#5fa8c8'); if (Math.floor(now / 200 + i + n) % 4 === 0) P(wx, wxp + 1, wyp, 1, 1, '#e4f8ff'); } }   // puddles
+        });
         say('Sprinklers on', '#8fe0ff'); break;
       }
       case 'aspen': {
-        const g = Math.min(1, p / .7); for (let i = 0; i < 6; i++) { const x = ox + 5 + i * 5, h = Math.round(g * (3 + (i % 3) * 2)); P(wx, x, by - h, 1, h, '#5a8a3a'); if (h > 2) { P(wx, x - 1, by - h, 3, 2, '#8fd06a'); } }
+        // a planter works across the tile; young aspens stand behind them
+        const g = Math.min(1, p / .85), x = ox + g * (TW + 4) - 4, y = by - 3 + Math.round(Math.sin(g * 9) * 3);
+        for (let i = 0; i < 9; i++) { const q = g - i / 9 - .05; if (q > 0 && q < .3) sparkle(ox + 4 + i * 4, oy + 2 + (i * 7) % 17, now, i, '#d8f8a0'); }
+        for (let i = 0; i < 3; i++) { const d = 8 + i * 6, h = 4 + i * 3; if (g >= 1 || x - d < ox + 1) continue; P(wx, x - d, y - h, 1, h, '#e8e4d8'); P(wx, x - d - 1, y, 4, 1, '#4a3420'); P(wx, x - d - 1, y - h - 1, 3, 2, '#8ccf5a'); P(wx, x - d, y - h - 2, 1, 1, '#b6e57c'); }   // the newest saplings, still growing
+        if (g < 1) { digger(x, y, FOLK[1], now, 0, false, 190); P(wx, x - 5, y - 9, 4, 6, '#c89a5a'); P(wx, x - 5, y - 9, 4, 1, '#e4c088'); P(wx, x - 4, y - 12, 2, 3, '#8fd06a'); } else fig('stand', ox + TW + 3, by, FOLK[1], true);   // a bag of seedlings on the back
         say('Aspen planted', '#a8e07a'); break;
       }
       case 'peat': {
-        const g = Math.min(1, p / .6); for (const [ax, ay] of area) { wx.globalAlpha = .55 * g; P(wx, ax + 4, ay + 6, TW - 8, TH - 10, '#3d82bf'); wx.globalAlpha = 1; }
+        // the drainage ditch is dammed and water seeps out into the bog, pool by pool
+        const g = Math.min(1, p / .85);
+        for (const [ax, ay] of (e.area || []).filter(([x, y]) => tile(x, y).type === 'peat')) { const x0 = tileX(ax), y0 = tileY(ay); for (let i = 0; i < 3; i++) { const q = (now / 1100 + i / 3) % 1, rx = x0 + 9 + i * 11, ry = y0 + 8 + (i * 7) % 12; if (kindAt(rx, ry) !== 4) continue; wx.globalAlpha = (1 - q) * g; for (let a = 0; a < 6.28; a += .5) P(wx, rx + Math.cos(a) * q * 8, ry + Math.sin(a) * q * 3, 1, 1, '#b8e4ff'); wx.globalAlpha = 1; } for (let i = 0; i < 4; i++) sparkle(x0 + 6 + i * 9, y0 + 6 + (i * 9) % 16, now, i * 2, '#d8f4ff'); }
+        const dx = ox + 24, dy = by - 4; for (let i = 0; i < Math.ceil(Math.min(1, p / .3) * 4); i++) { P(wx, dx, dy - i * 2, 13, 2, i % 2 ? '#8a5a36' : '#a8734a'); P(wx, dx, dy - i * 2, 13, 1, '#c89060'); } P(wx, dx - 1, dy - 7, 2, 9, '#6a4426'); P(wx, dx + 12, dy - 7, 2, 9, '#4e321e');   // plank dam
+        if (p < .35) digger(ox + 12, by, FOLK[3], now, 0, false, 160); else fig('stand', ox + 12, by, FOLK[3]);
         say('Peat rewetted', '#8fc8ff'); break;
       }
       case 'edu': {
-        // a ranger talks to a few kids next to the fire danger sign
-        P(wx, cx - 14, by - 16, 1, 16, '#6a4426'); P(wx, cx - 20, by - 22, 13, 8, '#efe4c8'); ['#3fae4a', '#f2c230', '#f08a24', '#e0322a'].forEach((c, i) => P(wx, cx - 19 + i * 3, by - 20, 3, 3, c)); P(wx, cx - 14 + Math.floor(now / 400) % 3, by - 18, 1, 3, '#222');
-        drawRanger(cx - 2, by, now, false, false);
-        ['#e05a8a', '#3b7fc4', '#f2c230'].forEach((c, i) => { const img = ART.person(c); wx.drawImage(img, 0, 0, img.width, 11, cx + 6 + i * 6, by - 11 + (Math.floor(now / 250 + i) % 2 ? -1 : 0), img.width, 11); });
-        if (Math.floor(now / 300) % 2) { P(wx, cx - 4, by - 24, 7, 5, '#ffffff'); P(wx, cx - 1, by - 23, 1, 2, '#222'); P(wx, cx - 1, by - 20, 1, 1, '#222'); }
+        // a ranger talks to a few kids next to the fire danger sign; the needle swings from green to red
+        const y = stage(e, inOut), [bx, bt] = board(cx - 34, y, 27, 17), a = Math.PI * (1 - clamp(.2 + p * .75 + Math.sin(now / 260) * .04, 0, 1)), mx = bx + 11, my = bt + 12;
+        for (let i = 0; i <= 40; i++) { const t = Math.PI * (1 - i / 40), c = ['#3fae4a', '#3b82d8', '#f2c230', '#f08a24', '#e0322a'][Math.min(4, Math.floor(i / 8.2))]; for (let r = 7; r < 11; r++) P(wx, mx + Math.cos(t) * r, my - Math.sin(t) * r, 1, 1, c); }
+        lineAt(mx, my, mx + Math.cos(a) * 8, my - Math.sin(a) * 8, '#2a1e14'); P(wx, mx - 1, my - 1, 3, 2, '#2a1e14');
+        fig('stand', cx + 2, y, RANGER); lineAt(cx - 1, y - 7, cx - 6, y - 11, '#5a9a5e'); P(wx, cx - 7, y - 12, 1, 1, '#f0c8a0');
+        for (let i = 0; i < 4; i++) { const hop = Math.abs(Math.sin(now / 190 + i * 1.7)) > .86 ? 1 : 0; fig('kid', cx + 14 + i * 8, y + 2 + (i % 2) * 3 - hop, FOLK[i], true); }
+        const h = Math.floor(now / 700) % 4; P(wx, cx + 11 + h * 8, y - 9 + (h % 2) * 3, 1, 4, '#f0c8a0');   // a raised hand
         say('Fire-safety talk', '#ffd23f'); break;
       }
       case 'smart': {
-        for (const [ax, ay] of area) { if (Math.floor(now / 150 + ax) % 3 === 0) P(wx, ax + 6 + rnd() * (TW - 12), ay + rnd() * TH, 1, 1, '#fff6a0'); }
-        drawRanger(cx + 14, by, now, true, false); P(wx, cx + 18, by - 12, 1, 12, '#8a5a2e'); P(wx, cx + 16, by - 1, 5, 1, '#8a8a8a');   // raking needles off the roof line
+        // roofs swept, needles raked away from the walls: every house in the area gets a shine
+        for (const [ax, ay] of area) { const t = tile(Math.round(ax / TW), Math.round((ay - BOARD_Y) / TH)); if (t.type !== 'town') continue; const w = ((p * 1.4) % 1) * 60 - 8; for (let j = 0; j < 12; j++) if (w - j * .6 > 0 && w - j * .6 < 36) { wx.globalAlpha = .6; P(wx, ax + 2 + w - j * .6, ay + 1 + j, 3, 1, '#ffffff'); wx.globalAlpha = 1; } for (let i = 0; i < 4; i++) sparkle(ax + 6 + i * 9, ay + 2 + (i % 2) * 5, now, i * 2); }
+        const y = by + 6, q = Math.min(1, p / .8);
+        for (let j = 0; j < 2; j++) { const x = cx - 14 + j * 26 + Math.sin(now / 420 + j * 2) * 3, d = j ? -1 : 1, s = Math.floor(now / 210 + j) % 2; fig('dig', x, y, FOLK[j], !!j); lineAt(x + 3 * d, y - 6, x + (7 + s * 2) * d, y - 1, '#8a5a2e'); P(wx, x + (7 + s * 2) * d - 2, y - 1, 5, 1, '#c8a060'); const h = Math.round(2 + q * 3); for (let i = 0; i < h; i++) P(wx, x + 13 * d - (h - i) , y - i, (h - i) * 2, 1, i % 2 ? '#a8743a' : '#8a5a2a'); if (s && rnd() < .3) particles.push({ x: x + 9 * d, y: y - 2, vx: .4 * d, vy: -.6, life: 16, max: 16, kind: 'spark', c: '#b07a3a' }); }   // raking needles into heaps
         say('FireSmart homes', '#ffd23f'); break;
       }
       case 'evac': {
-        for (let i = 0; i < 3; i++) { const x = cx - 10 + ((p * 70 + i * 16) % 60) - 10; P(wx, x, by - 5 - i * 3, 8, 3, ['#c0563a', '#3b7fc4', '#e8e4d8'][i]); P(wx, x + 2, by - 7 - i * 3, 4, 2, '#bfe6ff'); P(wx, x + 1, by - 2 - i * 3, 2, 1, '#222'); P(wx, x + 5, by - 2 - i * 3, 2, 1, '#222'); }
+        // cars leave the community in a calm row past a volunteer with a sign
+        const y = stage(e, inOut, 66, 17, true), cols = [['#e87a5a', '#c0563a', '#8a3a26'], ['#6ab0e8', '#3b7fc4', '#285a90'], ['#f8f4e8', '#d8d4c6', '#a09c90'], ['#8fc87a', '#5a9a4a', '#3a6a30']];
+        for (let i = 0; i < 4; i++) { const x = cx - 58 + (p * 1.25 - i * .2) * 128, a = Math.min(1, (x - cx + 58) / 10, (cx + 56 - x) / 10); if (a <= 0) continue; wx.globalAlpha = Math.max(0, a); shadowAt(x + 6, y + 3, 12); wx.drawImage(CARDART.sprite('car', cols[i], true), Math.round(x), y - 4 - (Math.floor(now / 110 + i) % 5 === 0 ? 1 : 0)); P(wx, x + 3, y - 6, 6, 2, i % 2 ? '#8a5a36' : '#4a6a8a'); wx.globalAlpha = 1; if (rnd() < .06) particles.push({ x: x - 1, y: y + 1, vx: -.3, vy: -.15, life: 20, max: 20, kind: 'smoke', s: 1.5, c: 1 }); }
+        fig('stand', cx - 6, y - 7, VOLUNTEER); P(wx, cx, y - 22, 13, 8, '#2f70b8'); P(wx, cx, y - 22, 13, 1, '#6aa8e0'); P(wx, cx + 2, y - 19, 7, 2, '#ffffff'); P(wx, cx + 8, y - 20, 1, 4, '#ffffff'); P(wx, cx + 9, y - 19, 2, 2, '#ffffff'); P(wx, cx + 6, y - 14, 1, 7, '#8a9096');
         say('Evacuation plan ready', '#ffd23f'); break;
       }
       case 'radio': {
         const t = tileAt(tcx(e.x), tcy(e.y)) || S.grid.find(o => o.x === e.x && o.y === e.y);
         if (t) drawMast(t, now, Math.min(1, p / .5));
-        if (p > .5) { drawRanger(cx - 16, by, now, false, false); drawWalkie(cx - 11, by - 8, now, 1); }
+        if (p < .5) digger(cx - 16, by, FOLK[1], now, 0, false, 130);
+        else { drawRanger(cx - 16, by, now, false, false); drawWalkie(cx - 11, by - 7, now, 1); }
         if (p > .62 && !e.rc) { e.rc = 1; sayBubble(cx - 16, by - 20, 'Radio check: all crews, do you copy?'); }
         if (p > .82 && !e.rc2) { e.rc2 = 1; sayBubble(cx + 34, by - 62, 'Loud and clear!'); }
         say('Radio network online', '#8fe0ff'); break;
       }
       case 'hotshot': e.hot = 1; cardPlayCrew(e, p, now, ox, oy, cx, by, false); if (p > .95) veil.delete(e.x + ',' + e.y); break;
       case 'handline': {
-        // one firefighter scrapes a line of bare soil with a Pulaski toward the fire, which shrinks to nothing
-        const q = Math.min(1, p / .7), x = Math.round(ox - 6 + q * (TW - 4)), img = ART.person('#f2c230'), sw = Math.floor(now / 140) % 2;
-        P(wx, ox - 6, by - 1, Math.max(0, x - ox + 8), 2, '#6a4a2a');
-        wx.drawImage(img, x, by - img.height); P(wx, x + 2, by - 15, 5, 1, '#f4f4ee'); P(wx, x + 8, by - 12 + sw * 2, 1, 9, '#8a5a2e'); P(wx, x + 6, by - 4 + sw * 2, 4, 1, '#b8bcc0');
-        if (sw && rnd() < .5) particles.push({ x: x + 9, y: by - 2, vx: -.5 - rnd() * .5, vy: -1 - rnd(), life: 16, max: 16, kind: 'spark', c: '#86603a' });
-        if (e.f0) { const f = e.f0 - Math.min(1, Math.max(0, (p - .4) / .4)); for (let i = 0; i < 2; i++) { const h = Math.round(f * (5 + i * 2)); if (h < 2) continue; const im = ART.flame(h, Math.floor(now / 100 + i) % 4); wx.drawImage(im, Math.round(cx + 10 + i * 5 - im.width / 2), by - h); } }
+        // one firefighter scrapes a line of bare soil with a Pulaski up to the edge of the fire and stops there; the fire burns down
+        const q = Math.min(1, p / .7), x = Math.round(ox - 12 + q * 22);
+        for (let i = 0; i < x - ox + 20; i++) { const y = by - 1 + Math.round(Math.sin(i * .22)); for (let j = -2; j < 3; j++) { if ((j === -2 || j === 2) && nz(0, i * 5, j * 9 + 60) < .5) continue; P(wx, ox - 12 + i, y + j, 1, 1, nz(0, i * 7, j * 11 + 30) > .6 ? '#9a744a' : j === 2 ? '#4e3622' : '#7a5632'); } }
+        if (e.f0) { const f = e.f0 - Math.min(1, Math.max(0, (p - .4) / .4)); glowAt(cx + 13, by - 4, 15, 12, '#ff5a14', .35 * f); for (let i = 0; i < 3; i++) flameAt(cx + 9 + i * 5, by - (i % 2) * 2, f * (7 + (i % 2) * 3), now, i); if (f < e.f0 && rnd() < .3) particles.push({ x: cx + 13, y: by - 5, vx: 0, vy: -.4, life: 46, max: 46, kind: 'smoke', s: 2, c: 1 }); }
+        if (q < 1) digger(x, by, FF, now, 0, false, 150); else fig('stand', x, by, FF);
         say('Hand line scraped to mineral soil', '#e8c070'); break;
       }
       case 'drone': {
-        // a quadcopter crosses the tile dropping small ignition spheres; each one starts a low, gentle flame
-        const x = ox - 10 + p * (TW + 20), y = oy - 22 + Math.sin(now / 200) * 2, spin = Math.floor(now / 60) % 2;
-        P(wx, x - 5, y, 11, 3, '#3a3a3a'); P(wx, x - 1, y + 3, 3, 2, '#e03a2a');
-        P(wx, x - 8 + spin, y - 1, 5, 1, '#c8c8c8'); P(wx, x + 4 - spin, y - 1, 5, 1, '#c8c8c8');
-        if (!e.drops) e.drops = [];
-        if (p > .1 && p < .85 && (!e.lastDrop || now - e.lastDrop > 260)) { e.lastDrop = now; e.drops.push({ x: Math.round(x), y: y + 5, t: now }); }
-        for (const d of e.drops) { const g = Math.min(1, (now - d.t) / 300), yy = d.y + g * (by - d.y - 2); if (g < 1) P(wx, d.x, Math.round(yy), 2, 2, '#ffffff'); else if (d.x >= ox && d.x < ox + TW) { const h = 3 + (d.x + Math.floor(now / 110)) % 3, f = ART.flame(h, Math.floor(now / 110 + d.x) % 4); wx.drawImage(f, d.x, by - h); } }
+        // a quadcopter flies a grid over the tile dropping small ignition spheres; each one starts a low, gentle flame that spreads
+        const n = 9, spots = Array.from({ length: n }, (_, i) => { const row = Math.floor(i / 3), c = row % 2 ? 2 - i % 3 : i % 3; return [ox + 7 + c * 13, oy + 8 + row * 7]; });
+        const f = clamp(p / .8, 0, .999) * n, i0 = Math.floor(f), a = spots[i0], b = spots[Math.min(n - 1, i0 + 1)], r = f - i0, x = Math.round(p < .85 ? a[0] + (b[0] - a[0]) * r : a[0] + (p - .85) * 260), y = Math.round(a[1] + (b[1] - a[1]) * r - 30 + Math.sin(now / 200) * 1.5);
+        spots.forEach(([sx, sy], i) => { const g = clamp(f - i - .1, 0, 4); if (g <= 0) return; if (g < .5) { P(wx, sx - 1, sy - 26 + g * 52, 2, 2, '#ffffff'); P(wx, sx, sy - 25 + g * 52, 1, 1, '#c8c8d0'); return; } const s = Math.min(1, (g - .5) / 2.5), rad = 2 + s * 5; for (const d of [-1, 1]) flameAt(sx + d * rad * .8, sy + 1, 6 - s * 1.5, now, i + d); if (rnd() < .04) particles.push({ x: sx, y: sy - 4, vx: 0, vy: -.35, life: 56, max: 56, kind: 'smoke', s: 2, c: 1 }); });
+        wx.globalAlpha = .25; P(wx, x - 6, y + 32, 12, 2, '#000'); wx.globalAlpha = 1;
+        P(wx, x - 4, y, 9, 3, '#4a5058'); P(wx, x - 3, y, 7, 1, '#8a929a'); P(wx, x - 8, y - 1, 17, 1, '#2e3238'); P(wx, x - 1, y + 3, 3, 2, '#e8443a'); P(wx, x + 3, y + 1, 1, 1, Math.floor(now / 250) % 2 ? '#5fff7a' : '#2a6a34'); P(wx, x - 4, y + 3, 1, 2, '#2e3238'); P(wx, x + 4, y + 3, 1, 2, '#2e3238');   // body, arms, sphere dispenser, lights, legs
+        for (const [d, h] of [[-8, 0], [8, 1]]) { const s = Math.floor(now / 40 + h) % 2; P(wx, x + d, y - 3, 1, 2, '#2e3238'); P(wx, x + d - (s ? 4 : 2), y - 3, s ? 9 : 5, 1, s ? '#c8d0d6' : '#f0f4f6'); }
         say('Drone lights the forest floor', '#ffb040'); break;
       }
-      case 'heli': heliRun(e, p, now); break;
-      case 'scoop2': case 'shuttle': {
-        // the water bomber comes round again, skimming the lake to refill
-        const dir = 1, x = ox - 80 + p * 200, alt = 16 + Math.abs(p - .5) * 60;
-        wx.globalAlpha = .25; P(wx, x, by + 2, 22, 2, '#000'); wx.globalAlpha = 1;
-        drawPlane(Math.round(x), Math.round(by - alt), dir, p > .35 && p < .65);
-        if (k === 'scoop2' && e.f0 && p > .6) { for (let i = 0; i < 8; i++) P(wx, cx - 8 + rnd() * 16, by - 30 + rnd() * 28, 1, 3, rnd() < .5 ? '#bfe6ff' : '#5fb0ff'); }
-        say(k === 'scoop2' ? 'Second scoop and drop' : 'Scooper shuttle: planes keep cycling', '#8fe0ff'); break;
+      case 'shuttle': {
+        // two water bombers take turns skimming the nearest lake
+        const L = nearLake(e) || [cx, by]; camT.x = L[0]; camT.y = L[1] - 22;
+        for (let i = 0; i < 2; i++) { const q = raw * 1.7 - i * .55 - .12; if (q < 0 || q > 1.1) continue; const u = q * 2 - 1, x = L[0] + u * 130, alt = Math.max(1, (Math.abs(u) - .15) * 74), low = alt < 3; wx.globalAlpha = .22; if (!low) P(wx, x - 10, L[1] + 5, 20, 2, '#000'); wx.globalAlpha = 1; drawPlane(Math.round(x - 13), Math.round(L[1] - 8 - alt), 1, low); if (low && rnd() < .8) particles.push({ x: x - 10, y: L[1] + 3, vx: -.6, vy: -rnd() * 1.2, life: 22, max: 22, kind: 'water', s: 1 }); if (low && !e['w' + i]) { e['w' + i] = 1; sfx('splash'); } }
+        if (p > .35 && !e.sp) { e.sp = 1; floats.push({ text: 'Scooper shuttle: planes keep cycling', x: L[0], y: L[1] - 46, col: '#8fe0ff', life: 90 }); } break;
       }
       case 'birddog': case 'airboss': {
-        // a small spotter plane circles high above, talking the air tankers in
-        const a = now / 700, rx = 34, ry = 12, x = cx + Math.cos(a) * rx, y = oy - 40 + Math.sin(a) * ry, dir = -Math.sin(a) > 0 ? 1 : -1;
-        const X = (o, w) => dir > 0 ? x + o : x - o - w;
-        P(wx, X(0, 12), y, 12, 3, k === 'airboss' ? '#e8e4d8' : '#ff8a2a'); P(wx, X(4, 4), y - 2, 4, 1, '#c8c8c8'); P(wx, X(-1, 2), y - 2, 2, 3, '#c8c8c8'); P(wx, X(9, 2), y, 2, 1, '#3a5a7a');
-        if (Math.floor(now / 400) % 2) for (let i = 1; i <= 3; i++) P(wx, X(14 + i * 2, 1), y - i, 1, i * 2, '#8fe0ff');
+        // a small spotter plane circles, marks the target, and talks the big aircraft in behind it
+        const a = now / 800, x = cx + Math.cos(a) * 40, y = oy - 34 + Math.sin(a) * 11, dir = -Math.sin(a) > 0 ? 1 : -1, boss = k === 'airboss';
+        const planes = [[x, y, () => drawSpotter(x - 8, y - 4, dir, !boss)]];
+        if (raw > .35) { const q = (raw - .35) / .6, tx0 = cx - 120 + q * 240, ty0 = oy - 12 + Math.sin(q * Math.PI) * 6; planes.push([tx0, ty0 + 20, () => boss ? drawTanker(Math.round(tx0 - 16), Math.round(ty0 - 6), 1) : drawPlane(Math.round(tx0 - 13), Math.round(ty0 - 6), 1)]); if (boss) planes.push([tx0 - 46, ty0 + 10, () => drawHeli(tx0 - 44, ty0 - 18, 1, now)]); }
+        wx.globalAlpha = .22; P(wx, x - 6, by + 2 + Math.sin(a) * 9, 12, 2, '#000'); wx.globalAlpha = 1;
+        const s = Math.floor(now / 200) % 4; for (const [qx, qy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const d = 12 + s; P(wx, cx + qx * d - (qx > 0 ? 3 : 0), by - 8 + qy * (d * .6), 4, 1, '#8fe0ff'); P(wx, cx + qx * d, by - 8 + qy * (d * .6) - (qy > 0 ? 2 : 0), 1, 3, '#8fe0ff'); }   // target brackets
+        planes.sort((q, r) => q[1] - r[1]).forEach(q => q[2]()); radioWaves(x + dir * 9, y - 3, now);
         say(k === 'birddog' ? 'Bird dog leads the air tankers in' : 'Air attack officer directs the aircraft', '#8fe0ff'); break;
       }
       case 'sat': {
-        // a satellite crosses the sky; its scan beam sweeps the ground and hotspots light up as red pixels
-        const sx = ox - 60 + p * (TW + 120), sy = oy - 70;
-        P(wx, sx - 2, sy - 2, 5, 5, '#d8d8d0'); P(wx, sx - 11, sy - 1, 8, 3, '#3a6ab0'); P(wx, sx + 4, sy - 1, 8, 3, '#3a6ab0'); P(wx, sx, sy + 3, 1, 2, '#888');
-        wx.globalAlpha = .18; wx.fillStyle = '#ff5a3a'; wx.beginPath(); wx.moveTo(sx, sy + 4); wx.lineTo(sx - 18, by); wx.lineTo(sx + 18, by); wx.closePath(); wx.fill(); wx.globalAlpha = 1;
+        // a satellite crosses the sky; its scan beam sweeps the ground and hotspots light up
+        const sx = Math.round(ox - 60 + p * (TW + 120)), sy = oy - 66;
+        for (let y = sy + 6; y < by + 6; y++) { const q = (y - sy - 6) / (by - sy), w = Math.round(2 + q * 20); wx.globalAlpha = .3 - q * .12; P(wx, sx - w, y, w * 2 + 1, 1, '#ff9a5a'); wx.globalAlpha = .7 - q * .35; P(wx, sx - w, y, 1, 1, '#ffe0b0'); P(wx, sx + w, y, 1, 1, '#ffe0b0'); } wx.globalAlpha = 1;
+        const line = (now / 9) % 22 - 11; wx.globalAlpha = .7; P(wx, sx - 20, by - 5 + line, 40, 1, '#ffe0b0'); wx.globalAlpha = 1;
+        for (const d of [-1, 1]) { P(wx, sx + (d < 0 ? -17 : 6), sy - 3, 12, 7, '#1f3f7a'); for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) P(wx, sx + (d < 0 ? -17 : 6) + i * 3, sy - 3 + j * 4, 2, 3, (i + j + Math.floor(p * 12)) % 5 ? '#4a80cc' : '#a8d0f8'); P(wx, sx + (d < 0 ? -5 : 4), sy, 2, 1, '#a8acb0'); }   // solar panels
+        P(wx, sx - 3, sy - 4, 7, 9, '#d8dade'); P(wx, sx - 3, sy - 4, 7, 1, '#ffffff'); P(wx, sx + 2, sy - 4, 2, 9, '#a0a4aa'); P(wx, sx - 2, sy - 2, 4, 4, '#e8b83a'); P(wx, sx - 2, sy - 2, 4, 1, '#ffe08a'); P(wx, sx - 1, sy + 5, 3, 2, '#5a6068'); if (Math.floor(now / 400) % 2) P(wx, sx + 3, sy - 6, 1, 2, '#ff5a4a');
         if (!e.hs) { e.hs = []; for (const t of S.grid) if (t.fire > 0 && Math.abs(t.x - e.x) <= 3 && Math.abs(t.y - e.y) <= 2) e.hs.push([tcx(t.x), tcy(t.y)]); if (!e.hs.length) e.hs.push([cx, by - 6]); }
-        for (const [hx, hy] of e.hs) if (sx > hx - 18) { const on = Math.floor(now / 250) % 2; P(wx, hx - 2, hy - 2, 4, 4, on ? '#ff2a1a' : '#ffd23f'); wx.strokeStyle = '#ff5a3a'; wx.globalAlpha = .7; wx.strokeRect(hx - 5.5, hy - 5.5, 11, 11); wx.globalAlpha = 1; }
+        for (const [hx, hy] of e.hs) if (sx > hx - 18) { const s = Math.floor(now / 250) % 2, d = 9 + s; for (const [qx, qy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { P(wx, hx + qx * d - (qx > 0 ? 3 : 0), hy + qy * (d - 2), 4, 1, '#ff6a4a'); P(wx, hx + qx * d, hy + qy * (d - 2) - (qy > 0 ? 3 : 0), 1, 4, '#ff6a4a'); } P(wx, hx - 1, hy - 1, 3, 3, s ? '#ff2a1a' : '#ffd23f'); }
         say('Satellite spots the hotspots', '#ff8a6a'); break;
       }
       case 'aid': case 'volunteer': {
         // a truck drives in with firefighters from elsewhere (mutual aid) or local volunteers in red
-        const q = Math.min(1, p / .55), x = Math.round(ox - 70 + q * 70), col = k === 'aid' ? '#c8c8c0' : '#c0302a';
-        P(wx, x, by - 9, 22, 7, col); P(wx, x + 16, by - 13, 6, 5, col); P(wx, x + 17, by - 12, 4, 2, '#bfe6ff'); P(wx, x + 2, by - 2, 4, 2, '#222'); P(wx, x + 15, by - 2, 4, 2, '#222');
-        if (k === 'volunteer') P(wx, x + 3, by - 11, 10, 2, '#e8e4d8'); else P(wx, x + 2, by - 7, 12, 2, '#3b7fc4');
-        if (Math.floor(now / 250) % 2) P(wx, x + 18, by - 15, 2, 2, k === 'aid' ? '#ffd23f' : '#ff3a2a');
-        if (q >= 1) for (let j = 0; j < 3; j++) { const img = ART.person(k === 'aid' ? '#f2c230' : '#c0302a'), px = x + 24 + Math.min(1, (p - .55) / .3) * (6 + j * 7); wx.drawImage(img, Math.round(px), by - img.height + (Math.floor(now / 140 + j) % 2 ? -1 : 0)); }
+        const y = stage(e, inOut, 62, 17, true) + 2, q = Math.min(1, p / .5), ez = 1 - (1 - q) ** 2, x = Math.round(cx - 92 + ez * 54), n = k === 'aid' ? 4 : 3, a = Math.min(1, raw / .1);
+        wx.globalAlpha = a; drawTruck(x, y, k, now, q < 1); wx.globalAlpha = 1;
+        if (q >= 1) for (let j = 0; j < n; j++) { const w = clamp((p - .5 - j * .07) / .28, 0, 1); if (!w) continue; const px = x + 30 + w * (6 + (n - j) * 9), py = y - 4 + (j % 2) * 5; if (w < 1) walker(px, py, k === 'aid' ? FF : VOLUNTEER, now, false, j); else { fig('stand', px, py, k === 'aid' ? FF : VOLUNTEER); if (j % 2) { P(wx, px + 5, py - 13, 1, 12, '#8a5a2e'); P(wx, px + 4, py - 14, 3, 2, '#c8ccd0'); } } }
         say(k === 'aid' ? 'Mutual aid crews arrive from other regions' : 'Volunteer firefighters turn out', '#ffd23f'); break;
       }
       case 'brief': {
-        // emergency money comes in: coins drop into a pile, a ranger with a clipboard signs off
-        drawRanger(cx - 12, by, now, false, false); P(wx, cx - 8, by - 10, 4, 5, '#efe4c8');
-        const n = Math.floor(Math.min(1, p / .6) * 6);
-        for (let i = 0; i < 6; i++) { const lx = cx + 2 + (i % 3) * 5, ly = by - 3 - Math.floor(i / 3) * 3; if (i < n) { P(wx, lx, ly, 4, 2, '#ffd23f'); P(wx, lx, ly + 2, 4, 1, '#c99a20'); } else if (i === n) { const fy = by - 30 + ((now / 4) % 26); P(wx, lx, Math.round(Math.min(fy, ly)), 4, 2, '#ffd23f'); } }
-        say('Emergency funding approved', '#ffd23f'); break;
+        // emergency money comes in: coins drop into stacks while a ranger signs the papers
+        const y = stage(e, inOut); fig('stand', cx - 20, y, RANGER); P(wx, cx - 16, y - 9, 5, 6, '#8a5a36'); P(wx, cx - 15, y - 9, 4, 5, '#f4ecd8'); lineAt(cx - 14, y - 7, cx - 14 + (Math.floor(now / 150) % 3), y - 7, '#3a5a8a');
+        P(wx, cx - 6, y - 6, 36, 2, '#a8734a'); P(wx, cx - 6, y - 4, 36, 1, '#6a4426'); P(wx, cx - 4, y - 3, 2, 4, '#6a4426'); P(wx, cx + 26, y - 3, 2, 4, '#5a3a22');
+        const n = Math.min(1, p / .75) * 15; for (let i = 0; i < 15; i++) { const st = i % 3, lv = Math.floor(i / 3), lx = cx - 2 + st * 10, ly = y - 8 - lv * 2, d = n - i; if (d <= 0) continue; const fy = d < 1 ? ly - (1 - d) * 26 : ly; P(wx, lx, fy, 8, 2, '#f2c230'); P(wx, lx, fy, 8, 1, '#ffe88a'); P(wx, lx + 7, fy, 1, 2, '#b88a1a'); P(wx, lx + 1, fy + 1, 6, 1, '#d8a424'); }
+        sparkle(cx + 2 + (Math.floor(now / 770) % 3) * 10, y - 18, now); say('Emergency funding approved', '#ffd23f'); break;
       }
       case 'fuelmap': {
-        // a ranger lays out a survey plot with a tape and stakes to measure the fuel on the ground
-        const q = Math.min(1, p / .6); P(wx, ox + 4, by - 2, Math.round((TW - 8) * q), 1, '#ffd23f');
-        for (let i = 0; i < 3; i++) if (q > i / 3) { P(wx, ox + 4 + i * 15, by - 7, 1, 6, '#8a5a2e'); P(wx, ox + 3 + i * 15, by - 8, 3, 2, '#ff5a8a'); }
-        drawRanger(ox + 4 + (TW - 8) * q, by, now, false, false); P(wx, Math.round(ox + 8 + (TW - 8) * q), by - 10, 4, 5, '#efe4c8');
+        // a ranger lays out a survey plot with a tape and stakes, and each square of the plot gets its fuel colour
+        const y = stage(e, inOut, 54, 19), q = Math.min(1, p / .8), x0 = cx - 32, cols = ['#3fae4a', '#a8c83a', '#f2c230', '#f08a24', '#e0322a', '#a8c83a', '#f2c230', '#3fae4a'];
+        for (let i = 0; i < 8; i++) if (q * 9 > i + 1) { const px = x0 + 1 + (i % 4) * 14, py = y - 13 + Math.floor(i / 4) * 8; wx.globalAlpha = .6; P(wx, px, py, 13, 7, cols[i]); wx.globalAlpha = 1; for (let g = 0; g < 1 + i % 4; g++) { P(wx, px + 2 + g * 3, py + 2, 1, 4, '#5a3e28'); P(wx, px + 1 + g * 3, py + 3, 3, 1, '#7a5636'); } }
+        P(wx, x0, y - 14, Math.round(57 * q), 1, '#ffe04a'); P(wx, x0, y + 3, Math.round(57 * q), 1, '#ffe04a'); for (let i = 0; i < 57 * q; i += 5) { P(wx, x0 + i, y - 14, 1, 1, '#2a2a2a'); P(wx, x0 + i, y + 3, 1, 1, '#2a2a2a'); }
+        for (let i = 0; i < 5; i++) if (q > i / 4.2) for (const yy of [y - 14, y + 3]) { P(wx, x0 + i * 14, yy - 5, 1, 7, '#8a5a2e'); P(wx, x0 + 1 + i * 14, yy - 5, 3, 2, '#ff5a8a'); }
+        const rx = x0 + 6 + 57 * q; if (q < 1) walker(rx, y + 2, RANGER, now, false, 0, 180); else fig('stand', rx, y + 2, RANGER, true); P(wx, rx + 4, y - 7, 5, 6, '#8a5a36'); P(wx, rx + 5, y - 6, 4, 5, '#f4ecd8');
         say('Fuel survey plot measured', '#e8c070'); break;
       }
       case 'dispatch': {
-        // a dispatcher with a headset at a radio console, lights blinking as orders go out
-        P(wx, cx - 14, by - 8, 28, 8, '#6a4426'); P(wx, cx - 12, by - 16, 12, 8, '#2a2a2a'); P(wx, cx - 11, by - 15, 10, 6, Math.floor(now / 300) % 2 ? '#3fae4a' : '#2a6a34');
-        for (let i = 0; i < 4; i++) P(wx, cx + 2 + i * 3, by - 11, 2, 2, Math.floor(now / 180 + i) % 3 ? '#ff5a3a' : '#5fff7a');
-        const img = ART.person('#3b7fc4'); wx.drawImage(img, cx + 14, by - img.height); P(wx, cx + 14, by - 15, 1, 3, '#222'); P(wx, cx + 14, by - 15, 7, 1, '#222');
-        if (Math.floor(now / 700) % 3 === 0) for (let i = 1; i <= 3; i++) P(wx, cx + 23 + i * 2, by - 14 - i, 1, i * 2, '#8fe0ff');
+        // a dispatcher at the radio desk: dots on the map screen move as orders go out
+        const y = stage(e, inOut); P(wx, cx - 26, y - 27, 34, 20, '#3a4048'); P(wx, cx - 26, y - 27, 34, 1, '#7a828a'); P(wx, cx - 24, y - 25, 30, 16, '#12301f');
+        for (let i = 0; i < 30; i += 6) P(wx, cx - 24 + i, y - 25, 1, 16, '#1c4a30'); for (let i = 0; i < 16; i += 5) P(wx, cx - 24, y - 25 + i, 30, 1, '#1c4a30');
+        for (let i = 0; i < 4; i++) { const q = clamp(p * 1.6 - i * .18, 0, 1), sx = cx - 22 + (i * 7) % 26, sy = y - 23 + (i * 5) % 12, dx = cx - 8 + (i * 9) % 13, dy = y - 21 + (i * 7) % 9, px = sx + (dx - sx) * q, py = sy + (dy - sy) * q; for (let t = 0; t < q; t += .14) P(wx, sx + (dx - sx) * t, sy + (dy - sy) * t, 1, 1, '#3fae6a'); P(wx, px, py, 2, 2, ['#ffd23f', '#5fff9a', '#8fe0ff', '#ff8a5a'][i]); }
+        P(wx, cx - 28, y - 7, 48, 2, '#a8734a'); P(wx, cx - 28, y - 5, 48, 5, '#7a5232'); P(wx, cx - 28, y - 7, 48, 1, '#d0a070');
+        P(wx, cx + 10, y - 12, 9, 5, '#4a5058'); P(wx, cx + 10, y - 12, 9, 1, '#8a929a'); for (let i = 0; i < 3; i++) P(wx, cx + 11 + i * 3, y - 10, 2, 2, Math.floor(now / 180 + i) % 3 ? '#ff5a3a' : '#5fff7a'); P(wx, cx + 18, y - 19, 1, 7, '#c8ccd0');
+        fig('stand', cx + 28, y, FOLK[1], true); P(wx, cx + 25, y - 13, 6, 1, '#2a2a2a'); P(wx, cx + 24, y - 12, 1, 3, '#2a2a2a'); P(wx, cx + 25, y - 9, 2, 1, '#2a2a2a'); radioWaves(cx + 19, y - 19, now);
         say('Dispatch reassigns everyone', '#8fe0ff'); break;
       }
       case 'shelter': {
-        // a community hall turns into a clean-air shelter: doors open, the air filter fan spins, people walk in
-        P(wx, cx - 14, by - 18, 28, 18, '#b89a6a'); P(wx, cx - 16, by - 21, 32, 4, '#6a4a3a'); P(wx, cx - 3, by - 10, 6, 10, '#2a2a2a');
-        P(wx, cx + 5, by - 15, 7, 7, '#e8e4d8'); const a = Math.floor(now / 80) % 2; P(wx, cx + 8, by - 15 + a * 3, 1, 4 - a * 3, '#3a3a3a'); P(wx, cx + 5 + a * 3, by - 12, 4 - a * 3 + 3, 1, '#3a3a3a');
-        P(wx, cx - 12, by - 16, 6, 4, '#5fb0ff');
-        for (let j = 0; j < 3; j++) { const q = Math.min(1, Math.max(0, (p - j * .15) / .5)); if (q >= 1) continue; const img = ART.person(['#e05a8a', '#3b7fc4', '#8a6aa0'][j]); wx.drawImage(img, Math.round(cx - 40 + q * 38), by - img.height); }
+        // a community hall turns into a clean-air shelter: smoke hangs outside, the filter fan hums, people walk in
+        const y = stage(e, inOut, 58, 18), hx = cx - 6; for (let i = 0; i < 5; i++) { const s = ART.puff(6, 0); wx.globalAlpha = .3 * inOut; wx.drawImage(s, Math.round(cx - 56 + ((i * 25 + now / 90) % 112)), Math.round(y - 26 + Math.sin(i * 2 + now / 900) * 4)); } wx.globalAlpha = 1;
+        shadowAt(hx + 18, y, 38); P(wx, hx, y - 19, 36, 19, '#c8a878'); for (let i = 2; i < 19; i += 3) P(wx, hx, y - 19 + i, 36, 1, '#b0905e'); P(wx, hx, y - 19, 1, 19, '#e4c898'); P(wx, hx + 35, y - 19, 1, 19, '#8a6c44');
+        for (let i = 0; i < 6; i++) P(wx, hx - 3 + i, y - 20 - i, 42 - i * 2, 1, i > 4 ? '#7aa8c8' : '#4a7a9c'); P(wx, hx - 3, y - 19, 42, 1, '#2f5470');
+        P(wx, hx + 5, y - 11, 8, 11, '#ffe9b0'); P(wx, hx + 5, y - 11, 8, 1, '#6a4426'); P(wx, hx + 4, y - 11, 1, 11, '#6a4426'); P(wx, hx + 13, y - 11, 1, 11, '#6a4426'); glowAt(hx + 9, y - 3, 10, 8, '#ffe08a', .35);   // open door, warm light
+        P(wx, hx + 23, y - 15, 10, 10, '#e8ecee'); P(wx, hx + 23, y - 15, 10, 1, '#ffffff'); P(wx, hx + 32, y - 15, 1, 10, '#a8b0b4'); const a = now / 90; for (let i = 0; i < 3; i++) { const b = a + i * 2.09; lineAt(hx + 28, y - 10, hx + 28 + Math.cos(b) * 3.4, y - 10 + Math.sin(b) * 3.4, '#5a7a8c'); } P(wx, hx + 28, y - 10, 1, 1, '#2a3a44'); for (let i = 0; i < 3; i++) { const q = ((now / 700 + i / 3) % 1); wx.globalAlpha = 1 - q; P(wx, hx + 36 + q * 12, y - 13 + i * 3, 3, 1, '#c4ecff'); } wx.globalAlpha = 1;
+        for (let j = 0; j < 4; j++) { const q = clamp((p - j * .16) / .42, 0, 1); if (q <= 0 || q >= 1) continue; wx.globalAlpha = Math.min(1, (1 - q) * 6, q * 6); walker(cx - 50 + q * (hx + 9 - cx + 50), y + 1, FOLK[j], now, false, j); wx.globalAlpha = 1; }
         say('Clean-air shelter open', '#8fe0ff'); break;
       }
       case 'camp': {
-        // a fire camp springs up: tents, a flag, smoke from the cook stove
-        for (let i = 0; i < 3; i++) { const g = Math.min(1, Math.max(0, (p - i * .15) / .3)); if (!g) continue; const tx = ox + 2 + i * 12, h = Math.round(7 * g); for (let r = 0; r < h; r++) P(wx, tx + 5 - Math.round(r * .7), by - r - 1, 1 + Math.round(r * 1.4), 1, i === 1 ? '#3b7fc4' : '#f08a24'); }
-        P(wx, ox + TW - 2, by - 18, 1, 18, '#8a8a8a'); P(wx, ox + TW - 1, by - 18, 6, 4, Math.floor(now / 300) % 2 ? '#e0322a' : '#c0302a');
-        if (rnd() < .2) particles.push({ x: ox + 20, y: by - 3, vx: .1, vy: -.4, life: 40, max: 40, kind: 'smoke', s: 2 });
+        // a fire camp springs up: tents, a flag, a cook stove and a crew sitting down to eat
+        const y = stage(e, inOut, 58, 19); for (let i = 0; i < 4; i++) { const g = clamp((p - i * .1) / .22, 0, 1); if (!g) continue; const tent = ART.tent(), h = Math.max(1, Math.round(tent.height * (g < .8 ? g * 1.35 : 1.4 - g * .4))), tx0 = cx - 42 + i * 20 + (i % 2) * 2, ty = y - 6 + (i % 2) * 5; shadowAt(tx0 + 11, ty, 20); wx.drawImage(tent, 0, 0, tent.width, tent.height, Math.round(tx0), Math.round(ty - h), tent.width, h); }
+        const fg = clamp(p / .3, 0, 1), fh = Math.round(24 * fg); P(wx, cx + 42, y - fh, 1, fh, '#c8ccd0'); for (let i = 0; i < 9; i++) P(wx, cx + 43 + i, y - fh + 1 + Math.round(Math.sin(now / 130 - i * .7) * (i / 7)), 1, 5, i < 3 || i > 5 ? '#d8443a' : '#f4f4ee');
+        if (p > .4) { const sx = cx + 6; P(wx, sx - 4, y + 3, 9, 2, '#5a4a3e'); flameAt(sx, y + 3, 6, now, 1); glowAt(sx, y, 12, 8, '#ff8a2a', .4); P(wx, sx - 3, y - 6, 7, 4, '#6a7078'); P(wx, sx - 3, y - 6, 7, 1, '#a8b0b8'); if (rnd() < .15) particles.push({ x: sx, y: y - 7, vx: .05, vy: -.35, life: 44, max: 44, kind: 'smoke', s: 1.5, c: 1 }); fig('stand', sx - 13, y + 5, FF); fig('stand', sx + 13, y + 6, FF, true); }
         say('Fire camp set up', '#ffd23f'); break;
       }
       case 'night': {
-        // dusk falls over the map, headlamps come on and the crew moves out
-        wx.globalAlpha = .5 * Math.min(1, p / .3); P(wx, 0, 0, WORLD_W, WORLD_H, '#0a1030'); wx.globalAlpha = 1;
-        for (const [j, a, w] of [[0, 3, 4], [1, 1, 4], [2, 0, 4], [3, 0, 3], [4, 0, 3], [5, 0, 3], [6, 0, 4], [7, 1, 5], [8, 3, 5]]) P(wx, cx + 14 + a, by - 58 + j, w, 1, '#f4f0d0');   // crescent moon
-        for (let j = 0; j < 3; j++) { const x = Math.round(ox - 14 + p * 30 + j * 11), img = ART.person('#f2c230'); wx.drawImage(img, x, by - img.height + (Math.floor(now / 140 + j) % 2 ? -1 : 0)); wx.globalAlpha = .35; for (let i = 0; i < 9; i++) P(wx, x + 7 + i, by - 14 - i * .4, 1, 2 + i * .8, '#fff2b0'); wx.globalAlpha = 1; P(wx, x + 5, by - 15, 2, 1, '#ffffff'); }
+        // dusk falls over the map, stars and a crescent moon come out, headlamps go on and the crew moves out
+        const d = Math.min(1, raw / .22, (1 - raw) / .1); wx.globalAlpha = .62 * d; P(wx, 0, 0, WORLD_W, WORLD_H, '#0a1030'); wx.globalAlpha = 1;
+        const mx = cx + 48, my = by - 66; wx.globalAlpha = d; for (let i = 0; i < 26; i++) { const sx = cx - 90 + (i * 47) % 180, sy = by - 92 + (i * 29) % 46; if (Math.hypot(sx - mx, sy - my) > 13) P(wx, sx, sy, 1, 1, Math.floor(now / 400 + i) % 5 ? '#c8d4f8' : '#ffffff'); }
+        glowAt(mx, my, 20, 20, '#f4f0d0', .25 * d); wx.globalAlpha = d; for (let y = -7; y <= 7; y++) for (let x = -7; x <= 7; x++) if (x * x + y * y <= 52 && (x - 3.5) ** 2 + (y + 1.5) ** 2 > 38) P(wx, mx + x, my + y, 1, 1, x + y < -4 ? '#fffbe4' : '#e4dcb0'); wx.globalAlpha = 1;
+        const y = by + 8; for (let j = 0; j < 4; j++) { const x = Math.round(cx - 52 + p * 62 + j * 13), yy = y + (j % 2) * 3; walker(x, yy, FF, now, false, j, 150); lineAt(x - 3, yy - 11, x + 3, yy - 7, '#8a5a2e'); for (let i = 1; i < 16; i++) { const w = 1 + i * .36; for (let v = -w; v <= w; v++) if ((i + Math.round(v)) % 2) { wx.globalAlpha = .6 * (1 - i / 17) * d; P(wx, x + 3 + i, yy - 10 + i * .32 + v, 1, 1, '#fff2b0'); } } wx.globalAlpha = 1; P(wx, x + 2, yy - 11, 2, 1, '#ffffff'); }
         say('Night shift: moving out!', '#fff2b0'); break;
       }
       case 'coord': {
-        // arrows close in on every fire that gets cut, one after another
-        for (let i = 0; i < area.length; i++) { const [ax, ay] = area[i], q = Math.min(1, Math.max(0, (p - i * .08) / .5)), d = Math.round((1 - q) * 26) + 4, mx = ax + TW / 2, my = ay + TH / 2;
-          for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) { P(wx, mx + dx * d - 2, my + dy * d - 2, 4, 4, '#8fd3ff'); P(wx, mx + dx * (d + 5) - 1, my + dy * (d + 5) - 1, 2, 2, '#ffffff'); }
-          if (q > .8 && rnd() < .4) particles.push({ x: mx + (rnd() - .5) * 20, y: my, vx: 0, vy: -.5, life: 26, max: 26, kind: 'smoke', s: 2 }); }
+        // crew, helicopter and engine hit each fire at the same moment: arrows close in, then steam
+        for (let i = 0; i < area.length; i++) { const [ax, ay] = area[i], q = clamp((p - i * .08) / .5, 0, 1), d = (1 - q) * 30 + 7 + Math.sin(now / 160) * 1.2, mx = ax + TW / 2, my = ay + TH / 2;
+          for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) { const hx = mx + dx * d, hy = my + dy * d * .8, c = q > .95 ? '#ffffff' : '#8fd3ff'; for (let s = 0; s < 4; s++) { if (dx) P(wx, hx + dx * s, hy - s, 1, s * 2 + 1, s === 0 ? '#ffffff' : c); else P(wx, hx - s, hy + dy * s, s * 2 + 1, 1, s === 0 ? '#ffffff' : c); } if (dx) P(wx, hx + (dx > 0 ? 4 : -10), hy - 1, 7, 3, '#4a90d0'); else P(wx, hx - 1, hy + (dy > 0 ? 4 : -10), 3, 7, '#4a90d0'); }
+          if (q > .8 && rnd() < .5) mist(mx, my + 6, 26, 1); }
+        if (p > .5 && !e.cf && area.length) { e.cf = 1; flash = Math.max(flash, 1); }
+        const hx = cx - 60 + p * 60; drawHeli(hx, oy - 34, 1, now); lineAt(hx, oy - 25, hx, oy - 14, '#3a3a3a'); drawHeliBucket(hx, oy - 12, 1 - p, p > .6); if (p > .6 && p < .95) curtain(hx, oy - 5, by - 2, 1, WATERC, now, 10);
+        for (let j = 0; j < 2; j++) { const x = ox - 34 + Math.min(1, p * 1.6) * 28 - j * 9; if (p < .62) walker(x, by + 2 + j * 2, FF, now, false, j); else digger(x, by + 2 + j * 2, FF, now, j); }
         say(area.length ? 'All together: now!' : 'Nothing to attack yet', '#8fd3ff'); break;
       }
       case 'monitor': {
-        // a ranger watches from a distance with binoculars and takes notes
-        drawRanger(cx - 24, by, now, false, false); P(wx, cx - 18, by - 14, 4, 2, '#2a2a2a');
-        wx.strokeStyle = '#ffd23f'; wx.setLineDash([2, 3]); wx.beginPath(); wx.moveTo(cx - 14, by - 13); wx.lineTo(cx - 14 + 16 * Math.min(1, p * 2), by - 10); wx.stroke(); wx.setLineDash([]);
+        // a ranger keeps a safe distance on a rock, looks through binoculars and writes it down
+        const x = ox - 14, y = by + 1; shadowAt(x, y, 16); P(wx, x - 8, y - 4, 16, 5, '#7c7c76'); P(wx, x - 6, y - 6, 12, 2, '#9a9a92'); P(wx, x - 6, y - 6, 7, 1, '#b8b8ae'); P(wx, x + 4, y - 4, 4, 5, '#5c5c58');
+        fig('stand', x, y - 5, RANGER); const look = Math.floor(now / 900) % 3; if (look) { P(wx, x + 2, y - 15, 4, 2, '#2a2a2a'); P(wx, x + 6, y - 15, 1, 2, '#8cc4e0'); P(wx, x + 1, y - 13, 2, 3, '#5a9a5e'); } else { P(wx, x + 3, y - 12, 5, 6, '#8a5a36'); P(wx, x + 4, y - 11, 4, 5, '#f4ecd8'); lineAt(x + 5, y - 9, x + 5 + Math.floor(now / 120) % 3, y - 9, '#3a5a8a'); }
+        if (look) for (let d = 4; d < 30 * Math.min(1, p * 2); d++) if (d % 3) { wx.globalAlpha = .8 - d / 50; P(wx, x + 6 + d, y - 14 + d * .22 - d * .07, 1, 1, '#ffe88a'); P(wx, x + 6 + d, y - 14 + d * .22 + d * .1, 1, 1, '#ffe88a'); } wx.globalAlpha = 1;
+        const s = Math.floor(now / 300) % 2; for (const [qx, qy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { P(wx, cx + qx * (17 + s) - (qx > 0 ? 4 : 0), by - 10 + qy * (11 + s), 5, 1, '#ffd23f'); P(wx, cx + qx * (17 + s), by - 10 + qy * (11 + s) - (qy > 0 ? 3 : 0), 1, 4, '#ffd23f'); }
         say('Watching this one burn', '#ffd23f'); break;
       }
       case 'workday': {
-        // neighbours rake needles and carry brush away from the cabins
-        for (const [ax, ay] of area.length ? area : [[ox, oy]]) for (let j = 0; j < 2; j++) { const x = Math.round(ax + 4 + j * 20 + Math.sin(now / 500 + j) * 3), y = ay + TH - 1, img = ART.person(['#e05a8a', '#3b7fc4'][j]); wx.drawImage(img, x, y - img.height); const sw = Math.floor(now / 200 + j) % 2; P(wx, x + 8, y - 11 + sw, 1, 10, '#8a5a2e'); P(wx, x + 6, y - 2 + sw, 5, 1, '#c8a060'); if (rnd() < .15) particles.push({ x: x + 8, y: y - 2, vx: .5, vy: -.7, life: 18, max: 18, kind: 'spark', c: '#8a9a4a' }); }
+        // neighbours rake needles, carry brush and load it on a trailer
+        const spots = (area.length ? area : [[ox, oy]]); spots.forEach(([ax, ay], n) => { const y = ay + TH + 4; for (let j = 0; j < 3; j++) { const o = FOLK[(j + n) % 4];
+          if (j === 1) { const q = (now / 2600 + n * .3) % 1, back = q > .5, x = ax + 4 + (back ? 2 - q * 2 : q * 2) * 30; walker(x, y + 3, o, now, back, 1); if (!back) { P(wx, x + 1, y - 7, 8, 3, '#7a5636'); P(wx, x, y - 9, 6, 2, '#5a8a3a'); P(wx, x + 5, y - 8, 5, 1, '#8ab45a'); } }
+          else { const d = j ? -1 : 1, x = ax + 6 + j * 13 + Math.sin(now / 480 + j) * 2, s = Math.floor(now / 210 + j) % 2; fig('dig', x, y - 1, o, !!j); lineAt(x + 3 * d, y - 7, x + (7 + s * 2) * d, y - 2, '#8a5a2e'); P(wx, x + (7 + s * 2) * d - 2, y - 2, 5, 1, '#c8a060'); if (s && rnd() < .15) particles.push({ x: x + 8 * d, y: y - 3, vx: .5 * d, vy: -.7, life: 18, max: 18, kind: 'spark', c: '#a88a4a' }); } }
+          P(wx, ax + 34, y - 5, 14, 5, '#a8734a'); P(wx, ax + 34, y - 5, 14, 1, '#d0a070'); P(wx, ax + 38, y - 1, 4, 3, '#2a2626'); P(wx, ax + 39, y, 1, 1, '#8a8a84'); const h = Math.round(2 + p * 5); for (let i = 0; i < h; i++) P(wx, ax + 35 + (i % 3), y - 6 - i, 12 - i, 1, i % 2 ? '#5a8a3a' : '#7a5636'); });
         say(area.length ? 'Many hands clear the brush' : 'No community is ready yet', '#8fd06a'); break;
       }
       case 'foam': {
-        // a test drop: the plane flies over and lays a white curtain of foam behind it
-        const y = by - 52, x = Math.round(cx - 90 + p * 180);
-        for (let i = 0; i < 90; i++) { const back = rnd() * Math.min(70, p * 180), fall = Math.min(34, back * .6) * rnd(); P(wx, x - back, y + 6 + fall, rnd() < .4 ? 2 : 1, 1, rnd() < .6 ? '#ffffff' : '#cfe2ec'); }
-        drawPlane(x, y, 1, false);
+        // a test drop: the plane flies over and lays a white curtain that settles as a blanket of foam
+        const y = by - 50, x = cx - 100 + p * 200, st = by + 6;
+        for (let j = -8; j <= 8; j++) for (let i = -46; i <= 46; i++) { if (cx + i > x - 14) break; const d = (i / 46) ** 2 + (j / 8) ** 2 + (nz(1, cx + i, st + j) - .5) * .7, age = Math.min(1, (x - 14 - cx - i) / 26), b = BAYER[(j & 3) * 4 + (i & 3)] / 16; if (d > .85 * age + b * .15) continue; P(wx, cx + i, st + j, 1, 1, d > .7 * age ? '#a8bcc8' : nz(0, i * 2 + 99, j * 3 + 60) > .62 ? '#ffffff' : (i * 7 + j * 5 + Math.floor(now / 260)) % 23 === 0 ? '#9ed6f8' : '#dfeaf0'); }
+        if (x > cx - 44 && x < cx + 56) for (let i = 0; i < 3; i++) curtain(x - 6 - i * 7, y + 11, st - i, 1, FOAMC, now + i * 200, 16); if (p > .25 && p < .9 && rnd() < .5) mist(x - 20, st, 30, 1);
+        wx.globalAlpha = .2; P(wx, x - 12, st + 5, 24, 2, '#000'); wx.globalAlpha = 1; drawPlane(Math.round(x - 13), y, 1, false);
         say('Foam loaded', '#d8f0ff'); break;
       }
       case 'burnboss': {
-        drawRanger(cx - 16, by, now, false, false); P(wx, cx - 2, by - 18, 12, 14, '#efe4c8'); P(wx, cx - 2, by - 18, 12, 2, '#6a4426');
-        for (let i = 0; i < Math.floor(Math.min(1, p / .6) * 4); i++) { P(wx, cx, by - 14 + i * 3, 2, 2, '#3fae4a'); P(wx, cx + 3, by - 14 + i * 3, 6, 1, '#6a6a6a'); }
-        for (let i = 0; i < 3; i++) { const f = ART.flame(4, Math.floor(now / 110 + i) % 4); wx.drawImage(f, cx + 13 + i * 4, by - 4); }
-        say('Burn plan approved', '#ffb040'); break;
+        // the burn boss ticks the plan off point by point beside a small test fire
+        const y = stage(e, inOut), [bx, bt] = board(cx - 12, y, 25, 24), n = Math.min(1, p / .7) * 5;
+        for (let i = 0; i < 5; i++) { P(wx, bx, bt + 1 + i * 4, 3, 3, '#b8a884'); P(wx, bx + 1, bt + 2 + i * 4, 1, 1, '#f0e6cc'); P(wx, bx + 6, bt + 2 + i * 4, 12 - (i * 3) % 5, 1, '#7a6a52'); if (n > i + .5) { P(wx, bx, bt + 2 + i * 4, 1, 1, '#2f9a3a'); P(wx, bx + 1, bt + 3 + i * 4, 1, 1, '#2f9a3a'); P(wx, bx + 2, bt + 1 + i * 4, 1, 2, '#2f9a3a'); P(wx, bx + 3, bt + i * 4, 1, 1, '#2f9a3a'); } }
+        fig('stand', cx - 20, y, { ...FF, hat: ['#e8443a', '#a82a22'] }); lineAt(cx - 17, y - 7, cx - 12, y - 10 - Math.min(4, n) * 2, '#c89a22');
+        for (let i = 0; i < 20; i++) P(wx, cx + 20 + i, y + 1 - (i % 3 === 0 ? 1 : 0), 1, 2, '#2b2724'); glowAt(cx + 30, y - 2, 15, 9, '#ff7a1a', .5); for (let i = 0; i < 5; i++) flameAt(cx + 22 + i * 4, y + 1, 4 + (i % 3) * 2, now, i); if (rnd() < .15) particles.push({ x: cx + 30, y: y - 8, vx: .1, vy: -.4, life: 50, max: 50, kind: 'smoke', s: 2, c: 1 });
+        fig('stand', cx + 46, y + 2, FF, true); say('Burn plan approved', '#ffb040'); break;
       }
       case 'mosaic': case 'model': case 'ics': case 'eplan': {
-        // planning cards: people around a planning table, with the plan drawn on a board behind them
-        P(wx, cx - 16, by - 26, 32, 18, '#efe4c8'); P(wx, cx - 16, by - 26, 32, 1, '#6a4426'); P(wx, cx - 12, by - 8, 1, 8, '#6a4426'); P(wx, cx + 11, by - 8, 1, 8, '#6a4426');
-        const g = Math.min(1, p / .6), bx = cx - 14, bt = by - 24;
-        if (k === 'mosaic') { const cols = ['#3d6b35', '#8fd06a', '#c89a4a', '#5a8a3a']; for (let i = 0; i < Math.floor(g * 12); i++) P(wx, bx + (i % 4) * 7, bt + Math.floor(i / 4) * 5, 6, 4, cols[(i * 3 + Math.floor(i / 4)) % 4]); }
-        if (k === 'model') { for (let i = 0; i < Math.floor(g * 26); i++) P(wx, bx + i, bt + 12 - Math.round(Math.sin(i / 4) * 4 + i / 5), 1, 1, '#e0322a'); P(wx, bx, bt + 14, 27, 1, '#3a3a3a'); }
-        if (k === 'ics') { P(wx, bx + 11, bt + 1, 6, 3, '#3b7fc4'); for (let i = 0; i < Math.min(3, Math.floor(g * 4)); i++) { P(wx, bx + 2 + i * 9, bt + 9, 6, 3, '#f2c230'); P(wx, bx + 5 + i * 9, bt + 5, 1, 4, '#3a3a3a'); } P(wx, bx + 5, bt + 5, 19, 1, '#3a3a3a'); }
-        if (k === 'eplan') { for (let i = 0; i < Math.floor(g * 5); i++) { P(wx, bx + 2 + i * 5, bt + 8, 4, 1, '#3fae4a'); P(wx, bx + 5 + i * 5, bt + 7, 1, 3, '#3fae4a'); } P(wx, bx + 26, bt + 5, 3, 6, '#e0322a'); }
-        drawRanger(cx - 20, by, now, false, false); const img = ART.person('#3b7fc4'); wx.drawImage(img, cx + 17, by - img.height + (Math.floor(now / 400) % 2 ? -1 : 0));
+        // planning cards: people around a board, with the plan being drawn on it
+        const y = stage(e, inOut), [bx, bt] = board(cx - 21, y, 42, 24), g = Math.min(1, p / .7);
+        if (k === 'mosaic') { const cols = [['#2f6b30', '#1f4e24'], ['#8fd06a', '#6aac4a'], ['#c89a4a', '#a87a34'], ['#4a4440', '#2b2724']]; for (let i = 0; i < Math.floor(g * 24.9); i++) { const c = cols[(i * 7 + Math.floor(i / 6) * 3) % 4], px = bx + 1 + (i % 6) * 6, py = bt + 1 + Math.floor(i / 6) * 5; P(wx, px, py, 5, 4, c[0]); P(wx, px + 1, py + 2, 2, 1, c[1]); P(wx, px + 3, py + 1, 1, 1, c[1]); } }
+        if (k === 'model') { P(wx, bx + 1, bt, 1, 19, '#4a4a4a'); P(wx, bx + 1, bt + 19, 36, 1, '#4a4a4a'); for (let i = 0; i < 4; i++) P(wx, bx + 2, bt + 3 + i * 4, 35, 1, '#dccfae'); const f = i => bt + 14 - Math.sin(i / 5) * 3 - i * .22; for (let i = 0; i < Math.floor(g * 34); i++) { const u = Math.max(0, i - 18) * .28; if (i > 18) P(wx, bx + 3 + i, f(i) - u, 1, u * 2 + 2, '#f4b8a0'); P(wx, bx + 3 + i, f(i), 1, 2, i > 18 ? '#e8744a' : '#d8322a'); } if (g >= 1 && Math.floor(now / 300) % 2) P(wx, bx + 36, f(34) - 1, 2, 3, '#d8322a'); }
+        if (k === 'ics') { const box = (x, yy, c, on) => { if (!on) return; P(wx, bx + x, bt + yy, 8, 5, c[0]); P(wx, bx + x, bt + yy, 8, 1, c[1]); P(wx, bx + x + 3, bt + yy + 2, 2, 1, '#ffffff'); }; if (g > .3) { P(wx, bx + 19, bt + 6, 1, 4, '#4a4a4a'); P(wx, bx + 5, bt + 10, 29, 1, '#4a4a4a'); } for (let i = 0; i < 4; i++) if (g > .4 + i * .12) P(wx, bx + 5 + i * 9.6, bt + 10, 1, 3, '#4a4a4a'); box(15, 1, ['#d8443a', '#f08070'], g > .05); [['#3b7fc4', '#7ab0e8'], ['#f2c230', '#ffe88a'], ['#3fae4a', '#7ad484'], ['#e88a34', '#ffb870']].forEach((c, i) => box(1 + i * 9.6, 13, c, g > .5 + i * .12)); }
+        if (k === 'eplan') { P(wx, bx + 1, bt + 1, 36, 18, '#dce8c8'); P(wx, bx + 26, bt + 1, 11, 7, '#a8d0e8'); for (let i = 0; i < 3; i++) { P(wx, bx + 4 + i * 5, bt + 13, 4, 3, '#a8734a'); P(wx, bx + 4 + i * 5, bt + 12, 4, 1, '#c0402e'); } const path = i => [bx + 18 + i * .8, bt + 14 - (i > 8 ? Math.min(5, (i - 8) * .5) : 0)]; for (let i = 0; i < Math.floor(g * 20); i++) if (i % 3 < 2) { const [px, py] = path(i); P(wx, px, py, 1, 2, '#2f9a3a'); } if (g > .9) { P(wx, bx + 33, bt + 9, 4, 4, '#2f9a3a'); P(wx, bx + 34, bt + 10, 2, 2, '#ffffff'); } flameAt(bx + 7, bt + 9, 6, now, 0); }
+        fig('stand', cx - 27, y + 1, RANGER); lineAt(cx - 24, y - 6, cx - 18, y - 12 - Math.sin(now / 300) * 2, '#8a5a2e'); const nod = Math.floor(now / 400) % 4 === 0 ? 1 : 0; fig('back', cx + 27, y + 1 + nod, FOLK[1]); fig('back', cx + 35, y + 4, k === 'ics' ? VOLUNTEER : FOLK[2]);
         say({ mosaic: 'Mosaic plan: burn patches of different ages', model: 'Forecast model running', ics: 'Incident command set up', eplan: 'Emergency plan drawn up' }[k], '#ffd23f'); break;
       }
       default: say(CARDS[k] ? CARDS[k].name : '');
@@ -1075,6 +1401,26 @@ const RENDER = (() => {
   }
 
   // ---------- frame ----------
+  // Cards that change the land: the old land stays visible until the work reaches it. Each entry gives, for progress p (0..1),
+  // the x position (in pixels from the left of tile i) up to which the new land shows, or null for a slow cross-fade.
+  const pace = raw => clamp((raw - .12) / .7, 0, 1);
+  const WIPE = {
+    rx: (p, i) => clamp(Math.min(1, p / .9) * 1.25 - i * .06, 0, 1) * (TW + 18) - 8, burnout: (p, i) => WIPE.rx(p, i),
+    brk: (p, i) => -4 + clamp(p * 1.15 - i * .05, 0, 1) * (TW + 8), aspen: p => p / .85 * (TW + 6) - 3,
+    retard: (p, i, e) => tankerX(e, p * .7 + .12) - 14 - tileX(e.area[i][0]), drone: () => null, peat: () => null
+  };
+  function drawOld(now) {
+    for (const e of [cur, ...queue]) {
+      if (!e || !e.old || e.old.width !== WORLD_W || e.old.height !== WORLD_H) continue;
+      const p = e === cur ? pace((now - e.t0) / e.dur) : 0, up = 34;
+      (e.area && e.area.length ? e.area : [[e.x, e.y]]).forEach(([ax, ay], i) => {
+        const w = e === cur ? WIPE[e.k](p, i, e) : -9, x0 = Math.max(0, tileX(ax) - 8), x1 = Math.min(WORLD_W, tileX(ax) + TW + 8), y0 = tileY(ay) - up, h = Math.min(WORLD_H - y0, TH + up + 4);
+        if (w === null) { wx.globalAlpha = 1 - p; wx.drawImage(e.old, x0, y0, x1 - x0, h, x0, y0, x1 - x0, h); wx.globalAlpha = 1; return; }
+        const from = Math.max(x0, Math.round(tileX(ax) + w)); if (from < x1) wx.drawImage(e.old, from, y0, x1 - from, h, from, y0, x1 - from, h);
+      });
+    }
+  }
+  let buildSite = '';
   let ui = {}, lastT = 0, fcVer = -1, fcCache = [];
   function frame(now) {
     if (!S) return;
@@ -1086,9 +1432,16 @@ const RENDER = (() => {
       if (keys.has('l')) dx -= sp; if (keys.has('r')) dx += sp; if (keys.has('u')) dy -= sp; if (keys.has('d')) dy += sp;
       user.x += dx; user.y += dy; if (!busy()) { camT.x = cam.x = user.x; camT.y = cam.y = user.y; }
     }
-    if (terrainVer !== S.ver || terrainKey !== seasonKey()) drawTerrain();
+    const site = cur && cur.type === 'cardplay' && cur.k === 'look' && (now - cur.t0) / cur.dur < .35 ? cur.x + ',' + cur.y : '';   // while a lookout is being built, the finished tower is not on the map yet
+    if (site !== buildSite) { buildSite = site; terrainVer = -1; }
+    if (terrainVer !== S.ver || terrainKey !== seasonKey()) {
+      const e = [cur, ...queue].find(q => q && q.type === 'cardplay' && WIPE[q.k] && !q.old);   // keep a picture of the land as it was, so the work can be seen happening
+      if (e && terrainVer >= 0 && terrainKey === seasonKey()) { const [c, x] = mk(WORLD_W, WORLD_H); x.drawImage(terrain, 0, 0); e.old = c; }
+      drawTerrain();
+    }
     drawBackdrop(now);
     wx.drawImage(terrain, 0, 0);
+    drawOld(now);
     drawWater(now);
     drawFires(now);
     if (!S.winter) for (const m of S.markers) drawMarker(m, now);
@@ -1180,8 +1533,8 @@ const RENDER = (() => {
     if (ui.hover && !ui.card) { wx.strokeStyle = '#ffffff'; wx.lineWidth = 1; wx.strokeRect(tileX(ui.hover.x) + .5, tileY(ui.hover.y) + .5, TW - 1, TH - 1); }
     stepParticles();
     drawEvent(now);
-    if (fly) { const p = (now - fly.t0) / 1300, px = -30 + p * (WORLD_W + 60); P(wx, px, fly.y, 22, 5, '#ffd23f'); P(wx, px + 7, fly.y - 5, 5, 15, '#ffd23f'); P(wx, px + 19, fly.y + 1, 3, 2, '#3a3a3a'); P(wx, px, fly.y + 4, 22, 1, '#c99a20'); if (p > 1) fly = null; }
-    if (flash > 0) { wx.globalAlpha = flash / 7; P(wx, 0, 0, WORLD_W, WORLD_H, '#ffffff'); wx.globalAlpha = 1; flash--; }
+    if (fly) { const p = (now - fly.t0) / 1300, px = -30 + p * (WORLD_W + 60); drawPlane(Math.round(px), Math.round(fly.y - 4), 1); if (p > 1) fly = null; }
+    if (flash > 0) { wx.globalAlpha = Math.min(.42, flash / 9); P(wx, 0, 0, WORLD_W, WORLD_H, '#ffffff'); wx.globalAlpha = 1; flash--; }
     // camera eases toward its target; at rest the scale snaps to whole screen pixels so art pixels stay square
     cam.x += (camT.x - cam.x) * .1; cam.y += (camT.y - cam.y) * .1; cam.z += (camT.z - cam.z) * .1;
     const dpr = window.devicePixelRatio || 1, cw = view.clientWidth, chh = view.clientHeight;

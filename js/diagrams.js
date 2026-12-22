@@ -35,7 +35,22 @@ const DIAGRAMS = (() => {
   }
   function disc(c, cx, cy, r, col) {
     cx = Math.round(cx); cy = Math.round(cy); r = Math.max(0, Math.round(r));
-    for (let dy = -r; dy <= r; dy++) { const hw = Math.floor(Math.sqrt(r * r - dy * dy) + 0.4); R(c, cx - hw, cy + dy, hw * 2 + 1, 1, col); }
+    for (let dy = -r; dy <= r; dy++) { const hw = Math.floor(Math.sqrt(Math.max(0, (r + 0.35) * (r + 0.35) - dy * dy))); R(c, cx - hw, cy + dy, hw * 2 + 1, 1, col); }
+  }
+  // a round billow of smoke or cloud: dark lower right rim, body, lit upper left with a few ragged pixels between the tones
+  function billow(c, cx, cy, r, col) {
+    cx = Math.round(cx); cy = Math.round(cy); r = Math.max(1, Math.round(r));
+    const T = [mix(col, '#1c1a20', 0.28), col, mix(col, '#ffffff', 0.16), mix(col, '#ffffff', 0.34)], lim = (r + 0.35) * (r + 0.35);
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      if (dx * dx + dy * dy > lim) continue;
+      const l = -(dx + dy * 1.2) / r + ((dx + dy) & 1 ? 0.16 : -0.16);
+      R(c, cx + dx, cy + dy, 1, 1, T[l > 0.95 ? 3 : l > 0.3 ? 2 : l > -0.75 ? 1 : 0]);
+    }
+  }
+  // smoke that has room to spread is a clump of three billows instead of one ball
+  function clump(c, x, y, r, col) {
+    if (r < 3) { billow(c, x, y, r, col); return; }
+    billow(c, x - r * 0.75, y + r * 0.3, r * 0.65, col); billow(c, x + r * 0.8, y + r * 0.15, r * 0.7, col); billow(c, x, y - r * 0.15, r * 0.9, col);
   }
   function puff(c, x, y, r, col, shade) { disc(c, x + 1, y + 1, r, shade); disc(c, x, y, r, col); }
   function ground(c, y, top, body, y1 = H) {
@@ -122,7 +137,7 @@ const DIAGRAMS = (() => {
   function smokeCol(c, x, base, n, t, s, dark = '#4a4440', light = '#a8a29a', drift = 0.4, speed = 2600) {
     for (let i = 0; i < n; i++) {
       const a = ((t / speed) + i / n + rnd(s + i) * 0.1) % 1, r = 1 + Math.round(a * 4);
-      disc(c, x + Math.sin(a * 6 + i) * 2 + a * 30 * drift, base - 4 - a * 34, r, mix(dark, light, a));
+      clump(c, x + Math.sin(a * 6 + i) * 2 + a * 30 * drift, base - 4 - a * 34, r, mix(dark, light, a));
     }
   }
 
@@ -339,7 +354,7 @@ const DIAGRAMS = (() => {
     }
     if (k > 0) for (let i = 0; i < 12; i++) {
       const a = ((t / 3000) + i / 12) % 1, sx = lerp(xl, xr, rnd(i)) + a * 40, sy = 66 - a * 44;
-      disc(c, sx, sy, 2 + a * 4, mix('#4a4440', '#c0bab2', a));
+      clump(c, sx, sy, 2 + a * 4, mix('#4a4440', '#c0bab2', a));
     }
     if (k > 0) {
       for (let j = 0; j < 4; j++) lflame(c, xr - j * 5, 87, 15 + ((j * 5) % 7), 1, t, j);
@@ -362,7 +377,7 @@ const DIAGRAMS = (() => {
     sky(c, '#8a9aa4', '#f0c08a', 0, gy);
     far(c, gy - 4, '#7a7a6a', 12);
     // big smoke plume leaning downwind
-    for (let i = 0; i < 12; i++) { const a = ((t / 3200) + i / 12) % 1; disc(c, 30 + a * 70 + Math.sin(a * 7 + i) * 3, 52 - a * 46, 3 + a * 7, mix('#3a3430', '#9a928a', a)); }
+    for (let i = 0; i < 12; i++) { const a = ((t / 3200) + i / 12) % 1; clump(c, 30 + a * 70 + Math.sin(a * 7 + i) * 3, 52 - a * 46, 3 + a * 7, mix('#3a3430', '#9a928a', a)); }
     // ground with a river gap
     R(c, 0, gy, W, H - gy, '#3a2a1a'); R(c, 0, gy, W, 2, '#4f7a34'); R(c, 0, gy, 66, 2, '#241c16');
     for (let x = 0; x < W; x += 3) if (rnd(x * 13) < 0.45) R(c, x, gy + 4 + (x * 7) % 9, 1, 1, '#4a3622');
@@ -507,7 +522,7 @@ const DIAGRAMS = (() => {
     const s1 = seg(p, -0.03, 0.26), s2 = seg(p, 0.3, 0.55), s3 = seg(p, 0.58, 0.8);
     const heat = s1 * 0.15 + s2 * 0.3 + s3 * 0.55;
     sky(c, mix('#7fbfe6', '#b85a30', heat), mix('#d6edf5', '#f0a858', heat), 0, 92);
-    if (s3 > 0) for (let i = 0; i < 8; i++) { const a = ((t / 4000) + i / 8) % 1; disc(c, 70 + i * 9 + a * 20, 30 - a * 26, 5 + a * 6, mix('#4a3c34', '#8a7a6e', a)); }
+    if (s3 > 0) for (let i = 0; i < 8; i++) { const a = ((t / 4000) + i / 8) % 1; clump(c, 70 + i * 9 + a * 20, 30 - a * 26, 5 + a * 6, mix('#4a3c34', '#8a7a6e', a)); }
     ground(c, 92, s1 > 0.5 ? '#3a3a26' : '#4a7a30', '#3a2a1a');
     const trees = [[16, 34], [42, 44], [96, 66], [148, 50], [176, 38]];
     const sf = 106; // the surface fire is already burning under the trees; the story is how it climbs
@@ -700,7 +715,7 @@ const DIAGRAMS = (() => {
     });
     if (f > 0) {
       for (let x = Math.max(-10, xf - 60); x < Math.min(W + 10, xf); x += 6) lflame(c, x, 88, 20 + ((x * 7) % 9) + (x > xf - 15 ? 6 : 0), 0.35, t, x);
-      for (let i = 0; i < 6; i++) { const a = ((t / 2600) + i / 6) % 1; disc(c, xf - 40 + i * 6, 52 - a * 40, 4 + a * 6, mix('#3a3430', '#7a7068', a)); }
+      for (let i = 0; i < 6; i++) { const a = ((t / 2600) + i / 6) % 1; clump(c, xf - 40 + i * 6, 52 - a * 40, 4 + a * 6, mix('#3a3430', '#7a7068', a)); }
     }
     if (p > 0.92) smokeCol(c, 96, 80, 8, t, 2, '#3a3430', '#9a948c', 0.3);
     // year counter
@@ -720,7 +735,7 @@ const DIAGRAMS = (() => {
     const p = ph(t, 7600), melt = seg(p, 0.44, 0.58), pop = seg(p, 0.56, 0.74), ign = seg(p, 0.72, 0.96), sy = 42, tgx = 132;
     sky(c, mix('#7a8ea4', '#7fbfe6', melt), mix('#c4d0dc', '#d6edf5', melt), 0, sy);
     const cx = 56 + seg(p, 0, 0.56) * 56;
-    if (pop > 0.25) { const rise = seg(pop, 0.25, 0.6); c.drawImage(ART.zombie(Math.floor(t / 200) % 2), cx - 8, Math.round(sy - 22 * rise)); }
+    if (pop > 0.25) { const rise = seg(pop, 0.25, 0.6); c.drawImage(ART.zombie(Math.floor(t / 200) % 2), cx - 10, Math.round(sy - 26 * rise)); }
     const snowy = melt < 0.5;
     [14, 36, tgx, 158, 178].forEach((x, i) => {
       const h = 22 + (i * 5) % 6, hit = x === tgx && ign > 0.25;
@@ -781,7 +796,7 @@ const DIAGRAMS = (() => {
     for (let y = 92; y >= top; y -= 3) {
       const hg = 92 - y, r = Math.round(4 + hg * 0.15), ox = Math.round(Math.sin(y * 0.15 + t / 400) * 2 + hg * 0.06);
       const col = mix('#5a4a44', '#e8eaee', cl(hg / 60, 0, 1));
-      puff(c, bx + ox, y, r, col, mix(col, '#40404a', 0.35));
+      for (const [d, k] of [[-0.55, 0.75], [0.6, 0.7], [0, 0.85]]) billow(c, bx + ox + d * r + (rnd(y * 3 + d * 9) - 0.5) * 3, y + (rnd(y + d) - 0.5) * 3, r * k, y > 78 ? mix(col, '#c8501a', (y - 78) / 26) : col);
     }
     if (an > 0) { // anvil: the cloud top hits the stable layer and spreads out flat, mostly downwind
       const x0 = Math.round(bx - 8 - an * 14), x1 = Math.round(bx + 10 + an * 96), ay = top - 1;
@@ -901,7 +916,7 @@ const DIAGRAMS = (() => {
     // lookout tower
     const tx = 166;
     R(c, tx - 8, 34, 1, gy - 34, '#6a4a2a'); R(c, tx + 8, 34, 1, gy - 34, '#6a4a2a');
-    for (let y = 38; y < gy; y += 10) for (let i = 0; i < 16; i++) { R(c, tx - 8 + i, y + Math.round(i * 10 / 16), 1, 1, '#8a6a3a'); R(c, tx + 8 - i, y + Math.round(i * 10 / 16), 1, 1, '#8a6a3a'); }
+    for (let y = 38; y < gy; y += 10) for (let i = 0; i < 16; i++) { if (y + Math.round(i * 10 / 16) >= gy) break; R(c, tx - 8 + i, y + Math.round(i * 10 / 16), 1, 1, '#8a6a3a'); R(c, tx + 8 - i, y + Math.round(i * 10 / 16), 1, 1, '#8a6a3a'); }
     R(c, tx - 11, 24, 23, 11, '#8a5a36'); R(c, tx - 13, 20, 27, 4, '#6a2a1a'); R(c, tx - 13, 20, 27, 1, '#9a4a2a');
     R(c, tx - 9, 27, 19, 5, '#ffe08a');
     const spot = seg(p, 0.32, 0.36);
@@ -965,7 +980,7 @@ const DIAGRAMS = (() => {
       const e = i / n * 0.75, a = (p - e) / 0.42; if (a < 0 || a > 1) continue;
       const x = 24 + a * 160; let y = 84 - 62 * Math.min(1, a * 3.5) + Math.sin(a * 9 + i) * 3;
       if (x > 130) y += (x - 130) * 0.55;
-      disc(c, x, y, 2 + a * 4, mix('#4a4038', '#a89a88', Math.min(1, a * 2)));
+      clump(c, x, y, 2 + a * 4, mix('#4a4038', '#a89a88', Math.min(1, a * 2)));
     }
     smokeCol(c, 22, 82, 5, t, 1, '#3a3430', '#6a625a', 0.6, 1800);
     if (hz > 0) for (let y = 20; y < 89; y++) for (let x = 112 + (y % 2); x < W; x += 2) if (rnd(x * 7 + y * 131) < hz * 0.55 * seg(y, 20, 50)) R(c, x, y, 1, 1, '#c0a888');
@@ -1000,7 +1015,7 @@ const DIAGRAMS = (() => {
     // house (metal roof)
     R(c, 97, 47, 18, 16, '#3a3a40'); R(c, 98, 48, 16, 14, '#8a8e96'); R(c, 98, 54, 16, 2, '#6a6e76'); R(c, 98, 48, 16, 1, '#b0b4ba'); R(c, 109, 44, 3, 4, '#6a6a6a');
     dashedRect(c, 44, 2, 124, 104, '#e8f0e0'); dashedRect(c, 68, 20, 76, 70, '#ffffff'); dashedRect(c, 90, 40, 32, 30, '#ffffff');
-    txt(c, '30M', 47, 5, '#e8f0e0'); txt(c, '10M', 71, 23, '#ffffff'); txt(c, '1.5M', 93, 43, '#3a3020');
+    txt(c, '30M', 47, 5, '#e8f0e0'); txt(c, '10M', 71, 23, '#ffffff'); txt(c, '1.5M', 97, 64, '#3a3020');
     // fire in the forest on the left
     for (let y = 10; y < H; y += 14) for (let x = 6; x < 34; x += 10) fl(c, x + ((y / 14) % 2) * 5, y + 6, 7 + ((x + y) % 4), t, x + y);
     // embers
@@ -1040,7 +1055,7 @@ const DIAGRAMS = (() => {
     if (s > 0.25) smokeCol(c, 148, 66, 6, t, 4, '#3a3430', '#9a948c', 0.3);
     else smokeCol(c, 148, 72, 3, t, 4, '#c8c8c8', '#f0f0f0', 0.2);
     for (let j = 0; j < 7; j++) { const h = (10 + (j % 3) * 4) * s; if (h >= 3) fl(c, 124 + j * 8, 82, h, t, j); }
-    if (p > 0.52 && p < 0.82) for (let i = 0; i < 6; i++) { const a = ((t / 900) + i / 6) % 1; disc(c, 126 + i * 9, 74 - a * 22, 2 + a * 3, mix('#d8dce0', '#ffffff', a)); }
+    if (p > 0.52 && p < 0.82) for (let i = 0; i < 6; i++) { const a = ((t / 900) + i / 6) % 1; clump(c, 126 + i * 9, 74 - a * 22, 2 + a * 3, mix('#d8dce0', '#ffffff', a)); }
     let px, py;
     if (p < 0.32) { const k = p / 0.32; px = lerp(-24, 78, k); py = lerp(58, 76, ease(seg(k, 0, 0.45))); }
     else if (p < 0.5) { const k = (p - 0.32) / 0.18; px = lerp(78, 120, k); py = lerp(76, 36, ease(k)); }
@@ -1088,7 +1103,7 @@ const DIAGRAMS = (() => {
     // lane 2: not caught
     const g2 = ease(seg(p, 0.04, 0.85)), L = 50 - g2 * 50, Rr = 50 + g2 * 80;
     for (let i = 0; i < 14; i++) { const x = 4 + i * 9; tree(c, g2 > 0.05 && x > L + 4 && x < Rr - 6 ? 'snag' : 'spruce', x, 99, 11 + (i * 3) % 4, null, i + 3); }
-    if (g2 > 0.2) for (let i = 0; i < 5; i++) { const a = ((t / 2600) + i / 5) % 1; disc(c, lerp(L, Rr, (i + 0.5) / 5) + a * 10, 88 - a * 30, 2 + a * 4 + g2 * 2, mix('#3a3430', '#8a847c', a)); }
+    if (g2 > 0.2) for (let i = 0; i < 5; i++) { const a = ((t / 2600) + i / 5) % 1; clump(c, lerp(L, Rr, (i + 0.5) / 5) + a * 10, 88 - a * 30, 2 + a * 4 + g2 * 2, mix('#3a3430', '#8a847c', a)); }
     if (p > 0.04) for (let x = L; x <= Rr; x += 6) { const edge = x < L + 8 || x > Rr - 8; fl(c, x, 99, (3 + g2 * 10) * (edge ? 1 : 0.7) + ((x * 7) % 3), t, x | 0); }
     R(c, 0, 52, 128, 2, PANEL);
     // stats panel: 3% of fires make 97% of area
@@ -1463,7 +1478,7 @@ const DIAGRAMS = (() => {
     if (!out) {
       for (let j = 0; j < 4; j++) { const h = hf * (1 - j * 0.18); if (h >= 2) lflame(c, xf - j * 5, gy + 1, h, 0.3, t, j); }
       for (let x = Math.max(0, xf - 16); x < xf - 4; x += 3) if ((Math.floor(t / 140) + x) % 3) R(c, x, gy - 1, 1, 1, '#ff7a1a');
-      if (xf > 44) for (let i = 0; i < 3; i++) { const a = ((t / 900) + i / 3) % 1; disc(c, xf - 2 + i * 3 + Math.round(a * 4), Math.round(gy - 6 - a * 14), 1 + Math.round(a), mix('#e8eef0', '#c8d4d8', a)); }
+      if (xf > 44) for (let i = 0; i < 3; i++) { const a = ((t / 900) + i / 3) % 1; clump(c, xf - 2 + i * 3 + Math.round(a * 4), Math.round(gy - 6 - a * 14), 1 + Math.round(a), mix('#e8eef0', '#c8d4d8', a)); }
       smokeCol(c, Math.max(30, xf - 10), gy - 6, 4, t, 3, '#4a4440', '#b0aaa2', 0.4);
     } else if (p < 0.9) smokeCol(c, 112, gy - 2, 3, t, 4, '#b8b4ae', '#e8e6e2', 0.2, 3200);
     // flame-height meter: the dashed line is the height needed to reach the crowns
@@ -1554,7 +1569,7 @@ const DIAGRAMS = (() => {
       for (let x = xf - 10; x <= xf; x += 3) lflame(c, x, gy + 1, 5 + ((x * 5 + 300) % 3), 0.9, t, x + 30);
       for (let i = 0; i < 3; i++) R(c, xf - 30 - i * 12, gy - 14 - i * 3, 8, 1, '#ffffff');
     }
-    if (started && p < 0.62) for (let i = 0; i < 5; i++) { const a = ((t / 1500) + i / 5) % 1, x = Math.min(xf, 200) - 14 - i * 9 + Math.round(a * 10); if (x > 0) disc(c, x, Math.round(gy - 6 - a * 20), 1 + Math.round(a * 2), mix('#8a8480', '#d0ccc6', a)); }
+    if (started && p < 0.62) for (let i = 0; i < 5; i++) { const a = ((t / 1500) + i / 5) % 1, x = Math.min(xf, 200) - 14 - i * 9 + Math.round(a * 10); if (x > 0) clump(c, x, Math.round(gy - 6 - a * 20), 1 + Math.round(a * 2), mix('#8a8480', '#d0ccc6', a)); }
     arrowH(c, 6, 8, 26, '#ffffff', 1);
     // gauges: spread speed high, flame intensity low
     const k = ease(seg(p, 0.08, 0.24)) * (1 - ease(seg(p, 0.5, 0.58)));

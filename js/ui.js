@@ -263,7 +263,10 @@ function overReview() {
   };
   return `${st.n ? `<p>${T('Your strategy: <b>{s}</b>.', { s: T(STRATS[st.s].name) })}</p>` : ''}${src.length ? `<p>${T('Where your HP went')}: ${src.map(k => `${N[k]} <b>${h[k]}</b>`).join(' · ')}.</p><p class="mute">${TIP[src[0]]}</p>` : ''}`;
 }
-function closeModal() { S.modal = null; $('overlay').classList.remove('on'); render(); }
+function closeModal() {
+  if (S.over && S.modal && S.modal.kind !== 'over' && !pendingModal) { openModal({ kind: 'over' }); return; }   // notes read after a lost run lead back to its summary
+  S.modal = null; $('overlay').classList.remove('on'); render();
+}
 function renderModal() {
   const o = $('overlay'), el = $('modal'), md = S.modal;
   if (!md) { o.classList.remove('on'); return; }

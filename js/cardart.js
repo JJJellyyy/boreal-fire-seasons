@@ -107,6 +107,7 @@ const CARDART = (() => {
   // side view facing right, leaning over a tool, 9 x 12
   const DIG = ['...hhH...', '..hhhHH..', '...asS...', '..tttsS..', '.ttttTT..', '.tttTTTs.', '..tTT..s.', '..pPP....', '..pPP....', '.pP..P...', '.p...P...', 'bb...bb..'];
   // side view walking right, 8 x 12
+  const PASS = ['..hhH...', '.hhhHHH.', '..asS...', '..ssS...', '.tttT...', '.tttT...', '.tsTT...', '.ttTT...', '..pPP...', '..pPP...', '..pPP...', '..bbb...'];   // the step in between: legs together
   const WALK = ['..hhH...', '.hhhHHH.', '..asS...', '..ssS...', '.tttT...', '.ttTTs..', '.ttTT...', '.sTT....', '..pPP...', '.pP.P...', '.p...P..', 'bb...bb.'];
   function person(rows, ox, oy, o, flip) {
     const pal = {
@@ -725,11 +726,33 @@ const CARDART = (() => {
     try { S[key](); }
     catch (e) { if (typeof console !== "undefined") console.warn("CARDART " + g + ": " + e.message); cx.clearRect(0, 0, CW, CH); x = cx; S._fallback(); }
     finally { x = prev; }
+    // some scenes leave a see-through strip between the tree line and the ground: let the ground below grow up into it
+    const im = cx.getImageData(0, 0, CW, CH), d = im.data;
+    for (let k = 0; k < CW; k++) for (let y = CH - 2; y >= 0; y--) { const o = (y * CW + k) * 4, b = o + CW * 4; if (d[o + 3] < 255 && d[b + 3] === 255) for (let i = 0; i < 4; i++) d[o + i] = d[b + i]; }
+    cx.putImageData(im, 0, 0);
+    return cache[key] = c;
+  }
+
+  // the vehicles and people of the card pictures, as stand-alone sprites for the animations on the map
+  const SPR = {
+    scooper: [26, 12, () => scooper(0, 0)], tanker: [33, 12, () => tanker(0, 0)], dozer: [20, 11, () => dozer(0, 0)], car: [12, 7, body => car(0, 0, body)],
+    stand: [7, 12, o => person(STAND, 0, 0, o)], kid: [7, 9, o => person(KID, 0, 0, o)], back: [7, 12, o => person(BACK, 0, 0, o)], dig: [9, 12, o => person(DIG, 0, 0, o)],
+    walk: [8, 12, o => person(WALK, 0, 0, o)], pass: [8, 12, o => person(PASS, 0, 0, o)]
+  };
+  const HAIRED = { stand: 'hair' };
+  SPR.hair = [7, 12, o => person(HAIR, 0, 0, o)];
+  function sprite(name, o, flip) {
+    if (o && !o.hat && HAIRED[name]) name = HAIRED[name];
+    const key = 'spr' + name + (o ? JSON.stringify(o) : '') + !!flip;
+    if (cache[key]) return cache[key];
+    const [w, h, fn] = SPR[name], [c, cx] = ART.mk(w, h), prev = x;
+    x = cx; if (flip) { cx.translate(w, 0); cx.scale(-1, 1); }
+    try { fn(o); } finally { x = prev; }
     return cache[key] = c;
   }
 
   return {
-    W: CW, H: CH,
+    W: CW, H: CH, sprite,
     draw(canvas, g) {
       canvas.width = CW; canvas.height = CH;
       const c = canvas.getContext('2d'); c.imageSmoothingEnabled = false;

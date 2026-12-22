@@ -455,7 +455,7 @@ function endTurn() {
   if (dmg || smoke) log(T('Fire reaches communities ({d}) and smoke spreads ({s}).', { d: dmg, s: smoke }) + ' -' + total + ' HP.');
   if (total > 0) S.events.push({ type: 'hurt', d: total });
   burnStep(burning);
-  for (const t of S.grid) { if (!t.fire) t.watch = 0; if (t.retard > 0) t.retard--; if (S.turn >= 1 && t.zFresh && t.fire === 0) t.zFresh = 0; }
+  for (const t of S.grid) { if (!t.fire) t.watch = 0; if (t.retard > 0 && --t.retard === 0) t.drop = 0; if (S.turn >= 1 && t.zFresh && t.fire === 0) t.zFresh = 0; }
   bump();
   emit('turnEnd', S.events);
   if (S.hp <= 0) { S.over = 1; emit('over'); return; }
@@ -691,7 +691,7 @@ function play(card, t) {
   switch (k) {
     case 'hotshot': case 'crew': { t.crew = 1; t.crewP = k === 'hotshot' ? 1 : 0; t.cxp = card.up ? (k === 'hotshot' ? 2 : 1) : 0; fx.station = 1; log(T('A ground crew is stationed here for good. Each turn it marches toward the nearest fire and fights it.')); } break;
     case 'bomber': scorch(t); t.fire = 0; t.retard = Math.max(t.retard, 1); for (const n of nbrs(t)) n.fire = Math.max(0, n.fire - (card.up ? 2 : 1)); foamOn(t); break;
-    case 'retard': for (const n of areaOf(k, t)) n.retard = card.up ? 3 : 2; break;
+    case 'retard': for (const n of areaOf(k, t)) { n.retard = card.up ? 3 : 2; n.drop = 1; } break;   // drop: 1 = red retardant, 2 = foam (only for the look of the ground)
     case 'brk': for (const n of areaOf(k, t, S.orient, card.up)) { n.type = 'brk'; n.fuel = 0; } break;
     case 'rx': {
       const set = areaOf(k, t);
@@ -742,7 +742,7 @@ function play(card, t) {
   emit('played', fx);
   return true;
 }
-function foamOn(t) { if (pw('foam')) for (const n of [t, ...nbrs(t, D4)]) if (n.type !== 'water') n.retard = Math.max(n.retard, 2); }
+function foamOn(t) { if (pw('foam')) for (const n of [t, ...nbrs(t, D4)]) if (n.type !== 'water') { n.retard = Math.max(n.retard, 2); n.drop = 2; } }
 
 // ---------- stationed ground crews ----------
 // A stationed crew stays for the rest of the game. Each turn it fights the fire on its tile, or marches
