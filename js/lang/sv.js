@@ -109,6 +109,8 @@ I18N.sv = {
 "Notes appear as you discover how fire works. Click one to see its explainer again.": "Anteckningar dyker upp när du upptäcker hur brand fungerar. Klicka på en för att se förklaringen igen.",
 "Draw": "Dra",
 "Discard": "Kasta",
+"Played": "Spelade",
+"No more cards to draw this turn: the cards you played come back when you end the turn.": "Inga fler kort att dra den här turen: korten du har spelat kommer tillbaka när du avslutar turen.",
 "Deck": "Lek",
 "Start fire season (E)": "Starta brandsäsongen (E)",
 "End turn (E)": "Avsluta tur (E)",
@@ -1114,7 +1116,7 @@ I18N.sv = {
 ],
 [
 "Din lek",
-"Du drar 4 kort varje tur. När draghögen är tom blandas slänghögen in igen. Ett nytt kort läggs överst i draghögen, så du kan spela det nästa tur. Planer gäller till vintern. Kort märkta ”förbrukat” och planer kommer tillbaka till leken varje vår. Lag, patruller, torn och FireSmart-hem stannar på kartan för gott, och deras kort lämnar leken."
+"Du drar 4 kort varje tur. När draghögen är tom blandas slänghögen in igen. Kort du spelar ligger åt sidan tills du avslutar turen, så varje kort kan bara spelas en gång per tur. Ett nytt kort läggs överst i draghögen, så du kan spela det nästa tur. Planer gäller till vintern. Kort märkta ”förbrukat” och planer kommer tillbaka till leken varje vår. Lag, patruller, torn och FireSmart-hem stannar på kartan för gott, och deras kort lämnar leken."
 ],
 [
 "Spela ett kort",

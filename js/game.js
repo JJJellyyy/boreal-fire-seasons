@@ -275,7 +275,7 @@ function burnStep(burning) {
 
 // ---------- run / turns ----------
 function newRun(opts = {}) {
-  S = { practice: !!opts.practice, year: opts.practice ? 0 : 1, si: 0, turn: 0, hp: 50, maxHp: 50, energy: 0, maxEnergy: 3, deck: [], draw: [], hand: [], discard: [], exhaust: [],
+  S = { practice: !!opts.practice, year: opts.practice ? 0 : 1, si: 0, turn: 0, hp: 50, maxHp: 50, energy: 0, maxEnergy: 3, deck: [], draw: [], hand: [], discard: [], played: [], exhaust: [],
     grid: [], weather: null, next: null, markers: [], allies: [], humanMod: 0, wave: 1, seen: {}, notes: [], logs: [], boss: null, charge: 0, iaFree: 0,
     diff: DIFFS[opts.diff] ? opts.diff : 'easy', stats: { burned: 0 }, ys: { wild: 0, rx: 0 }, hist: [], events: [], ver: 1, modal: null, orient: 0, mapW: MAP_START[0], mapH: MAP_START[1], mode: opts.mode === 'grow' ? 'grow' : 'season' };
   S.deck = (opts.practice ? PRACTICE_DECK : START_DECK).map(k => ({ id: uid++, k }));
@@ -328,7 +328,7 @@ function startSeason() {
   // the deck flows through the whole year: it is only reshuffled (and used-up cards come back) when a year starts
   if (S.si === 0 || !S.draw.length && !S.discard.length) {
     const cards = shuffle(S.deck.map(c => ({ ...c })));
-    S.draw = cards.filter(c => !c.nw).concat(cards.filter(c => c.nw)); S.discard = []; S.exhaust = [];
+    S.draw = cards.filter(c => !c.nw).concat(cards.filter(c => c.nw)); S.discard = []; S.played = []; S.exhaust = [];
     for (const c of S.deck) c.nw = 0;
   }
   S.hand = [];
@@ -381,16 +381,18 @@ function startTurn() {
   bump();
   emit('turnStart', S.turn);
 }
+// Cards you play lie aside in S.played until you end the turn, so a reshuffle in the middle of a turn never brings them back.
+// Every play therefore uses up one of the cards you have this turn, and no mix of draw cards and discounts can go on forever.
 function draw(n) {
   for (let i = 0; i < n; i++) {
-    if (!S.draw.length) { if (!S.discard.length) break; S.draw = shuffle(S.discard); S.discard = []; }
+    if (!S.draw.length) { if (!S.discard.length) { if (S.played && S.played.length) log(T('No more cards to draw this turn: the cards you played come back when you end the turn.')); break; } S.draw = shuffle(S.discard); S.discard = []; }
     if (S.hand.length >= HAND_MAX + 2 + (has('remote') ? 1 : 0) + pw('model') + (has('forecaster') ? 1 : 0)) break;
     S.hand.push(S.draw.pop());
   }
 }
 function endTurn() {
   if (S.over || S.modal || S.await) return;
-  S.discard.push(...S.hand.filter(c => !CARDS[c.k].token && !c.loan)); S.hand = []; S.sel = null; S.pending = null;
+  S.discard.push(...(S.played || []), ...S.hand.filter(c => !CARDS[c.k].token && !c.loan)); S.played = []; S.hand = []; S.sel = null; S.pending = null;
   S.events = [];
   if (season().plan) {   // planning turns: nothing spreads or ignites (zombie fires only smoulder), but stationed crews still march
     crewTurn(); bump(); emit('turnEnd', S.events);
@@ -736,7 +738,7 @@ function play(card, t) {
   S.playsT = (S.playsT || 0) + 1; if (pw('ics') && S.playsT % 3 === 0) { S.energy += pw('ics'); log(T('Incident Command: +1 budget.')); }
   if (k === 'bomber' && pw('shuttle')) for (let i = 0; i < pw('shuttle'); i++) S.hand.push({ id: uid++, k: 'scoop2' });
   if ((fx.station || k === 'patrol' || def.perm) && !S.practice) S.deck = S.deck.filter(c => c.id !== card.id);   // what you place on the map stays for good, and its card leaves your deck
-  else if (!def.token && !card.loan) (def.ex || def.plan || fx.station ? S.exhaust : S.discard).push(card);
+  else if (!def.token && !card.loan) (def.ex || def.plan || fx.station ? S.exhaust : S.played = S.played || []).push(card);   // runs saved before S.played existed do not have it yet
   if (k === 'rx') note('mosaic');
   bump();
   emit('played', fx);

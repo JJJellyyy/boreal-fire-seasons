@@ -109,6 +109,8 @@ I18N.it = {
 "Notes appear as you discover how fire works. Click one to see its explainer again.": "Le note compaiono man mano che scopri come funziona il fuoco. Cliccane una per rivedere la spiegazione.",
 "Draw": "Pesca",
 "Discard": "Scarti",
+"Played": "Giocate",
+"No more cards to draw this turn: the cards you played come back when you end the turn.": "Nessun'altra carta da pescare in questo turno: le carte giocate tornano a fine turno.",
 "Deck": "Mazzo",
 "Start fire season (E)": "Inizia la stagione degli incendi (E)",
 "End turn (E)": "Fine turno (E)",
@@ -1114,7 +1116,7 @@ I18N.it = {
 ],
 [
 "Il tuo mazzo",
-"Peschi 4 carte ogni turno. Quando il mazzo di pesca è vuoto, gli scarti vengono rimescolati. Una carta nuova va in cima al mazzo di pesca, così puoi giocarla il turno dopo. I piani restano attivi fino all'inverno. Le carte «monouso» e i piani tornano nel mazzo ogni primavera. Squadre, pattuglie, torri e Case FireSmart restano per sempre sulla mappa, e le loro carte lasciano il mazzo."
+"Peschi 4 carte ogni turno. Quando il mazzo di pesca è vuoto, gli scarti vengono rimescolati. Le carte giocate restano da parte fino a fine turno, quindi puoi giocare ogni carta una sola volta per turno. Una carta nuova va in cima al mazzo di pesca, così puoi giocarla il turno dopo. I piani restano attivi fino all'inverno. Le carte «monouso» e i piani tornano nel mazzo ogni primavera. Squadre, pattuglie, torri e Case FireSmart restano per sempre sulla mappa, e le loro carte lasciano il mazzo."
 ],
 [
 "Giocare una carta",

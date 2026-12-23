@@ -109,6 +109,8 @@ I18N.de = {
 "Notes appear as you discover how fire works. Click one to see its explainer again.": "Notizen erscheinen, während du entdeckst, wie Feuer funktioniert. Klicke eine an, um die Erklärung noch einmal zu sehen.",
 "Draw": "Ziehstapel",
 "Discard": "Ablage",
+"Played": "Ausgespielt",
+"No more cards to draw this turn: the cards you played come back when you end the turn.": "Keine Karten mehr zum Ziehen in diesem Zug: Deine gespielten Karten kommen zurück, wenn du den Zug beendest.",
 "Deck": "Deck",
 "Start fire season (E)": "Feuersaison starten (E)",
 "End turn (E)": "Zug beenden (E)",
@@ -1114,7 +1116,7 @@ I18N.de = {
 ],
 [
 "Dein Deck",
-"Du ziehst jeden Zug 4 Karten. Ist der Nachziehstapel leer, wird der Ablagestapel neu eingemischt. Eine neue Karte kommt oben auf den Nachziehstapel, du kannst sie also im nächsten Zug spielen. Pläne gelten bis zum Winter. Karten mit „einmalig“ und Pläne kehren jeden Frühling in dein Deck zurück. Trupps, Streifen, Türme und FireSmart-Häuser bleiben dauerhaft auf der Karte, und ihre Karten verlassen dein Deck."
+"Du ziehst jeden Zug 4 Karten. Ist der Nachziehstapel leer, wird der Ablagestapel neu eingemischt. Gespielte Karten liegen bis zum Zugende beiseite, du kannst also jede Karte nur einmal pro Zug spielen. Eine neue Karte kommt oben auf den Nachziehstapel, du kannst sie also im nächsten Zug spielen. Pläne gelten bis zum Winter. Karten mit „einmalig“ und Pläne kehren jeden Frühling in dein Deck zurück. Trupps, Streifen, Türme und FireSmart-Häuser bleiben dauerhaft auf der Karte, und ihre Karten verlassen dein Deck."
 ],
 [
 "Eine Karte spielen",

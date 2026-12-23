@@ -109,6 +109,8 @@ I18N.es = {
 "Notes appear as you discover how fire works. Click one to see its explainer again.": "Las notas aparecen a medida que descubres cómo funciona el fuego. Haz clic en una para volver a ver su explicación.",
 "Draw": "Robar",
 "Discard": "Descartes",
+"Played": "Jugadas",
+"No more cards to draw this turn: the cards you played come back when you end the turn.": "No quedan cartas que robar este turno: las que jugaste vuelven cuando termines el turno.",
 "Deck": "Mazo",
 "Start fire season (E)": "Empezar temporada de incendios (E)",
 "End turn (E)": "Terminar turno (E)",
@@ -1114,7 +1116,7 @@ I18N.es = {
 ],
 [
 "Tu mazo",
-"Robas 4 cartas cada turno. Cuando se acaba el mazo de robo, se vuelve a barajar el descarte. Una carta nueva va encima del mazo de robo, así que puedes jugarla el turno siguiente. Los planes siguen activos hasta el invierno. Las cartas con «se gasta» y los planes vuelven a tu mazo cada primavera. Las cuadrillas, patrullas, torres y Casas FireSmart se quedan para siempre en el mapa, y sus cartas salen de tu mazo."
+"Robas 4 cartas cada turno. Cuando se acaba el mazo de robo, se vuelve a barajar el descarte. Las cartas que juegas quedan aparte hasta que terminas el turno, así que solo puedes jugar cada carta una vez por turno. Una carta nueva va encima del mazo de robo, así que puedes jugarla el turno siguiente. Los planes siguen activos hasta el invierno. Las cartas con «se gasta» y los planes vuelven a tu mazo cada primavera. Las cuadrillas, patrullas, torres y Casas FireSmart se quedan para siempre en el mapa, y sus cartas salen de tu mazo."
 ],
 [
 "Jugar una carta",

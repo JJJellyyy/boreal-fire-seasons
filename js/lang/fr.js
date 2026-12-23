@@ -109,6 +109,8 @@ I18N.fr = {
 "Notes appear as you discover how fire works. Click one to see its explainer again.": "Les notes apparaissent à mesure que vous découvrez comment fonctionne le feu. Cliquez sur une note pour revoir son explication.",
 "Draw": "Pioche",
 "Discard": "Défausse",
+"Played": "Jouées",
+"No more cards to draw this turn: the cards you played come back when you end the turn.": "Plus de cartes à piocher ce tour-ci : les cartes jouées reviennent à la fin du tour.",
 "Deck": "Paquet",
 "Start fire season (E)": "Lancer la saison des feux (E)",
 "End turn (E)": "Fin du tour (E)",
@@ -1114,7 +1116,7 @@ I18N.fr = {
 ],
 [
 "Votre paquet",
-"Vous piochez 4 cartes par tour. Quand la pioche est vide, la défausse y est remélangée. Une nouvelle carte va sur le dessus de la pioche : vous pouvez la jouer au tour suivant. Les plans restent actifs jusqu'à l'hiver. Les cartes « à usage unique » et les plans reviennent dans votre paquet chaque printemps. Les équipes, patrouilles, tours et Maisons FireSmart restent pour de bon sur la carte, et leurs cartes quittent votre paquet."
+"Vous piochez 4 cartes par tour. Quand la pioche est vide, la défausse y est remélangée. Les cartes jouées restent de côté jusqu'à la fin du tour : chaque carte ne peut donc être jouée qu'une fois par tour. Une nouvelle carte va sur le dessus de la pioche : vous pouvez la jouer au tour suivant. Les plans restent actifs jusqu'à l'hiver. Les cartes « à usage unique » et les plans reviennent dans votre paquet chaque printemps. Les équipes, patrouilles, tours et Maisons FireSmart restent pour de bon sur la carte, et leurs cartes quittent votre paquet."
 ],
 [
 "Jouer une carte",

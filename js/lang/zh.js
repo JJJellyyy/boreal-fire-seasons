@@ -109,6 +109,8 @@ I18N.zh = {
 "Notes appear as you discover how fire works. Click one to see its explainer again.": "随着你了解火的规律，笔记会陆续出现。点击一条可再次查看讲解。",
 "Draw": "抽牌堆",
 "Discard": "弃牌堆",
+"Played": "已打出",
+"No more cards to draw this turn: the cards you played come back when you end the turn.": "本回合没有牌可抽了：已打出的牌会在你结束回合后回来。",
 "Deck": "牌组",
 "Start fire season (E)": "开始火灾季 (E)",
 "End turn (E)": "结束回合 (E)",
@@ -1114,7 +1116,7 @@ I18N.zh = {
 ],
 [
 "你的牌组",
-"你每回合抽 4 张牌。抽牌堆空了，就把弃牌堆洗回去。新牌放在抽牌堆顶部，下回合就能打出。计划一直生效到冬季。标有“一次性”的牌和计划牌每年春季回到牌组。地面队、巡逻队、塔和 FireSmart 防火住宅永久留在地图上，它们的牌会离开牌组。"
+"你每回合抽 4 张牌。抽牌堆空了，就把弃牌堆洗回去。打出的牌会放在一旁，直到你结束回合，所以每张牌每回合只能打出一次。新牌放在抽牌堆顶部，下回合就能打出。计划一直生效到冬季。标有“一次性”的牌和计划牌每年春季回到牌组。地面队、巡逻队、塔和 FireSmart 防火住宅永久留在地图上，它们的牌会离开牌组。"
 ],
 [
 "打出卡牌",

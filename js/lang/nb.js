@@ -109,6 +109,8 @@ I18N.nb = {
 "Notes appear as you discover how fire works. Click one to see its explainer again.": "Notater dukker opp når du oppdager hvordan brann fungerer. Klikk på et for å se forklaringen igjen.",
 "Draw": "Trekk",
 "Discard": "Kast",
+"Played": "Spilt",
+"No more cards to draw this turn: the cards you played come back when you end the turn.": "Ingen flere kort å trekke denne runden: kortene du har spilt, kommer tilbake når du avslutter runden.",
 "Deck": "Kortstokk",
 "Start fire season (E)": "Start brannsesongen (E)",
 "End turn (E)": "Avslutt runden (E)",
@@ -1114,7 +1116,7 @@ I18N.nb = {
 ],
 [
 "Kortstokken din",
-"Du trekker 4 kort hver runde. Når trekkbunken er tom, stokkes kastebunken inn igjen. Et nytt kort legges øverst i trekkbunken, så du kan spille det neste runde. Planer gjelder til vinteren. Kort merket «brukt opp» og planer kommer tilbake i kortstokken hver vår. Lag, patruljer, tårn og FireSmart-hjem blir på kartet for godt, og kortene deres forlater kortstokken."
+"Du trekker 4 kort hver runde. Når trekkbunken er tom, stokkes kastebunken inn igjen. Kort du spiller, ligger til side til du avslutter runden, så hvert kort kan bare spilles én gang per runde. Et nytt kort legges øverst i trekkbunken, så du kan spille det neste runde. Planer gjelder til vinteren. Kort merket «brukt opp» og planer kommer tilbake i kortstokken hver vår. Lag, patruljer, tårn og FireSmart-hjem blir på kartet for godt, og kortene deres forlater kortstokken."
 ],
 [
 "Spille et kort",

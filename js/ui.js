@@ -131,7 +131,7 @@ function render() {
   $('hand').classList.toggle('many', S.hand.length > 4);
   { const h = $('hand'); h.classList.toggle('scrolls', PH && (h.scrollWidth > h.clientWidth + 4 || h.scrollHeight > h.clientHeight + 4)); }   // only a hand that does not fit scrolls; otherwise every swipe drags a card
   $('hand').querySelectorAll('canvas[data-g]').forEach(cv => CARDART.draw(cv, cv.dataset.g));
-  $('sheetPiles').innerHTML = $('piles').innerHTML = `${T('Draw')} ${S.draw.length} · ${T('Discard')} ${S.discard.length} · ${T('Deck')} ${S.deck.length}`;
+  $('sheetPiles').innerHTML = $('piles').innerHTML = `${T('Draw')} ${S.draw.length} · ${T('Discard')} ${S.discard.length}${S.played && S.played.length ? ` · ${T('Played')} ${S.played.length}` : ''} · ${T('Deck')} ${S.deck.length}`;
   $('endBtn').disabled = !!S.modal || S.over || S.winter || S.await;
   $('endBtn').textContent = T(s.plan ? 'Start fire season (E)' : 'End turn (E)'); $('endBtn').classList.toggle('long', $('endBtn').textContent.length > 20);
   renderConfirm();
@@ -652,9 +652,9 @@ const TUT = (() => {
   const ensureInHand = (k, n = 1) => {
     for (let i = 0; i < n; i++) {
       if (S.hand.filter(c => c.k === k).length > i) continue;
-      let c = S.draw.find(c => c.k === k) || S.discard.find(c => c.k === k);
+      let c = S.draw.find(c => c.k === k) || S.discard.find(c => c.k === k) || (S.played || []).find(c => c.k === k);
       if (!c) c = { id: uid++, k };
-      S.draw = S.draw.filter(x => x !== c); S.discard = S.discard.filter(x => x !== c);
+      S.draw = S.draw.filter(x => x !== c); S.discard = S.discard.filter(x => x !== c); S.played = (S.played || []).filter(x => x !== c);
       if (S.hand.length >= 5) S.draw.push(S.hand.shift());
       S.hand.push(c);
     }
