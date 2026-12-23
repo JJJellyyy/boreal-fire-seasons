@@ -40,6 +40,9 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 300px;
 .key{display:inline-block;width:12px;height:12px;vertical-align:middle}
 .confirm{position:absolute;left:50%;top:8px;transform:translateX(-50%);width:min(760px,calc(100% - 70px));display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between;background:#2a1a0cf0;border:2px solid var(--fire);padding:6px 10px;z-index:3}
 .confirm[hidden]{display:none}
+.confirm.winter{background:#14283af0;border-color:#8fb4cc;width:max-content;max-width:min(620px,calc(100% - 420px));text-align:center;justify-content:center}.confirm.winter b{color:#ffa04a;font-weight:400}
+body.ov.winter:not(.ph) .handbar{background:none}
+#endBtn.go{animation:pulse 1s infinite alternate;outline:3px solid var(--ember)}
 .cbtns{display:flex;gap:6px;flex-wrap:wrap}.cbtns button{min-height:36px;padding:2px 10px}
 aside{display:flex;flex-direction:column;gap:8px;overflow:auto;min-height:0;padding-right:2px}
 .box{background:var(--panel);border:2px solid var(--line);padding:8px 10px}
@@ -179,6 +182,7 @@ body.ov #piles{white-space:normal;line-height:1.05}.card h4.long{font-size:18px}
 .lg-crown{background:linear-gradient(#ff3a2a,#ff3a2a) center/4px 100% no-repeat;border-top:4px solid #ff3a2a;border-left:4px solid transparent;border-right:4px solid transparent;height:0;width:0;margin-top:5px}
 .lg-pyro{border:2px dashed #d080ff}
 .lg-crew{background:repeating-linear-gradient(90deg,#f2c230 0 2px,transparent 2px 4px)}
+.lg-smoulder{border:2px dashed #ff7a1a;background:#4e3a28}
 .lg-boss{background:#c01818;border:2px solid #ff4a4a}
 .card p .combo{display:block;margin-top:3px;font-size:.82em;line-height:1.1;color:#2f6a8a}
 .card p .upg{display:block;margin-top:3px;font-size:.82em;line-height:1.1;color:#2f7a3a;font-weight:bold}
@@ -254,6 +258,7 @@ html.cyr body.ph #endBtn{font-size:17px}body.ph #endBtn.long{font-size:16px}html
 /* rules, confirm and tile panels: just above the hand */
 body.ph .confirm,body.ph .tip,body.ph .confirm.tut-focus{position:absolute;top:auto;bottom:calc(var(--bot,190px) + 6px);left:calc(6px + var(--sl));right:calc(6px + var(--sr));width:auto;transform:none;max-height:min(46%,200px);overflow:auto;padding:7px 9px;font-size:18px;line-height:1.12;gap:6px 10px;z-index:4}
 body.ph .tip:not([hidden]){display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;background:#13241bf2;border:2px solid var(--line)}
+body.ph .confirm.winter{max-width:none;padding:6px 9px}
 body.ph #tipText{flex:1 1 100%}
 body.ph #confirmText{flex:1 1 220px}
 body.ph .cbtns{margin-left:auto;flex-wrap:nowrap}body.ph .confirm .cbtns,body.ph .tip .cbtns{position:sticky;bottom:0}

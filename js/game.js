@@ -497,9 +497,10 @@ function endSeason() {
 }
 function afterReward() {
   S.await = 0;
-  if (S.si === seasons().length - 1 && !S.practice) { winterTick(); emit('winter'); }
+  if (S.si === seasons().length - 1 && !S.practice) { const out = S.grid.filter(t => t.fire > 0).map(t => [t.x, t.y, t.fire]); winterTick(); emit('winter', out); }   // out: the fires the snow puts out
   else { S.si++; startSeason(); }
 }
+function smoulders() { return S.grid.filter(t => t.zombie); }   // fires that live on under the snow and come up in spring
 function winterTick() {
   let dried = 0;
   for (const t of S.grid) {

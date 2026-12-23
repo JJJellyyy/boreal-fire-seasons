@@ -66,6 +66,10 @@ const SFX = (() => {
     loon(t) { tone(t, .5, 'sine', 520, .1, 760, .08); tone(t + .55, .9, 'sine', 760, .1, 640, .1); },
     moose(t) { tone(t, .8, 'sawtooth', 110, .08, 80, .1); },
     tower(t) { for (let i = 0; i < 4; i++) noise(t + i * .12, .06, 'bandpass', 1100 - i * 120, 3, .35, .002); },
+    // winter comes: a long gust of wind, then a few glassy notes
+    freeze(t) { noise(t, 3.6, 'bandpass', 380, 3, .4, 1.4, 900); noise(t + 1, 3.2, 'bandpass', 700, 4, .22, 1.2, 320); [1568, 1319, 1976, 1175].forEach((f, i) => tone(t + 1.6 + i * .42, 1.3, 'sine', f, .045, null, .01)); },
+    // thaw: meltwater dripping
+    thaw(t) { for (let i = 0; i < 13; i++) { const f = 700 + Math.random() * 900; tone(t + .2 + i * .2 + Math.random() * .12, .1, 'sine', f, .1, f * 1.7, .004); } noise(t + .8, 2.4, 'bandpass', 1300, 1, .06, 1); },
     chime(t) { tone(t, .5, 'sine', 660, .15); tone(t + .12, .6, 'sine', 990, .12); }
   };
   // ---------- music: a calm, looping forest tune, written as notes and played on soft synth voices ----------

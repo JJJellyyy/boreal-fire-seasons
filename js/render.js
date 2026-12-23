@@ -23,7 +23,7 @@ const RENDER = (() => {
     const first = !sizeKey; sizeKey = k;
     [world, wx] = mk(WORLD_W, WORLD_H);
     [terrain, tx] = mk(WORLD_W, WORLD_H);
-    terrainVer = -1; bgKey = '';
+    terrainVer = -1; terrainKey = ''; bgKey = '';
     user.x = WORLD_W / 2; user.y = BOARD_Y + H * TH / 2;
     if (first) { cam.x = camT.x = user.x; cam.y = camT.y = user.y; cam.z = camT.z = user.z; }
     else { camT.x = user.x; camT.y = user.y; }
@@ -111,6 +111,16 @@ const RENDER = (() => {
     }
     P(tx, cx - Math.floor(rx * .5), cy - Math.max(0, ry - 1), Math.max(2, Math.round(rx * .8)), 1, hi);
   }
+  // a fire still smouldering underground keeps the snow above it thin: wet, dark ground with a slushy rim
+  function meltHole(t, me) {
+    const cx = tcx(t.x), cy = tcy(t.y) + 3;
+    for (let y = -11; y <= 9; y++) for (let x = -19; x <= 19; x++) {
+      const px = Math.round(cx + x), py = Math.round(cy + y), d = (x / 17) ** 2 + (y / 9) ** 2 + (nz(0, px + 80, py + 200) - .5) * .9 + (nz(1, px + 20, py + 60) - .5) * .5;
+      if (d > 1.1 || kindAt(px, py) !== me) continue;
+      const v = nz(0, px + 11, py + 7) + (BAYER[(py & 3) * 4 + (px & 3)] / 16 - .5) * .3;
+      P(tx, px, py, 1, 1, d > .96 ? '#ffffff' : d > .82 ? '#93a9b8' : d > .68 ? (v > .5 ? '#6f6a5e' : '#5a564c') : v > .62 ? '#4e3a28' : v > .4 ? '#38281c' : '#261a12');
+    }
+  }
   // the small things on the forest floor
   function drawGround(t, k) {
     const ox = tileX(t.x), oy = tileY(t.y), r = srand(t.seed), wint = k === 'winter', me = kindOf(t), G = (GROUND[t.type] || GROUND.grass)[k] || (GROUND[t.type] || GROUND.grass).spring;
@@ -120,6 +130,15 @@ const RENDER = (() => {
     const log = (x, y, a = '#7a5636', b = '#4e341e', c = '#c8a070') => { P(tx, x, y, 7, 1, wint ? '#ffffff' : a); P(tx, x, y + 1, 7, 1, b); P(tx, x + 7, y, 1, 2, c); };
     // patches fade out toward a neighbour that is not in the same state, so they never end in a straight tile edge
     const fade = same => { const nb = (dx, dy) => inb(t.x + dx, t.y + dy) && same(tile(t.x + dx, t.y + dy)), l = nb(-1, 0), q = nb(1, 0), u = nb(0, -1), d = nb(0, 1); return (x, y) => Math.max(l ? 0 : 1 - x / 9, q ? 0 : 1 - (TW - 1 - x) / 9, u ? 0 : 1 - y / 6, d ? 0 : 1 - (TH - 1 - y) / 6, 0) * .42; };
+    if (wint && t.type !== 'water' && t.type !== 'town') {
+      spot(3, (x, y) => { const w = 7 + Math.floor(r() * 7); for (let j = 0; j < w; j++) { const yy = y - Math.round(Math.sin(j / w * Math.PI) * 2); if (kindAt(x + j, yy) !== me) continue; P(tx, x + j, yy, 1, 1, '#ffffff'); P(tx, x + j, yy + 1, 1, 1, '#b4c8d8'); if (j > 1 && j < w - 2) P(tx, x + j, yy + 2, 1, 1, '#c6d6e2'); } }, 5);   // drifts blown up by the wind: a bright crest over a blue shadow
+      if (r() < .55) spot(3, (x, y) => { P(tx, x, y - 3, 1, 4, '#7a6650'); P(tx, x + 1, y - 2, 1, 1, '#7a6650'); P(tx, x + 2, y - 4, 1, 2, '#8c7860'); P(tx, x - 1, y - 4, 1, 2, '#8c7860'); P(tx, x + 2, y - 5, 1, 1, '#ffffff'); }, 3);   // twigs that stick out of the snow
+      if (r() < .3) {   // hare tracks: two long prints beside each other, two small ones behind
+        let x = ox + 4 + r() * 8, y = oy + 6 + r() * 12; const dy = (r() - .5) * 3;
+        for (let j = 0; j < 5; j++) { if (kindAt(x, y) === me && kindAt(x + 4, y + 2) === me) { P(tx, x + 3, y, 2, 1, '#94aabe'); P(tx, x + 3, y + 2, 2, 1, '#94aabe'); P(tx, x, y + 1, 1, 1, '#a4b8c8'); P(tx, x - 2, y + 1, 1, 1, '#a4b8c8'); } x += 7; y += dy; }
+      }
+    }
+    if (wint && t.zombie) meltHole(t, me);
     const ch = charOf(t), fc = fade(n => charOf(n) > .15 || n.type === 'burned');   // charred ground under a partly burned stand
     if (ch > .15) for (let y = 0; y < TH; y++) for (let x = 0; x < TW; x++) if (nz(1, ox + x + 31, oy + y + 5) + (BAYER[(y & 3) * 4 + (x & 3)] / 16 - .5) * .25 < ch * .85 - fc(x, y) && kindAt(ox + x, oy + y) === me) P(tx, ox + x, oy + y, 1, 1, nz(0, ox + x, oy + y) > .55 ? '#3a332e' : '#231f1c');
     if (t.rxd && !wint) {   // under-burned floor: black ash this year, then a fresh green carpet of fireweed
@@ -157,6 +176,10 @@ const RENDER = (() => {
       }
       case 'water': {
         const near = nbrs(t, D4).filter(n => n.type !== 'water');
+        if (wint) for (let y = 0; y < TH; y++) for (let x = 0; x < TW; x++) {   // snow lies on the ice in long wind-blown sheets
+          const v = nz(2, (ox + x) >> 1, (oy + y) * 2 + 40) * .7 + nz(1, (ox + x) >> 1, (oy + y) * 2) * .3 + (BAYER[(y & 3) * 4 + (x & 3)] / 16 - .5) * .1;
+          if (v > .56 && kindAt(ox + x, oy + y) === WATER) P(tx, ox + x, oy + y, 1, 1, v > .6 ? '#e6f0f5' : '#cfe0ea');
+        }
         if (wint) { for (let i = 0; i < 2; i++) { let x = ox + 6 + r() * 26, y = oy + 6 + r() * 12; for (let j = 0; j < 9; j++) { if (kindAt(x, y) === WATER) P(tx, x, y, 1, 1, '#eef8fc'); x += 1; y += r() < .4 ? (r() < .5 ? 1 : -1) : 0; } } break; }   // cracks in the ice
         if (!near.length) break;
         const lily = 2 + Math.floor(r() * 3), lx = ox + 10 + Math.floor(r() * 18), ly = oy + 8 + Math.floor(r() * 9);
@@ -178,7 +201,8 @@ const RENDER = (() => {
     const out = [], r = srand(t.seed * 13 + 7), ox = tileX(t.x), oy = tileY(t.y);
     const pk = k;
     const scorch = t.fire >= 2, ch = charOf(t);
-    const add = (img, bx, by, keep) => { if (t.crew && !keep && bx < 22) return;
+    const add = (img, bx, by, keep) => { if (t.crew && !keep && bx < 22) return; if (k === 'winter' && t.zombie && by > 11) return;   // nothing hides the hole in the snow
+     
       while (kindAt(ox + bx, oy + by - 1) === WATER && Math.abs(bx - TW / 2) > 3) bx += bx < TW / 2 ? 2 : -2;   // no tree stands in the lake
       out.push({ img, x: Math.round(ox + bx - img.width / 2), y: Math.round(oy + by - img.height), by: oy + by, t }); };
     // a crew's tile keeps a small clearing; the tent itself is drawn with the crew (drawCrew), so it never runs ahead of a marching crew
@@ -265,8 +289,8 @@ const RENDER = (() => {
     for (const o of objs) { const w = Math.max(4, Math.round(o.img.width * .8)), x0 = o.x + Math.round(o.img.width * .4); for (let j = -1; j <= 1; j++) P(tx, x0 + Math.abs(j) + j, o.by - 1 + j, w - Math.abs(j) * 2, 1, k === 'winter' ? '#4a6a86' : '#06140c'); }
     tx.globalAlpha = 1;
     objs.sort((a, b) => a.by - b.by);
-    // trees standing just in front of a community are see-through so homes stay visible
-    const townBehind = t => [1, 2].some(d => t.y - d >= 0 && tile(t.x, t.y - d).type === 'town');
+    // trees standing just in front of a community (or a smouldering tile in winter) are see-through so it stays visible
+    const townBehind = t => [1, 2].some(d => t.y - d >= 0 && (tile(t.x, t.y - d).type === 'town' || k === 'winter' && tile(t.x, t.y - d).zombie));
     for (const o of objs) {
       if (o.t.type !== 'town' && townBehind(o.t) && o.img.height > (o.by - tileY(o.t.y)) + 4) tx.globalAlpha = .45;
       tx.drawImage(o.img, o.x, o.y);
@@ -358,7 +382,9 @@ const RENDER = (() => {
     const k = seasonKey(), fires = S.grid.filter(t => t.fire > 0).length;
     if (bgKey !== k + S.boss + WORLD_W) buildBackdrop(k);
     wx.clearRect(0, 0, WORLD_W, WORLD_H);
+    const tr = turning(), old = tr && tr.bg, oa = !old ? 0 : tr === cur ? 1 - clamp((time - tr.t0) / tr.dur * 1.6 - .15, 0, 1) : 1;   // the sky and the hills fade into the new season
     wx.drawImage(skyC, 0, 0);
+    if (oa) { wx.globalAlpha = oa; wx.drawImage(old[0], 0, 0); wx.globalAlpha = 1; }
     const cpal = S.boss === 'heat' ? ['#d89a7a', '#f0c8a8', '#fff0e0'] : k === 'autumn' || S.boss ? ['#a8a8b0', '#d8d8dc', '#f4f4f4'] : ['#b8cce0', '#e8f2f8', '#ffffff'];
     for (const [ox, oy, w, sp] of CLOUDS) {
       const img = ART.cloud(w, ox, cpal), span = WORLD_W + 120, x = ((time / 260 * sp + ox) % span) - 60;
@@ -371,6 +397,7 @@ const RENDER = (() => {
       }
     }
     wx.drawImage(foreC, 0, 0);
+    if (oa) { wx.globalAlpha = oa; wx.drawImage(old[1], 0, 0); wx.globalAlpha = 1; }
     if (fires) {
       wx.globalAlpha = Math.min(.5, fires * .02); P(wx, 0, 0, WORLD_W, SKY + 8, '#8a7a6a'); wx.globalAlpha = 1;
       for (let y = SKY - 16; y < SKY + 10; y++) { wx.globalAlpha = Math.min(.35, fires * .02) * (y - SKY + 16) / 26; P(wx, 0, y, WORLD_W, 1, '#ff6a1a'); }
@@ -428,12 +455,15 @@ const RENDER = (() => {
       else if (p.kind === 'ember') { P(wx, p.x, p.y, 1, 1, p.life > 15 ? '#ffd23f' : '#ff7a1a'); }
       else if (p.kind === 'water') { P(wx, p.x, p.y, 1, 2, '#bfe6ff'); p.vy += .05; }
       else if (p.kind === 'spark') { P(wx, p.x, p.y, 1, 1, p.c || '#fff6a0'); p.vy += .04; }
-      else if (p.kind === 'snow') { P(wx, p.x, p.y, 1, 1, '#ffffff'); }
+      else if (p.kind === 'snow') { wx.globalAlpha = Math.min(1, p.life / 25, (p.max - p.life) / 15); P(wx, p.x, p.y, p.s, p.s, '#ffffff'); }
       wx.globalAlpha = 1;
     }
     particles = particles.filter(p => p.life > 0);
     if (particles.length > 1200) particles.splice(0, particles.length - 1200);
-    if (S.winter && rnd() < .9) particles.push({ x: rnd() * WORLD_W, y: 0, vx: (rnd() - .5) * .3, vy: .4 + rnd() * .3, life: 500, max: 500, kind: 'snow', s: 1 });
+    if (S.winter) {   // snow falls over the whole map; while winter arrives it is a storm
+      const storm = cur && cur.type === 'freeze', n = storm ? 9 : rnd() < WORLD_W / 1100 ? 1 : 0;
+      for (let i = 0; i < n; i++) { const l = 90 + rnd() * 160; particles.push({ x: rnd() * (WORLD_W + 80) - (storm ? 80 : 0), y: rnd() * WORLD_H - 40, vx: storm ? .7 + rnd() * .8 : (rnd() - .5) * .3, vy: storm ? .9 + rnd() * .8 : .35 + rnd() * .35, life: l, max: l, kind: 'snow', s: rnd() < .25 ? 2 : 1 }); }
+    }
   }
   function drawMarker(m, time) {
     const ox = tileX(m.x), oy = tileY(m.y), on = Math.floor(time / 400) % 2, t = tile(m.x, m.y);
@@ -551,7 +581,7 @@ const RENDER = (() => {
       else { say(a.x, a.y - 8, line('loon')); sfx('loon'); a.dive = 1600; }
       return true;
     }
-    if (!t) return false;
+    if (!t || S.winter) return false;   // in winter a click only tells what is there
     const top = tileY(t.y) - 8, cxx = tcx(t.x);
     if (t.memorial) { floats.push({ text: 'In memory of a ground crew. LCES saves lives.', x: cxx, y: top, col: '#f4f4ee', life: 160, slow: 1 }); return true; }
     if (t.patrol || S.grid.some(o => o.patrol && cheb(o, t) <= 1 && o === t)) { say(cxx, top, line('patrol')); return true; }
@@ -688,7 +718,7 @@ const RENDER = (() => {
   function radioWaves(x, y, now, c = '#8fe0ff') { const n = Math.floor(now / 160) % 5; for (let i = 0; i < Math.min(3, n); i++) { P(wx, x + 2 + i * 2, y - 1 - i, 1, 2 + i * 2, c); } }
 
   // ---------- cinematics ----------
-  const DUR = { crewlost: 4800, crewout: 2400, crewmove: 1700, rankup: 1600, cardplay: 3400, douse: 4400, crewact: 1800, lightning: 2600, zombie: 4600, smoulder: 2600, crown: 2400, human: 2800, arson: 2600, town: 2200, pyrocb: 4400, spot: 1700, boss: 2800, hurt: 900 };
+  const DUR = { crewlost: 4800, crewout: 2400, crewmove: 1700, rankup: 1600, cardplay: 3400, douse: 4400, crewact: 1800, lightning: 2600, zombie: 4600, smoulder: 2600, crown: 2400, human: 2800, arson: 2600, town: 2200, pyrocb: 4400, spot: 1700, boss: 2800, hurt: 900, freeze: 6400, thaw: 4200 };
   let fly = null;
   function burst(e) {
     for (const [ax, ay] of e.area) {
@@ -721,8 +751,13 @@ const RENDER = (() => {
   function nextEvent() {
     cur = queue.shift() || null;
     if (!cur) { camT.x = user.x; camT.y = user.y; camT.z = user.z; fast = false; return; }
-    batchIdx++;
+    if (!isTurn(cur)) batchIdx++;
     cur.t0 = performance.now(); cur.dur = (cur.type === 'cardplay' && cur.k === 'bomber' ? 7000 : cur.type === 'cardplay' && cur.k === 'scoop2' ? 5600 : cur.type === 'cardplay' && ['shuttle', 'birddog', 'airboss'].includes(cur.k) ? 4400 : cur.type === 'cardplay' && cur.k === 'heli' ? 6400 : cur.type === 'crewmove' ? 1100 + 600 * Math.max(1, cur.n || 1) : DUR[cur.type] || 1200) * (settings.camera ? 1 : .55);
+    if (isTurn(cur)) {   // the whole map changes, so step back to see it
+      sfx(cur.type);
+      if (settings.camera) { camT.x = WORLD_W / 2; camT.y = WORLD_H / 2; camT.z = view.clientWidth < 700 ? Math.max(1, Math.min(user.z, 2)) : 1; if (camT.z > 1) { camT.x = user.x; camT.y = user.y; } }
+      return;
+    }
     if (cur.type === 'hurt') sfx('hurt');
     if (cur.type === 'cardplay' && ['crew', 'hotshot', 'handline', 'scoop2'].includes(cur.k) && cur.f0) veil.add(cur.x + ',' + cur.y);
     if (cur.type === 'crewlost') sfx('rumble');
@@ -743,8 +778,9 @@ const RENDER = (() => {
   }
   function busy() { return !!cur || queue.length > 0; }
   // the first two events of a batch always play in full; from the third on players can fast-forward or skip
-  function canSkip() { return busy() && (batchIdx > 2 || !settings.camera || (cur && cur.type === 'cardplay')); }
-  function skip() { if (!canSkip()) return false; for (const e of [cur, ...queue]) if (e && e.x != null) veil.delete(e.x + ',' + e.y); queue = []; cur = null; camT.x = user.x; camT.y = user.y; camT.z = user.z; fast = false; return true; }
+  function canSkip() { return busy() && (isTurn(cur) || batchIdx > 2 || !settings.camera || (cur && cur.type === 'cardplay')); }
+  function skip() { if (!canSkip()) return false; if (isTurn(cur)) { nextEvent(); return true; }   // skipping the snow or the thaw still shows what comes after it
+    for (const e of [cur, ...queue]) if (e && e.x != null) veil.delete(e.x + ',' + e.y); queue = []; cur = null; camT.x = user.x; camT.y = user.y; camT.z = user.z; fast = false; return true; }
   function toggleFast() { if (canSkip()) fast = !fast; return fast; }
   function bolt(x0, y0, x1, y1, seed, col, branch = true) {
     const r = srand(seed); let px = x0, py = y0; const steps = 14;
@@ -754,6 +790,60 @@ const RENDER = (() => {
       for (let j = 0; j < n; j++) { P(wx, px + (nx - px) * j / n - (branch ? 1 : 0), py + (ny - py) * j / n, branch ? 3 : 1, 1, col); if (branch) P(wx, px + (nx - px) * j / n, py + (ny - py) * j / n, 1, 1, '#ffffff'); }
       if (branch && i > 3 && i < steps - 2 && r() < .3) bolt(nx, ny, nx + (r() - .5) * 40, ny + 16 + r() * 16, seed + i * 7, col, false);
       px = nx; py = ny;
+    }
+  }
+  // ---------- winter arrives, and the thaw ----------
+  // The map is repainted for the new season at once. A picture of the old season lies on top of it and is taken away in
+  // small blocks, in an order set by e.order: the snow front moves across the map, the thaw starts above the smouldering fires.
+  const isTurn = e => !!e && (e.type === 'freeze' || e.type === 'thaw'), turning = () => [cur, ...queue].find(isTurn), BL = 2;
+  const FROM = .1, TO = .68;   // the part of the event in which the land changes
+  function takeOld(e) {
+    if (terrainKey && terrainKey !== seasonKey() && terrain.width === WORLD_W && terrain.height === WORLD_H) {
+      const [c, x] = mk(WORLD_W, WORLD_H); x.drawImage(terrain, 0, 0);
+      const cw = Math.ceil(WORLD_W / BL), n = cw * Math.ceil(WORLD_H / BL), v = new Uint8Array(n), start = new Uint32Array(257), hot = e.type === 'thaw' ? (e.spots || []) : [];
+      for (let i = 0; i < n; i++) {
+        const px = i % cw * BL, py = Math.floor(i / cw) * BL, q = nz(2, px, py) * .5 + nz(1, px, py) * .3 + ((i * 2654435761 >>> 0) % 997) / 997 * .2;
+        let f = e.type === 'freeze' ? .7 * px / WORLD_W + .3 * q : .25 + .75 * q;
+        for (const [hx, hy] of hot) { const d = Math.hypot((px - tcx(hx)) / TW, (py - tcy(hy)) / TH); if (d < 4) f = Math.min(f, d * .2 + q * .15); }
+        v[i] = clamp(Math.floor(f * 256), 0, 255); start[v[i] + 1]++;
+      }
+      for (let i = 0; i < 256; i++) start[i + 1] += start[i];
+      const order = new Uint32Array(n), at = start.slice(); for (let i = 0; i < n; i++) order[at[v[i]]++] = i;
+      Object.assign(e, { snap: c, sx: x, order, done: 0, cw, start, bg: skyC && skyC.width === WORLD_W ? [skyC, foreC] : null });
+    }
+    e.taken = 1;
+  }
+  const front = (e, now) => clamp(((now - e.t0) / e.dur - FROM) / (TO - FROM), 0, 1);   // 0..1: how far the new season has come
+  function drawTurning(now) {
+    const e = turning(); if (!e || !e.snap || e.snap.width !== WORLD_W) return;
+    if (e === cur) { const f = front(e, now) * 256, i = Math.min(255, Math.floor(f)), upto = Math.floor(e.start[i] + (e.start[i + 1] - e.start[i]) * Math.min(1, f - i)); for (; e.done < upto; e.done++) { const b = e.order[e.done]; e.sx.clearRect(b % e.cw * BL, Math.floor(b / e.cw) * BL, BL, BL); } }
+    if (e.done < e.order.length) wx.drawImage(e.snap, 0, 0);
+  }
+  // tiles where a fire lives on under the snow: glowing cracks, steam and a pulsing outline
+  function drawSmoulders(now) {
+    let list = S.winter ? smoulders() : isTurn(turning()) ? (turning().spots || []).map(([x, y]) => tile(x, y)) : queue.concat(cur || []).filter(e => e.type === 'zombie' && e !== cur).map(e => tile(e.x, e.y));
+    if (!list.length) return;
+    const e = isTurn(cur) ? cur : null, p = e ? (now - e.t0) / e.dur : 1, wait = !e && turning() && S.winter;   // not before the snow has come down
+    if (wait) return;
+    list.forEach((t, i) => {
+      const k = e && e.type === 'freeze' ? clamp((p - .7 - Math.min(.12, i * .03)) / .1, 0, 1) : 1; if (!k) return;
+      const ox = tileX(t.x), oy = tileY(t.y), cx = ox + TW / 2, cy = oy + TH / 2 + 3, pulse = .5 + .5 * Math.sin(now / 420 + t.seed);
+      if (e && e.type === 'freeze' && !(e.lit || (e.lit = {}))[i]) { e.lit[i] = 1; sfx('campfire'); }
+      glowAt(cx, cy, 22 + pulse * 3, 13 + pulse * 2, '#ff5a14', (.42 + .22 * pulse) * k);
+      wx.globalAlpha = k; cracks(cx, cy, 5, 5 + 7 * k, now, t.seed % 991, true);
+      wx.strokeStyle = pulse > .5 ? '#ff7a1a' : '#d8480e'; wx.lineWidth = 2; wx.setLineDash([5, 3]); wx.strokeRect(ox + 2, oy + 2, TW - 4, TH - 4); wx.setLineDash([]); wx.lineWidth = 1;
+      if (k < 1) { wx.globalAlpha = 1 - k; wx.strokeStyle = '#ff7a1a'; wx.strokeRect(ox - 14 * (1 - k) + .5, oy - 10 * (1 - k) + .5, TW + 28 * (1 - k) - 1, TH + 20 * (1 - k) - 1); }   // a ring closes on it, so the eye finds it
+      wx.globalAlpha = 1;
+      if (rnd() < .09 * k) particles.push({ x: cx + (rnd() - .5) * 18, y: cy - 2, vx: (rnd() - .5) * .1, vy: -.25 - rnd() * .15, life: 90, max: 90, kind: 'smoke', s: 2.6, c: 0 });
+      if (rnd() < .025 * k) particles.push({ x: cx + (rnd() - .5) * 12, y: cy, vx: (rnd() - .5) * .3, vy: -.5 - rnd() * .3, life: 30, max: 40, kind: 'ember', s: 1 });
+    });
+  }
+  function drawWinter(now) {   // small life in the snow: smoke from the chimneys and glitter on the ground
+    if (!S.winter || isTurn(cur) && front(cur, now) < 1) return;
+    for (const t of S.grid) {
+      if (t.type === 'town') { if (rnd() < .035) particles.push({ x: tileX(t.x) + (rnd() < .5 ? 15 : 32), y: tileY(t.y) + (rnd() < .5 ? 0 : 4), vx: .05, vy: -.22, life: 110, max: 110, kind: 'smoke', s: 1.6, c: 0 }); continue; }
+      const q = Math.floor(now / 700 + t.seed), r = srand(t.seed + q * 17); if (r() > .22) continue;
+      const x = tileX(t.x) + 2 + Math.floor(r() * (TW - 4)), y = tileY(t.y) + 3 + Math.floor(r() * (TH - 5)); sparkle(x, y, now, t.seed % 7, '#ffffff');
     }
   }
   // glowing cracks that fork outward from a point in the ground
@@ -777,6 +867,28 @@ const RENDER = (() => {
     const ox = e.x != null ? tileX(e.x) : 0, oy = e.x != null ? tileY(e.y) : 0, cx = ox + TW / 2, by = oy + TH - 3;
     const reveal = () => veil.delete(e.x + ',' + e.y);
     switch (e.type) {
+      case 'freeze': {   // the snow front crosses the map from the west and puts the fires out one by one
+        wx.globalAlpha = .28 * Math.sin(Math.min(1, p / .85) * Math.PI); P(wx, 0, 0, WORLD_W, WORLD_H, '#22405e'); wx.globalAlpha = 1;
+        const f = front(e, now);
+        for (const [x, y, lv] of e.fires || []) {
+          const k = clamp(1 - (f - .7 * tcx(x) / WORLD_W - .12) * 7, 0, 1), t = tile(x, y);
+          if (k > 0) fireOn(t, lv, now, k);
+          if (k > 0 && k < 1 && rnd() < .35) particles.push({ x: tcx(x) + (rnd() - .5) * 26, y: tcy(y), vx: (rnd() - .5) * .3, vy: -.5 - rnd() * .3, life: 60, max: 60, kind: 'smoke', s: 3, c: 0 });
+        }
+        for (let i = 0; i < 26; i++) {   // gusts of blown snow along the front
+          const gx = (f * 1.25 - .15) * WORLD_W + (srand(i * 7)() - .5) * 170, gy = (i / 26) * WORLD_H + Math.sin(now / 300 + i) * 6, w = 14 + (i * 13) % 30;
+          wx.globalAlpha = .5 * Math.sin(Math.min(1, p / .8) * Math.PI); P(wx, gx, gy, w, 1, '#ffffff'); P(wx, gx + 6, gy + 1, w * .6, 1, '#e4f0f8');
+        }
+        wx.globalAlpha = 1;
+        if (!e.said) { e.said = 1; floats.push({ text: 'Winter', x: camT.x, y: camT.y - 30, col: '#dff2ff', life: 150, big: 1, slow: 1 }); }
+        break;
+      }
+      case 'thaw': {   // meltwater glints where the snow has just gone
+        const f = front(e, now);
+        if (f > 0 && f < 1 && e.order) for (let i = 0; i < 8; i++) { const b = e.order[Math.max(0, e.done - 1 - Math.floor(rnd() * 900))], x = b % e.cw * BL, y = Math.floor(b / e.cw) * BL; if (y > BOARD_Y) { P(wx, x, y, 2, 1, '#bfe6ff'); if (rnd() < .3) particles.push({ x, y, vx: 0, vy: .1, life: 16, max: 16, kind: 'water', s: 1 }); } }
+        if (!e.said) { e.said = 1; floats.push({ text: 'The snow melts', x: camT.x, y: camT.y - 30, col: '#c8f0b0', life: 130, big: 1, slow: 1 }); }
+        break;
+      }
       case 'lightning': {
         // the storm darkens, two warning flickers, then the strike and ignition
         wx.globalAlpha = .55 * Math.min(1, p * 3) * (p > .8 ? (1 - p) * 5 : 1); P(wx, 0, 0, WORLD_W, WORLD_H, '#0a0a24'); wx.globalAlpha = 1;
@@ -1434,6 +1546,7 @@ const RENDER = (() => {
     }
     const site = cur && cur.type === 'cardplay' && cur.k === 'look' && (now - cur.t0) / cur.dur < .35 ? cur.x + ',' + cur.y : '';   // while a lookout is being built, the finished tower is not on the map yet
     if (site !== buildSite) { buildSite = site; terrainVer = -1; }
+    { const e = turning(); if (e && !e.taken) takeOld(e); }
     if (terrainVer !== S.ver || terrainKey !== seasonKey()) {
       const e = [cur, ...queue].find(q => q && q.type === 'cardplay' && WIPE[q.k] && !q.old);   // keep a picture of the land as it was, so the work can be seen happening
       if (e && terrainVer >= 0 && terrainKey === seasonKey()) { const [c, x] = mk(WORLD_W, WORLD_H); x.drawImage(terrain, 0, 0); e.old = c; }
@@ -1443,10 +1556,13 @@ const RENDER = (() => {
     wx.drawImage(terrain, 0, 0);
     drawOld(now);
     drawWater(now);
+    drawTurning(now);
+    drawWinter(now);
+    drawSmoulders(now);
     drawFires(now);
     if (!S.winter) for (const m of S.markers) drawMarker(m, now);
-    if (!S.winter) for (const t of S.grid) {
-      if (t.patrol && !(cur && cur.type === 'douse' && cur.from && cur.from[0] === t.x && cur.from[1] === t.y) && !(cur && cur.type === 'cardplay' && cur.k === 'patrol' && cur.x === t.x && cur.y === t.y)) {
+    for (const t of S.grid) {
+      if (t.patrol && !S.winter && !(cur && cur.type === 'douse' && cur.from && cur.from[0] === t.x && cur.from[1] === t.y) && !(cur && cur.type === 'cardplay' && cur.k === 'patrol' && cur.x === t.x && cur.y === t.y)) {
         // ground patrol: a ranger in green walks a loop around its 3x3 beat, bucket in hand
         wx.globalAlpha = .45; wx.strokeStyle = '#7fe08a'; wx.setLineDash([2, 3]); const pr = patrolR(t); wx.strokeRect(tileX(t.x - pr) + .5, tileY(t.y - pr) + .5, TW * (pr * 2 + 1) - 1, TH * (pr * 2 + 1) - 1); wx.setLineDash([]); wx.globalAlpha = 1;
         const a = now / 2600 + t.seed, px = tcx(t.x) + Math.cos(a) * TW * .95 * patrolR(t), py = tcy(t.y) + Math.sin(a) * TH * .8 * patrolR(t) + 6;
