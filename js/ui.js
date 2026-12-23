@@ -6,9 +6,20 @@ const store = { get(k, d) { try { const v = localStorage.getItem('bfs-' + k); re
 const prefs = Object.assign({ explain: true, camera: true, sound: true, music: true, vol: .7, mvol: .35, overlay: true }, store.get('prefs', {}));
 RENDER.settings.camera = prefs.camera;
 if (window.SFX) { SFX.enabled = prefs.sound; SFX.volume = prefs.vol; SFX.music = prefs.music; SFX.musicVolume = prefs.mvol ?? .35; }
-document.body.classList.toggle('ov', !!prefs.overlay);
-let best = store.get('best', 0);
+// phone layout (body.ph): small windows get a compact hand, a bottom or side bar and an info sheet; body.land is a phone on its side
+const phoneMQ = matchMedia('(max-width:980px),(max-height:500px)'), landMQ = matchMedia('(min-aspect-ratio:13/10) and (max-height:600px)');
+let PH = false;
+function applyLayout() {
+  PH = phoneMQ.matches;
+  const c = document.body.classList;
+  c.toggle('ph', PH); c.toggle('land', PH && landMQ.matches); c.toggle('ov', PH || !!prefs.overlay);
+  if (!PH) c.remove('sheet');
+}
+applyLayout();
+let best = store.get('best', 0), ever = store.get('seen', {});   // ever: field notes found in any run
 const ui = { card: null, hover: null, pending: null };
+const SAVE_V = 1;
+let saveT = 0, inMenu = true;   // inMenu: the start screen is showing, so there is no run to save
 let noteQueue = [], pendingModal = null, toastT, diagT0 = 0, diagId = null;
 
 // [n] in a text becomes a numbered, clickable superscript (journal style); refList lists the cited sources
@@ -19,12 +30,18 @@ function refList(...texts) {
 }
 function unlocked() { return Math.max(0, Math.min(Object.keys(DIFFS).length - 1, store.get('unlocked', 0))); }   // highest difficulty index opened
 function curDiff() { const ks = Object.keys(DIFFS), d = store.get('diff', 'easy'); return ks.indexOf(d) >= 0 && ks.indexOf(d) <= unlocked() ? d : ks[unlocked()]; }
-function openNote(k) { if (!S.seen[k]) { S.seen[k] = 1; S.notes.unshift(k); } openModal({ kind: 'note', k, manual: 1 }); }
+function keepNote(k) { if (!ever[k]) { ever[k] = 1; store.set('seen', ever); } }
+function openNote(k) { if (!S.seen[k]) { S.seen[k] = 1; S.notes.unshift(k); keepNote(k); } openModal({ kind: 'note', k, manual: 1 }); }
+function progressBox() {
+  return `<div class="progress"><h4>${T('Your progress')}</h4><p class="mute">${T('Your run, best score, unlocked levels and field notes are saved automatically in this browser. To play on another device, or to share a computer, save them to a file and load it there.')}</p>
+    <span class="cbtns"><button data-act="saveFile">${T('Save to a file')}</button><button data-act="loadFile">${T('Load a file')}</button></span><input type="file" id="saveInput" accept=".json,application/json" hidden></div>`;
+}
 function langPicker() { return `<label class="toggle">🌐 ${T('Language')} <select id="langSel">${Object.entries(LANGS).filter(([k]) => k === 'en' || I18N[k]).map(([k, n]) => `<option value="${k}" ${k === LANG ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`; }
 function toast(s) { const e = $('toast'); e.textContent = s; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 2200); }
 
 // ---------- game hooks ----------
 GAME.hooks.push((type, data) => {
+  if (type === 'note') keepNote(data);
   if (type === 'note') {
     // at most one automatic explainer per turn, so players are not buried in pop-ups; the rest wait in the notes list
     // one explainer per turn at most: everything that happens between two presses of End turn shares one key
@@ -58,15 +75,15 @@ function render() {
   const eco = ecosystem(), s = season();
   const chip = (cls, tut, tip, html, how) => `<span class="chip ${cls}" data-tut="${tut}" data-how="${how ?? ''}" title="${esc(tip)} ${T('(click for more)')}">${html}</span>`;
   const ecoLow = eco.score < ECO_MIN;
+  const w = S.weather;
   $('hud').innerHTML = [
     S.practice ? chip('', 'wave', T('This is a practice year. Nothing you do here counts.'), T('Practice year'), 0) : chip('', 'wave', T('Each season you survive is one wave. How many waves can you last?'), T('Wave') + ` <b>${S.wave}</b>`, 0),
-    chip('', 'season', T('Year and season, and which turn of the season this is. End a turn and fires spread.'), `${S.practice ? '' : T('Year') + ' <b>' + S.year + '</b> · '}${S.winter ? T('Winter') : s.name} · ${T('turn')} <b>${Math.min(S.turn, s.turns)}/${s.turns}</b>`, 4),
+    chip('', 'season', T('Year and season, and which turn of the season this is. End a turn and fires spread.'), `${S.practice ? '' : T('Year') + ' <b>' + S.year + '</b> · '}${S.winter ? T('Winter') : s.name}${PH && s.turns === 1 ? '' : ` · ${T('turn')} <b>${Math.min(S.turn, s.turns)}/${s.turns}</b>`}`, 4),
     chip('hp', 'hp', T('HP: how safe the communities are. Fire in a town, heavy smoke, or a damaged ecosystem lowers it. At 0 the run ends.'), `${T('HP')} <b>${Math.max(0, S.hp)}/${S.maxHp}</b>`, 1),
     chip('', 'energy', T('Budget for playing cards: you get {n} fresh every turn and unspent budget is lost, so act on risks now.', { n: energyMax() }), `${T('Budget')} <b>${S.energy}</b>/${energyMax() + (has('manager') ? 1 : 0)}`, 2),
     S.evac ? chip('blk', 'energy', T('Evacuation plan: fire reaching a community costs no HP this turn.'), T('Evacuation plan'), 1) : '',
     chip(ecoLow ? 'warn' : '', 'eco', T('Ecosystem health: a balanced mix of young ({y}), middle-aged ({m}) and old ({o}) forest, with plenty left standing. Below {min} at the end of the year costs HP.', { y: eco.young, m: eco.mid, o: eco.old, min: ECO_MIN }), `${T('Ecosystem')} <b>${eco.score}</b>${ecoLow ? ' (min ' + ECO_MIN + ')' : ''}`, 3)
-  ].join('');
-  const w = S.weather;
+  ].join('') + (PH && w ? weatherChip(w, s) : '');
   if (w) {
     const nx = S.next;
     $('weather').innerHTML = `<h3>${T('Fire danger')}: <span style="color:${FWI_C[w.fwi]}">${FWI_N[w.fwi]}</span></h3>
@@ -103,22 +120,29 @@ function render() {
   const bb = $('bossBox');
   if (S.boss) { bb.hidden = false; bb.innerHTML = `<h3>${T('Boss')}: ${bossName(S.boss)}</h3><div class="mute" style="color:#f0c0c0">${BOSSES[S.boss].text}${tierText()}</div><div class="mute">${T('Turns left to survive: {n}.', { n: s.turns - S.turn + 1 })}</div>`; }
   else bb.hidden = true;
-  $('allies').innerHTML = S.allies.length ? S.allies.map(a => `<div class="ally" title="${esc(ALLIES[a].text)}"><canvas data-portrait="${a}"></canvas><div><b>${esc(ALLIES[a].name)}</b><div class="mute">${esc(ALLIES[a].role)}</div></div></div>`).join('') : `<span class="mute">${T('Experts join you every few years.')}</span>`;
+  $('allies').innerHTML = S.allies.length ? S.allies.map(a => `<div class="ally" title="${esc(ALLIES[a].text)}"><canvas data-portrait="${a}"></canvas><div><b>${esc(ALLIES[a].name)}</b><div class="mute">${esc(ALLIES[a].role)}</div>${PH || TOUCH ? `<div class="allytext">${esc(ALLIES[a].text)}</div>` : ''}</div></div>`).join('') : `<span class="mute">${T('Experts join you every few years.')}</span>`;
   $('allies').querySelectorAll('canvas[data-portrait]').forEach(drawPortrait);
   const plans = Object.entries(S.pw || {}).filter(([, n]) => n > 0);
   $('plansBox').hidden = !plans.length;
   $('plans').innerHTML = plans.map(([k, n]) => `<div title="${esc(CARDS[k].text)}"><b style="color:${CARDS[k].c}">${esc(CARDS[k].name)}</b>${n > 1 ? ' ×' + n : ''}<div class="mute">${esc(CARDS[k].text.replace(/^[^:：]{1,20}[:：] ?/, ''))}</div></div>`).join('');
   $('notes').innerHTML = S.notes.length ? S.notes.slice(0, 5).map(k => `<button data-note="${k}">${esc(NOTES[k][0])}</button>`).join('') : `<p class="mute">${T('Notes appear as you discover how fire works. Click one to see its explainer again.')}</p>`;
   $('log').innerHTML = S.logs.slice(0, 10).map(l => `<div>${esc(l)}</div>`).join('');
-  $('hand').innerHTML = S.hand.map(cardHTML).join('');
+  $('hand').innerHTML = S.hand.map(cardHTML).join(''); $('hand').style.setProperty('--n', Math.max(4, S.hand.length));
   $('hand').classList.toggle('many', S.hand.length > 4);
+  { const h = $('hand'); h.classList.toggle('scrolls', PH && (h.scrollWidth > h.clientWidth + 4 || h.scrollHeight > h.clientHeight + 4)); }   // only a hand that does not fit scrolls; otherwise every swipe drags a card
   $('hand').querySelectorAll('canvas[data-g]').forEach(cv => CARDART.draw(cv, cv.dataset.g));
-  $('piles').innerHTML = `${T('Draw')} ${S.draw.length} · ${T('Discard')} ${S.discard.length} · ${T('Deck')} ${S.deck.length}`;
+  $('sheetPiles').innerHTML = $('piles').innerHTML = `${T('Draw')} ${S.draw.length} · ${T('Discard')} ${S.discard.length} · ${T('Deck')} ${S.deck.length}`;
   $('endBtn').disabled = !!S.modal || S.over || S.winter || S.await;
-  $('endBtn').textContent = T(s.plan ? 'Start fire season (E)' : 'End turn (E)');
+  $('endBtn').textContent = T(s.plan ? 'Start fire season (E)' : 'End turn (E)'); $('endBtn').classList.toggle('long', $('endBtn').textContent.length > 20);
   renderConfirm();
-  TUT.apply();
-  snapshot();
+  TUT.apply(); if (PH) updateInsets();
+  snapshot(); saveSoon();
+}
+// phones: fire danger, wind and the coming boss in one chip; it opens the info sheet
+function weatherChip(w, s) {
+  const pv = s.plan ? S.preview && S.preview.w : w, sb = S.practice ? 9 : seasonsToBoss();
+  if (!pv) return '';
+  return `<button class="chip wx" data-sheet="1" data-tut="weather"><b style="color:${FWI_C[pv.fwi]}">${FWI_N[pv.fwi]}</b> ${ARROW[pv.windTo]}${s.plan ? '' : ' ' + T(['calm', 'light', 'strong', 'gale'][w.ws])}${S.boss ? ` · <b style="color:#ff6b6b">${esc(bossName(S.boss))}</b>` : sb <= 1 ? ` · <b style="color:#ffb0a0">${esc(bossName(nextBoss()))}${sb ? ' →' : ''}</b>` : ''}</button>`;
 }
 function tierText() { const n = bossTier() - 1; return n ? ` <b style="color:#ff9a8a">${T('Round {r}: it is stronger now. Extra places it strikes: {n}.', { r: n + 1, n })}</b>` : ''; }
 // live numbers for cards whose strength depends on the board or on this turn
@@ -144,14 +168,17 @@ function drawPortrait(cv) {
   }
   const img = ART.portrait(look); cv.width = img.width; cv.height = img.height; cv.getContext('2d').drawImage(img, 0, 0);
 }
-function cardHTML(card, i) {
-  const d = CARDS[card.k], cost = costOf(card), poor = S.energy < cost && i < 99;
-  let txt = cite(d.text);
+function cardText(card, i) {
+  let txt = cite(CARDS[card.k].text);
   if (COMBOS[card.k]) txt += ` <span class="combo">${T(COMBOS[card.k])}</span>`;
   if (card.up) txt += ` <span class="upg">${T(UPGRADES[card.k] || UPGRADE_DEFAULT)}</span>`;
   if (card.k === 'rx' && S.weather) { const r = rxRisk(card); txt += r ? ` <b style="color:#b23a3a">${T('Now: {p}% escape risk.', { p: Math.round(r * 100) })}</b>` : ` <b style="color:#2f7a3a">${T('Now: safe.')}</b>`; }
   if (S.weather && i < 99) { const l = liveText(card); if (l) txt = `<b class="live">${l}</b> ` + txt; }
-  const fact = d.fact || (d.note ? NOTES[d.note][1].split(/(?<=\.(?: \[\d+\])?) /)[0] : '');
+  return txt;
+}
+function cardHTML(card, i) {
+  const d = CARDS[card.k], cost = costOf(card), poor = S.energy < cost && i < 99, txt = cardText(card, i);
+  const fact = d.fact || (d.note ? NOTES[d.note][1].match(/^.*?\.(?: \[\d+\])?(?= |$)|^.*/)[0] : '');
   const more = COMBOS[card.k] || card.up || txt.replace(/<[^>]*>/g, '').length > (LANG === 'zh' ? 38 : 92);   // too long for the small card: hovering shows the full text
   return `<div class="card ${d.rare ? 'rare' : ''} ${more ? 'xtra' : ''} ${ui.card && ui.card.id === card.id ? 'sel' : ''} ${poor ? 'poor' : ''}" style="--c:${d.c}" data-id="${card.id}" data-k="${card.k}" tabindex="0" role="button" aria-label="${esc(d.name)}, ${T('cost')} ${cost}" title="${esc(fact.replace(/ ?\[\d+\]/g, ''))}">
     <div class="cost ${cost < d.cost ? 'down' : cost > d.cost ? 'up' : ''}">${cost !== d.cost && i < 99 ? `<s>${d.cost}</s>` : ''}${cost}</div>${i < 99 && canDiscount(card) && cost > 0 ? `<div class="disc" title="${esc(discWhy(card))}">−1 ${T(card.k === 'bomber' ? 'lake' : 'lookout')}</div>` : ''}<h4 class="${d.name.length > 15 || /[\u3400-\u9fff]/.test(d.name) && d.name.length > 6 ? 'long' : ''}">${esc(d.name)}${card.up ? '<span class="plus">+</span>' : ''}</h4><canvas data-g="${d.g}"></canvas>
@@ -186,13 +213,33 @@ function renderConfirm() {
   const box = $('confirm'), hint = $('hint');
   hint.hidden = !(ui.card && !ui.pending && canDiscount(ui.card) && S.grid.some(t => validTarget(ui.card.k, t) && costOf(ui.card, t) < costOf(ui.card)));
   if (!hint.hidden) hint.innerHTML = T(ui.card.k === 'bomber' ? '<b style="color:#5fe0ff">Cyan outline</b>: {c} costs 1 less there (near a lake).' : '<b style="color:#5fe0ff">Cyan outline</b>: {c} costs 1 less there (near a lookout).', { c: esc(CARDS[ui.card.k].name) });
-  if (!ui.card || !ui.pending) { box.hidden = true; return; }
+  if (ui.card) hideTip();
+  if (PH && ui.card && !ui.pending) {   // phones show small cards in the hand, so the full rules appear here
+    const d = CARDS[ui.card.k], off = !hint.hidden; hint.hidden = true;
+    box.hidden = false; box.classList.add('rules');
+    $('confirmText').innerHTML = `<b class="nm">${esc(d.name)}</b> <span class="mute">${costText(ui.card)}</span><br>${TUT.active ? '' : cardText(ui.card, 0) + '<br>'}<b class="go">${T('Tap an outlined tile on the map.')}</b>${off ? ` <span class="mute">${hint.innerHTML}</span>` : ''}`;
+    $('rotBtn').hidden = true; $('okBtn').hidden = true; panelRoom(); return;
+  }
+  box.classList.remove('rules'); $('okBtn').hidden = false;
+  if (!ui.card || !ui.pending) { box.hidden = true; panelRoom(); return; }
   const t = ui.pending === 'self' ? null : ui.pending, cost = costOf(ui.card, t);
   box.hidden = false;
-  $('confirmText').innerHTML = `${esc(describePlay(ui.card, t))} <b style="color:var(--ember)">${costText(ui.card, t)}.</b>`;
+  $('confirmText').innerHTML = `${PH && !t ? `<b class="nm">${esc(CARDS[ui.card.k].name)}</b><br>${cardText(ui.card, 0)}` : esc(describePlay(ui.card, t))} <b style="color:var(--ember)">${costText(ui.card, t)}.</b>`;
   $('rotBtn').hidden = ui.card.k !== 'brk';
-  $('okBtn').disabled = S.energy < cost;
+  $('okBtn').disabled = S.energy < cost; panelRoom();
 }
+// a panel at the bottom of a phone screen covers some map: let the map scroll that much further so every tile can be reached
+function panelRoom() {
+  const p = PH && !document.body.classList.contains('land') && (!$('confirm').hidden ? $('confirm') : !$('tip').hidden ? $('tip') : null);
+  RENDER.settings.room = p ? p.offsetHeight + 12 : 0;
+}
+function showTip(t) {   // phones: what is on the tapped tile
+  if (!PH || !t) return;
+  ui.hover = t; $('tipText').innerHTML = $('insp').innerHTML.replace(/<br>\s*<span class="mute" style="font-size:.85em">[^<]*<\/span>/, '');
+  $('tip').hidden = false; panelRoom();
+}
+function hideTip() { if (!$('tip').hidden) { $('tip').hidden = true; ui.hover = null; panelRoom(); } }
+function tileDetails(t) { if (t && S && !S.modal && !S.over) { hideTip(); openModal({ kind: 'tile', x: t.x, y: t.y }); } }
 function inspect(t) {
   if (!t) return;
   const f = FT[t.type], m = S.markers.find(m => m.x === t.x && m.y === t.y);
@@ -210,9 +257,25 @@ function updateInsets() {
   if (!document.body.classList.contains('ov')) { RENDER.settings.inset = { l: 0, t: 0, r: 0, b: 0 }; return; }
   const v = $('viewwrap').getBoundingClientRect(), h = document.querySelector('header').getBoundingClientRect();
   const a = document.querySelector('aside').getBoundingClientRect(), hb = document.querySelector('.handbar').getBoundingClientRect();
+  if (PH) {
+    const land = document.body.classList.contains('land'), co = $('coach'), ch = co.hidden ? 0 : co.getBoundingClientRect().height + 6;
+    RENDER.settings.inset = land ? { l: 0, t: Math.max(0, h.bottom - v.top), r: Math.max(0, v.right - hb.left), b: 0 } : { l: 0, t: Math.max(0, h.bottom - v.top), r: 0, b: Math.max(0, v.bottom - hb.top) };
+    RENDER.settings.coach = ch;   // the tutorial box sits under the header
+    document.body.style.setProperty('--top', Math.round(h.bottom) + 'px'); document.body.style.setProperty('--bot', Math.round(v.bottom - hb.top) + 'px');
+    return;
+  }
+  RENDER.settings.coach = RENDER.settings.room = 0;
   RENDER.settings.inset = { l: 0, t: Math.max(0, h.bottom - v.top), r: a.width ? Math.max(0, v.right - a.left) : 0, b: Math.max(0, v.bottom - hb.top - 20) };
 }
-addEventListener('resize', () => { if (S) updateInsets(); });
+function relayout() { const was = PH; applyLayout(); if (!S) return; if (was !== PH) render(); updateInsets(); panelRoom(); }
+addEventListener('resize', relayout); phoneMQ.addEventListener('change', relayout); landMQ.addEventListener('change', relayout);
+// phones start zoomed in so a tile is big enough for a finger, looking at a community
+function phoneZoom() {
+  if (!PH) return;
+  updateInsets(); const I = RENDER.settings.inset, v = $('viewwrap'), base = Math.min((v.clientWidth - I.l - I.r) / WORLD_W, (v.clientHeight - I.t - I.b) / WORLD_H);
+  const m = S.markers[0], t = m || S.grid.find(o => o.type === 'town');
+  RENDER.lookAt(t && t.x, t && t.y, Math.max(1, Math.min(4, 40 / (TW * base))));
+}
 
 // ---------- card play ----------
 function selectCard(id) {
@@ -220,7 +283,7 @@ function selectCard(id) {
   const card = S.hand.find(c => c.id === id); if (!card) return;
   if (ui.card && ui.card.id === id && ui.pending) { confirmPlay(); return; }
   if (ui.card && ui.card.id === id) { cancel(); return; }
-  ui.card = card; ui.pending = CARDS[card.k].target === 'none' ? 'self' : null;
+  ui.hover = null; ui.card = card; ui.pending = CARDS[card.k].target === 'none' ? 'self' : null;
   TUT.on('select', card.k);
   render();
 }
@@ -270,21 +333,22 @@ function closeModal() {
 function renderModal() {
   const o = $('overlay'), el = $('modal'), md = S.modal;
   if (!md) { o.classList.remove('on'); return; }
-  o.classList.add('on');
+  o.classList.add('on'); document.body.classList.remove('sheet'); hideTip(); if (md !== renderModal.last) { renderModal.last = md; el.scrollTop = o.scrollTop = 0; }
   diagId = null;
   if (md.kind === 'intro') {
-    const done = store.get('tutDone', false);
+    const done = store.get('tutDone', false), sv = savedRun();
     el.innerHTML = `<h2>Boreal Fire Seasons</h2>
       <p>${T('You look after a stretch of Canadian boreal forest and the communities living in it. Every season is a wave of fire weather. Survive as many as you can, using crews, aircraft, prevention and people.')}</p>
       <div class="langpick">${langPicker()}</div>
       <p class="mute"><a href="wiki.html" target="_blank" rel="noopener">${T('Field notes wiki')}</a>: ${T('every explainer and animation in one place.')} · <a href="cards.html" target="_blank" rel="noopener">${T('All cards')}</a></p>
       <p class="mute">${T('Prototype. Move with WASD or the arrow keys, scroll to zoom.')} ${best ? T('Best run: wave {n}.', { n: best }) : ''}</p>
       <div class="choices">
+        ${sv ? `<button class="pick cont" data-act="continue"><h4>▶ ${T('Continue your run')}</h4><p>${T('Wave {w}, year {y}, {d}, {hp} HP. Starting a new run replaces it.', { w: sv.S.wave, y: sv.S.year, d: T(sv.S.mode === 'grow' ? 'Start a run: Growing region' : DIFFS[sv.S.diff].name).replace(/^.*[:：] ?/, ''), hp: `${sv.S.hp}/${sv.S.maxHp}` })}</p></button>` : ''}
         <button class="pick" data-act="practice"><h4>${T('Practice year')}${done ? '' : ' ' + T('(recommended)')}</h4><p>${T('A short guided year that introduces one idea at a time.')}</p></button>
         <div class="pick diffpick"><h4>${T('Start a run: Seasons')}</h4><p>${T('A fixed region. Crews and patrols you station stay for good, but their cards leave your deck. A boss every 2 seasons. Pick a difficulty: a bigger region has more forest and more communities to protect.')}</p>
           <div class="diffs">${Object.entries(DIFFS).map(([k, d], i) => i > unlocked() ? `<button class="locked" disabled title="${esc(T('Reach wave {w} on {d} to unlock', { w: UNLOCK_WAVE, d: T(Object.values(DIFFS)[i - 1].name) }))}"><b>🔒 ${T(d.name)}</b><span>${T('Reach wave {w} on {d} to unlock', { w: UNLOCK_WAVE, d: T(Object.values(DIFFS)[i - 1].name) })}</span>` : `<button data-act="run" data-mode="season" data-diff="${k}"${k === curDiff() ? ' class="cur"' : ''}><b>${T(d.name)}</b><span>${T('{w}×{h} km, {n} communities', { w: d.size[0], h: d.size[1], n: d.towns })}</span></button>`).join('')}</div></div>
         ${unlocked() >= 1 ? `<button class="pick" data-act="run" data-mode="grow"><h4>${T('Start a run: Growing region')}</h4><p>${T('The region grows every year. Stationed crews and patrols stay for good, but their cards leave your deck.')}</p></button>` : `<button class="pick locked" disabled><h4>🔒 ${T('Start a run: Growing region')}</h4><p>${T('Reach wave {w} on {d} to unlock', { w: UNLOCK_WAVE, d: T(DIFFS.easy.name) })}</p></button>`}
-      </div>`;
+      </div>${progressBox()}`;
   } else if (md.kind === 'bosspick') {   // pick next season's boss: standard, or harder with a better reward
     const a = BOSS_ORDER[(S.bossN || 0) % BOSS_ORDER.length], h = altBoss();
     el.innerHTML = `<h2>${T('Choose next season\'s boss')}</h2><p>${T('Take the expected boss, or face a harder one for a better reward.')}</p><div class="choices">
@@ -302,7 +366,7 @@ function renderModal() {
     extra.push(T('Fire levels: 1 is low intensity (a surface fire), 2 is high intensity, 3 is a crown fire in the treetops. Crown fires are cut 1 less by every card and crew. More fuel means stronger fires and more embers.'));
     el.innerHTML = `<div class="explain"><div>${nt ? `<canvas id="diag" width="192" height="108"></canvas>${nt[3] ? `<div class="cap">${esc(nt[3])}</div>` : ''}` : ''}</div><div><div class="kicker">${T('Tile')} ${t.x + 1}, ${t.y + 1}</div><h2>${esc(f.name)}</h2><p>${info}</p>${extra.map(x => `<p class="mute">${x}</p>`).join('')}${nt ? `<h3>${esc(nt[0])}</h3><p>${cite(nt[1])}</p>` : ''}</div></div>${nt ? refList(nt[1]) : ''}
       <div class="modalfoot"><span class="mute">${T('Right-click any tile for details.')}</span><button class="primary" data-act="close">${T('Close')}</button></div>`;
-    if (nt) { diagId = nt[2]; diagT0 = performance.now(); if (!S.seen[nk]) { S.seen[nk] = 1; S.notes.unshift(nk); } }
+    if (nt) { diagId = nt[2]; diagT0 = performance.now(); if (!S.seen[nk]) { S.seen[nk] = 1; S.notes.unshift(nk); keepNote(nk); } }
   } else if (md.kind === 'note') {
     if (md.list) md.k = md.list[md.i || 0];
     const [title, text, d, cap] = NOTES[md.k], n = md.list ? md.list.length : 1, i = md.i || 0;
@@ -310,8 +374,8 @@ function renderModal() {
       <div class="modalfoot"><label class="toggle"><input type="checkbox" id="explainToggle" ${prefs.explain ? 'checked' : ''}> ${T('Pop up new field notes automatically')}</label><span class="notenav">${n > 1 ? `<span class="mute">${T('Note {i} of {n}', { i: i + 1, n })}</span>` : ''}${i > 0 ? `<button data-act="notePrev">${T('Back')}</button>` : ''}${i < n - 1 ? `<button class="primary" data-act="noteNext">${T('Next')}</button>` : `<button class="primary" data-act="closeNote">${T('Got it')}</button>`}</span></div>`;
     diagId = d; diagT0 = performance.now();
   } else if (md.kind === 'codex') {
-    el.innerHTML = `<h2>${T('Field notes')}</h2><p class="mute">${T('You have discovered {a} of {b}. Locked notes unlock when they happen in play.', { a: Object.keys(S.seen).length, b: Object.keys(NOTES).length })}</p>
-      <div class="codex">${Object.keys(NOTES).map(k => S.seen[k] ? `<button data-note="${k}">${esc(NOTES[k][0])}</button>` : `<button class="locked" disabled>???</button>`).join('')}</div>
+    el.innerHTML = `<h2>${T('Field notes')}</h2><p class="mute">${T('You have discovered {a} of {b}. Locked notes unlock when they happen in play.', { a: Object.keys({ ...ever, ...S.seen }).filter(k => NOTES[k]).length, b: Object.keys(NOTES).length })}</p>
+      <div class="codex">${Object.keys(NOTES).map(k => S.seen[k] || ever[k] ? `<button data-note="${k}">${esc(NOTES[k][0])}</button>` : `<button class="locked" disabled>???</button>`).join('')}</div>
       <details><summary>${T('All references')}</summary>${refList(REFS.map((r, i) => r ? '[' + i + ']' : '').join(' '))}</details>
       <div class="modalfoot"><span><button data-act="how">${T('How to play')}</button> <a href="wiki.html" target="_blank" rel="noopener">${T('Open the field notes wiki (all explainers)')}</a> <a href="cards.html" target="_blank" rel="noopener">${T('All cards')}</a></span><button data-act="close">${T('Close')}</button></div>`;
   } else if (md.kind === 'howto') {
@@ -323,11 +387,11 @@ function renderModal() {
       <div class="langpick">${langPicker()}</div>
       <label class="toggle"><input type="checkbox" id="setExplain" ${prefs.explain ? 'checked' : ''}> ${T('Extended education: pop up a field-note explainer when you discover something new')}</label>
       <label class="toggle"><input type="checkbox" id="setCamera" ${prefs.camera ? 'checked' : ''}> ${T('Event camera: zoom in when something important happens')}</label>
-      <label class="toggle"><input type="checkbox" id="setOverlay" ${prefs.overlay ? 'checked' : ''}> ${T('Full-screen map: panels and cards float over the map')}</label>
+      ${PH ? '' : `<label class="toggle"><input type="checkbox" id="setOverlay" ${prefs.overlay ? 'checked' : ''}> ${T('Full-screen map: panels and cards float over the map')}</label>`}
       <div class="sndset"><label class="toggle"><input type="checkbox" id="setSound" ${prefs.sound ? 'checked' : ''}> ${T('Sound effects')}</label><label class="toggle">${T('Volume')} <input type="range" id="setVol" min="0" max="1" step=".05" value="${prefs.vol}"></label>
       <label class="toggle"><input type="checkbox" id="setMusic" ${prefs.music ? 'checked' : ''}> ${T('Calm forest music')}</label><label class="toggle">${T('Volume')} <input type="range" id="setMVol" min="0" max="1" step=".05" value="${prefs.mvol ?? .35}"></label></div>
-      <p class="mute">${T('You can always reopen any explainer with the ? button.')}</p>
-      <div class="modalfoot"><button data-act="restart">${T('Abandon run')}</button><button class="primary" data-act="close">${T('Done')}</button></div>`;
+      <p class="mute">${T('You can always reopen any explainer with the ? button.')}</p>${progressBox()}
+      <div class="modalfoot">${inMenu ? '<span></span>' : `<button data-act="restart">${T(S.practice || S.over ? 'Abandon run' : 'Save and go to the menu')}</button>`}<button class="primary" data-act="close">${T('Done')}</button></div>`;
   } else if (md.kind === 'card') {
     el.innerHTML = md.grant ? `<h2>${T('Research grant')}</h2><p>${T('Choose one card to add to your deck.')}</p>
       ${rewardCards(md.opts)}<div class="choices"><button data-act="skip">${T('Skip')}</button></div>` : `<h2>${md.first ? T('Choose your first card') : md.hard ? T('Hard boss beaten: pick a rare card') : md.bonus ? T('Bonus pick') : T('{s} survived', { s: esc(season().name) })}</h2>${md.bonus ? `<p>${T('In your first two years you get a second pick after every season.')}</p>` : ''}<p>${md.first ? T('Summer is coming. Each of these cards is the start of a different strategy. You can play it on your very first summer turn.') : T('A new card goes on top of your draw pile, so you can play it next turn. Look for the chain: it shows which of your cards it works with.')}</p>
@@ -379,15 +443,18 @@ $('modal').addEventListener('click', e => {
   if (a === 'run') {
     let mode = b.dataset.mode || store.get('mode', 'season'); if (mode === 'grow' && unlocked() < 1) mode = 'season'; store.set('mode', mode);
     const diff = b.dataset.diff || curDiff(); store.set('diff', diff);
-    TUT.stop(); S.modal = null; noteQueue = []; pendingModal = null; newRun({ mode, diff }); S.modal = null; $('overlay').classList.remove('on'); RENDER.invalidate();
+    TUT.stop(); inMenu = false; S.modal = null; noteQueue = []; pendingModal = null; newRun({ mode, diff }); S.modal = null; phoneZoom(); $('overlay').classList.remove('on'); RENDER.invalidate();
     if (!store.get('howtoSeen', false)) { store.set('howtoSeen', true); openModal({ kind: 'howto', first: 1 }); } else render();
     return;
   }
   if (a === 'how') { openModal({ kind: 'howto' }); return; }
   if (a === 'close') { closeModal(); return; }
   if (a === 'codex') { openModal({ kind: 'codex' }); return; }
-  if (a === 'restart') { TUT.stop(); newRun({ noStart: true }); S.modal = { kind: 'intro' }; RENDER.invalidate(); renderModal(); render(); return; }
-  if (a === 'noteNext' || a === 'notePrev') { S.modal.i = Math.max(0, Math.min(S.modal.list.length - 1, (S.modal.i || 0) + (a === 'noteNext' ? 1 : -1))); renderModal(); return; }
+  if (a === 'restart') { toMenu(); return; }
+  if (a === 'continue') { continueRun(); return; }
+  if (a === 'saveFile') { saveFile(); return; }
+  if (a === 'loadFile') { $('saveInput').click(); return; }
+  if (a === 'noteNext' || a === 'notePrev') { S.modal.i = Math.max(0, Math.min(S.modal.list.length - 1, (S.modal.i || 0) + (a === 'noteNext' ? 1 : -1))); renderModal(); $('modal').scrollTop = 0; return; }
   if (a === 'closeNote') { const t = $('explainToggle'); if (t) { prefs.explain = t.checked; store.set('prefs', prefs); } closeModal(); return; }
   if (a === 'skip') { if (S.modal && S.modal.grant) { endWinter(); return; } S.hp = Math.min(S.maxHp, S.hp + SKIP_HEAL);
     if (bonusPick()) return; closeModal(); afterReward(); render(); TUT.on('rewardDone'); return; }
@@ -411,10 +478,11 @@ $('modal').addEventListener('click', e => {
   }
 });
 $('modal').addEventListener('change', e => {
-  if (e.target.id === 'langSel') { try { sessionStorage.setItem('bfs-resume', JSON.stringify({ S, uid })); } catch (err) { } setLang(e.target.value); return; }
+  if (e.target.id === 'saveInput') { const f = e.target.files[0]; if (f) loadFile(f); return; }
+  if (e.target.id === 'langSel') { try { sessionStorage.setItem('bfs-resume', JSON.stringify({ S, uid, inMenu })); } catch (err) { } inMenu = true; setLang(e.target.value); return; }
   if (e.target.id === 'setExplain' || e.target.id === 'explainToggle') { prefs.explain = e.target.checked; store.set('prefs', prefs); }
   if (e.target.id === 'setCamera') { prefs.camera = e.target.checked; RENDER.settings.camera = prefs.camera; store.set('prefs', prefs); }
-  if (e.target.id === 'setOverlay') { prefs.overlay = e.target.checked; document.body.classList.toggle('ov', prefs.overlay); RENDER.invalidate(); store.set('prefs', prefs); }
+  if (e.target.id === 'setOverlay') { prefs.overlay = e.target.checked; applyLayout(); RENDER.invalidate(); store.set('prefs', prefs); }
   if (e.target.id === 'setSound') { prefs.sound = e.target.checked; if (window.SFX) { SFX.enabled = prefs.sound; SFX.play('chime'); } store.set('prefs', prefs); }
   if (e.target.id === 'setMusic') { prefs.music = e.target.checked; if (window.SFX) SFX.music = prefs.music; store.set('prefs', prefs); }
   if (e.target.id === 'setMVol') { prefs.mvol = +e.target.value; if (window.SFX) SFX.musicVolume = prefs.mvol; store.set('prefs', prefs); }
@@ -427,7 +495,7 @@ function bonusPick() {   // early years: a second pick, so the small starting de
 function endWinter() { S.winter = 0; closeModal(); nextYear(); RENDER.invalidate(); render(); }
 function startPractice() {
   noteQueue = []; pendingModal = null;
-  newRun({ practice: true, noStart: true });
+  inMenu = false; newRun({ practice: true, noStart: true });
   noteQueue = []; S.modal = null; S.silentNotes = 1; $('overlay').classList.remove('on');
   RENDER.invalidate();
   TUT.start();
@@ -439,13 +507,14 @@ let cardDrag = null, dragEnded = 0;
 $('hand').addEventListener('pointerdown', e => {
   if (e.button !== 0 || e.target.closest('a')) return;
   const c = e.target.closest('.card'); if (!c) return;
-  cardDrag = { id: +c.dataset.id, x0: e.clientX, y0: e.clientY, on: false, ghost: null, src: c };
+  cardDrag = { id: +c.dataset.id, x0: e.clientX, y0: e.clientY, on: false, ghost: null, src: c, pid: e.pointerId, lift: e.pointerType === 'mouse' ? 0 : 56 };   // lift: a finger hides the tile under it, so aim a little above
 });
 addEventListener('pointermove', e => {
-  const d = cardDrag; if (!d) return;
+  const d = cardDrag; if (!d || e.pointerId !== d.pid) return;
   if (!d.on) {
     if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 8) return;
     if (!S || S.modal || S.over || RENDER.busy()) { cardDrag = null; return; }
+    if (d.lift) try { $('hand').setPointerCapture(e.pointerId); } catch (err) { }   // the hand is redrawn below: keep the finger's events coming
     if (!ui.card || ui.card.id !== d.id) selectCard(d.id);
     if (!ui.card || ui.card.id !== d.id) { cardDrag = null; return; }
     if (ui.pending !== 'self') ui.pending = null;
@@ -455,20 +524,22 @@ addEventListener('pointermove', e => {
     document.body.appendChild(g); d.ghost = g; document.body.classList.add('dragging');
   }
   d.ghost.style.left = e.clientX + 'px'; d.ghost.style.top = e.clientY + 'px';
-  const over = document.elementFromPoint(e.clientX, e.clientY) === view;
+  const ty = e.clientY - d.lift, over = document.elementFromPoint(e.clientX, ty) === view;
   d.ghost.classList.toggle('over', over);
-  if (over) { const r = view.getBoundingClientRect(), t = RENDER.tileAtScreen(e.clientX - r.left, e.clientY - r.top); if (t !== ui.hover) { ui.hover = t; if (t) inspect(t); hoverCost(t); } }
+  if (over) { const r = view.getBoundingClientRect(), t = RENDER.tileAtScreen(e.clientX - r.left, ty - r.top); if (t !== ui.hover) { ui.hover = t; if (t) inspect(t); hoverCost(t); } }
 });
 addEventListener('pointerup', e => {
-  const d = cardDrag; cardDrag = null; if (!d || !d.on) return;
+  const d = cardDrag; if (!d || e.pointerId !== d.pid) return; cardDrag = null; if (!d.on) return;
   d.ghost.remove(); document.body.classList.remove('dragging'); dragEnded = performance.now();
   if (!ui.card || ui.card.id !== d.id) return;
-  if (document.elementFromPoint(e.clientX, e.clientY) !== view) { cancel(); return; }
+  const ty = e.clientY - d.lift;
+  if (document.elementFromPoint(e.clientX, ty) !== view) { cancel(); return; }
   if (ui.pending === 'self') { confirmPlay(); return; }
-  const r = view.getBoundingClientRect(), t = RENDER.tileAtScreen(e.clientX - r.left, e.clientY - r.top);
+  const r = view.getBoundingClientRect(), t = RENDER.tileAtScreen(e.clientX - r.left, ty - r.top);
   if (!t || !validTarget(ui.card.k, t)) { toast(t ? T('Not a valid target for {c}', { c: CARDS[ui.card.k].name }) : T('Drop the card on a tile')); cancel(); return; }
   ui.pending = t; TUT.on('pending');
-  if (ui.card.k === 'brk') { render(); return; }   // fuel breaks: keep the confirm bar so the break can be rotated
+  ui.hover = null;
+  if (d.lift || ui.card.k === 'brk') { render(); return; }   // touch: a finger is less exact, so always confirm. Fuel breaks: keep the confirm bar so the break can be rotated
   confirmPlay();
 });
 addEventListener('pointercancel', () => { if (cardDrag && cardDrag.ghost) { cardDrag.ghost.remove(); document.body.classList.remove('dragging'); } cardDrag = null; });
@@ -476,7 +547,8 @@ $('hand').addEventListener('click', e => { if (performance.now() - dragEnded < 3
 $('hand').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { const c = e.target.closest('.card'); if (c) { e.preventDefault(); selectCard(+c.dataset.id); } } });
 $('endBtn').addEventListener('click', doEndTurn);
 $('view').addEventListener('contextmenu', e => {   // right-click a tile: detailed explanation
-  e.preventDefault(); if (!S || S.modal || S.over) return;
+  e.preventDefault(); if (touches.size || performance.now() - heldAt < 800) return;   // a long press is handled by the touch code
+  if (!S || S.modal || S.over) return;
   if (ui.card) { cancel(); return; }
   const r = $('view').getBoundingClientRect(), t = RENDER.tileAtScreen(e.clientX - r.left, e.clientY - r.top);
   if (t) openModal({ kind: 'tile', x: t.x, y: t.y });
@@ -494,14 +566,47 @@ function toggleFuel() { RENDER.settings.fuel = !RENDER.settings.fuel; $('fuelBtn
 $('fuelBtn').addEventListener('click', toggleFuel);
 function togglePanels() { document.body.classList.toggle('hidepanels'); updateInsets(); }
 $('panBtn').addEventListener('click', togglePanels);
+$('infoBtn').addEventListener('click', () => toggleSheet());
+$('sheetClose').addEventListener('click', () => toggleSheet(false));
+function toggleSheet(on) { if (S && S.modal) return; hideTip(); document.body.classList.toggle('sheet', on); }
+$('hud').addEventListener('click', e => { if (e.target.closest('[data-sheet]')) toggleSheet(); });
+$('tipClose').addEventListener('click', hideTip);
+$('tipMore').addEventListener('click', () => tileDetails(ui.hover));
+$('tipText').addEventListener('click', e => { const b = e.target.closest('[data-note]'); if (b && !S.modal) openNote(b.dataset.note); });
 $('zin').addEventListener('click', () => RENDER.zoomBy(1.4));
 $('zout').addEventListener('click', () => RENDER.zoomBy(1 / 1.4));
 const view = $('view');
-let drag = null;
-view.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, moved: 0 }; view.setPointerCapture(e.pointerId); });
+let drag = null, pinch = null, holdT = 0, heldAt = -1e9;
+const touches = new Map();   // fingers on the map: one drags, two pinch to zoom, one held still opens the tile's details
+const twoFingers = () => { const [a, b] = [...touches.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)) }; };
+view.addEventListener('pointerdown', e => {
+  document.body.classList.remove('sheet');
+  drag = { x: e.clientX, y: e.clientY, moved: 0 }; try { view.setPointerCapture(e.pointerId); } catch (err) { }
+  if (e.pointerType === 'mouse') return;
+  touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); clearTimeout(holdT);
+  if (touches.size === 2) { pinch = twoFingers(); drag.moved = 1; return; }
+  const x = e.clientX, y = e.clientY;
+  holdT = setTimeout(() => {
+    if (!drag || drag.moved || touches.size !== 1 || !S || S.modal || S.over || ui.card || RENDER.busy()) return;
+    const r = view.getBoundingClientRect(); heldAt = performance.now(); drag.moved = 1; tileDetails(RENDER.tileAtScreen(x - r.left, y - r.top));
+  }, 500);
+});
+const liftFinger = e => { clearTimeout(holdT); touches.delete(e.pointerId); if (touches.size < 2) pinch = null; if (touches.size === 1) { const [p] = touches.values(); drag = { x: p.x, y: p.y, moved: 1 }; } };
+view.addEventListener('pointercancel', e => { liftFinger(e); if (!touches.size) drag = null; });
 view.addEventListener('pointermove', e => {
+  const f = touches.get(e.pointerId);
+  if (f) {
+    f.x = e.clientX; f.y = e.clientY;
+    if (pinch && touches.size === 2) {
+      const n = twoFingers(), r = view.getBoundingClientRect(), k = 1 / RENDER.scale, [wx, wy] = RENDER.toWorld(n.x - r.left, n.y - r.top);
+      RENDER.pan((n.x - pinch.x) * k, (n.y - pinch.y) * k); RENDER.zoomBy(n.d / pinch.d, wx, wy, true); pinch = n; return;
+    }
+    if (touches.size > 2) return;
+    if (drag && !drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 10) return;   // fingers wobble: a small move is still a tap
+    if (drag && !drag.moved) { drag.moved = 1; drag.x = e.clientX; drag.y = e.clientY; clearTimeout(holdT); return; }
+  }
   if (drag && (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 4 || drag.moved)) {
-    const r = view.getBoundingClientRect(), k = WORLD_W / r.width / RENDER.user.z;
+    const r = view.getBoundingClientRect(), k = f ? 1 / RENDER.scale : WORLD_W / r.width / RENDER.user.z;
     RENDER.pan((e.clientX - drag.x) * k, (e.clientY - drag.y) * k); drag.x = e.clientX; drag.y = e.clientY; drag.moved = 1; return;
   }
   const r = view.getBoundingClientRect(); if (!RENDER.toWorld) return;
@@ -509,15 +614,15 @@ view.addEventListener('pointermove', e => {
   if (t !== ui.hover) { ui.hover = t; inspect(t); if (!ui.pending) hoverCost(t); }
 });
 view.addEventListener('pointerup', e => {
-  const moved = drag && drag.moved; drag = null; if (moved) return;
+  const moved = drag && drag.moved; drag = null; liftFinger(e); if (moved) return;
   if (RENDER.busy()) { RENDER.skip(); return; }
   if (!S || S.modal) return;
   const r = view.getBoundingClientRect(), t = RENDER.tileAtScreen(e.clientX - r.left, e.clientY - r.top);
   if (t) inspect(t);
-  if (!ui.card) { const [wxp, wyp] = RENDER.toWorld(e.clientX - r.left, e.clientY - r.top); if (RENDER.poke(t, wxp, wyp)) return; }
+  if (!ui.card) { const [wxp, wyp] = RENDER.toWorld(e.clientX - r.left, e.clientY - r.top); if (RENDER.poke(t, wxp, wyp)) { hideTip(); return; } if (t) showTip(t); else hideTip(); }
   if (t) clickTile(t);
 });
-view.addEventListener('pointerleave', () => { ui.hover = null; });
+view.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') ui.hover = null; });
 const PANK = { w: 'u', arrowup: 'u', s: 'd', arrowdown: 'd', a: 'l', arrowleft: 'l', d: 'r', arrowright: 'r' };
 addEventListener('keyup', e => { const k = PANK[e.key.toLowerCase()]; if (k) RENDER.keys.delete(k); });
 addEventListener('blur', () => RENDER.keys.clear());
@@ -559,7 +664,7 @@ const TUT = (() => {
     { show: ['hp'], focus: '[data-tut=hp]', get text() { return T('<b>HP</b> is how safe the communities are. Fire reaching a cabin, or lots of smoke, costs HP. At 0 the run is over.') }, wait: 'next' },
     { focus: '#viewwrap', get text() { return T('See the <b>person with a campfire</b> near a cabin? That is an <b>ignition marker</b>: when the turn ends, someone will be careless with fire right there. The <b>number</b> in the corner is the chance it catches in the fuel. Let\'s see what happens.') }, wait: 'next' },
     { focus: '#endBtn', get text() { return T('Press <b>End turn</b> (or the E key).') }, wait: 'turnStart' },
-    { focus: '#hand', get text() { return T('A fire started! Pick the <b>Ground Crew</b> card from your hand (click it, or press its number key).') }, wait: 'select:crew', enter() { ensureInHand('crew', 2); } },
+    { focus: '#hand', get text() { return T('A fire started! Pick the <b>Ground Crew</b> card from your hand (click it, or press its number key).') }, wait: 'select:crew', enter() { ensureInHand('crew', 2); const f = S.grid.find(t => t.fire > 0); if (PH && f) RENDER.lookAt(f.x, f.y, RENDER.user.z); } },
     { focus: '#viewwrap', get text() { return T('Ground crews never go onto the flames: they set up camp <b>next to</b> a fire. Tiles you can use are <b>outlined in yellow</b>. Click a tile right beside the burning one. When the turn ends, the crew marches onto the fire and cuts it.') }, wait: 'pending' },
     { focus: '#confirm', get text() { return T('The coloured area shows exactly what the card will hit. Press <b>Confirm</b> or Enter. (Clicking the same tile again also confirms.)') }, wait: 'play:crew' },
     { show: ['energy'], focus: '[data-tut=energy]', get text() { return T('That cost <b>1 budget</b> (the yellow number on each card). You get a fresh budget <b>every turn</b>, and whatever you do not spend is lost. So waiting is never free: deal with ignition risks before they become fires.') }, wait: 'next' },
@@ -579,7 +684,8 @@ const TUT = (() => {
     $('coach').hidden = false;
     $('coachText').innerHTML = s.text;
     $('coachNext').hidden = s.wait !== 'next';
-    apply();
+    if (PH) hideTip();
+    apply(); updateInsets();
   }
   function apply() {
     document.querySelectorAll('.tut-focus').forEach(e => e.classList.remove('tut-focus'));
@@ -603,10 +709,10 @@ const TUT = (() => {
     const t = c[0] || S.grid.find(burnable);
     S.markers = [{ x: t.x, y: t.y, kind: 'human' }]; S.forceIgnite = 1;
     S.weather.fwi = 1;
-    RENDER.user.z = 1;
+    RENDER.user.z = 1; phoneZoom();
     setStep(0); render();
   }
-  function stop() { active = false; $('coach').hidden = true; apply(); }
+  function stop() { active = false; $('coach').hidden = true; apply(); updateInsets(); }
   $('coachNext').addEventListener('click', () => setStep(step + 1));
   $('coachSkip').addEventListener('click', () => { store.set('tutDone', true); stop(); S.silentNotes = 0; render(); });
   return { start, stop, on, apply, get active() { return active; } };
@@ -638,9 +744,49 @@ function loop(now) {
 function snapshot() { try { window.claude?.hot?.snapshot?.(() => JSON.parse(JSON.stringify({ S, uid }))); } catch (e) { } }
 function boot(data) {
   try { const r = sessionStorage.getItem('bfs-resume'); if (r) { sessionStorage.removeItem('bfs-resume'); const d = JSON.parse(r); if (d && d.S && d.S.grid) data = d; } } catch (e) { }
-  if (data && data.S && data.S.grid) { S = data.S; uid = data.uid || 1e5; setMapSize(S.mapW || MAP_START[0], S.mapH || MAP_START[1]); if (S.modal) renderModal(); }
+  if (data && data.S && data.S.grid) { S = data.S; inMenu = data.inMenu ?? !!(S.modal && S.modal.kind === 'intro'); uid = data.uid || 1e5; setMapSize(S.mapW || MAP_START[0], S.mapH || MAP_START[1]); if (S.modal) renderModal(); }
   else { newRun({ noStart: true }); noteQueue = []; S.modal = { kind: 'intro' }; renderModal(); }
-  render(); requestAnimationFrame(loop);
+  render(); phoneZoom(); requestAnimationFrame(loop);
+}
+// ---------- saved progress ----------
+// The current run is written to this browser (localStorage 'bfs-save') shortly after every change and when the page is
+// hidden, so a closed tab or a phone that drops the page loses nothing. Practice years are not saved.
+function saveSoon() { clearTimeout(saveT); if (S && !S.practice && !inMenu) saveT = setTimeout(saveNow, 400); }
+function saveNow() {
+  clearTimeout(saveT); if (!S || S.practice || inMenu) return;
+  if (S.over) { store.set('save', null); return; }
+  store.set('save', { v: SAVE_V, S, uid, pend: pendingModal, nq: noteQueue });
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveNow(); });
+addEventListener('pagehide', saveNow);
+function goodSave(d) {
+  try { return d && d.v === SAVE_V && Array.isArray(d.S.grid) && d.S.grid.length === d.S.mapW * d.S.mapH && d.S.grid.every(t => FT[t.type]) && ['deck', 'draw', 'hand', 'discard'].every(p => d.S[p].every(c => CARDS[c.k])) && d.S.allies.every(a => ALLIES[a]) ? d : null; } catch (e) { return null; }
+}
+function savedRun() { return goodSave(store.get('save', null)); }
+function continueRun() {
+  const d = savedRun(); if (!d) return;
+  TUT.stop(); S = d.S; uid = d.uid; setMapSize(S.mapW, S.mapH);
+  pendingModal = d.pend || null; noteQueue = (d.nq || []).filter(k => NOTES[k]); ui.card = ui.pending = ui.hover = null;
+  if (S.modal && !['card', 'ally', 'winter', 'remove', 'train', 'bosspick'].includes(S.modal.kind)) S.modal = null;   // reopen choices, not things you were reading
+  inMenu = false; S.ver = (S.ver || 0) + 1e4; RENDER.invalidate(); $('overlay').classList.remove('on'); if (S.modal) renderModal(); phoneZoom(); render();
+}
+function toMenu() { saveNow(); TUT.stop(); inMenu = true; pendingModal = null; noteQueue = []; ui.card = ui.pending = null; newRun({ noStart: true }); S.modal = { kind: 'intro' }; RENDER.invalidate(); renderModal(); render(); }
+// one file per player: the run plus everything that outlasts it
+const KEEP = ['best', 'unlocked', 'seen', 'tutDone', 'howtoSeen'];
+function saveFile() {
+  saveNow(); const d = { game: 'boreal-fire-seasons', v: SAVE_V, save: store.get('save', null) }; for (const k of KEEP) d[k] = store.get(k, null);
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(d)], { type: 'application/json' })); a.download = 'boreal-fire-seasons-save.json';
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4);
+}
+async function loadFile(f) {
+  let d = null;
+  try { d = JSON.parse(await f.text(), (k, v) => typeof v === 'string' ? v.replace(/[<>"`]/g, '') : v); } catch (e) { }   // a file can come from anyone: no markup gets in
+  if (!d || d.game !== 'boreal-fire-seasons') { toast(T('This is not a saved game from Boreal Fire Seasons.')); return; }
+  inMenu = true;   // from here on the loaded progress counts, not the run on screen
+  store.set('best', Math.max(0, Math.floor(+d.best) || 0)); store.set('unlocked', Math.max(0, Math.floor(+d.unlocked) || 0));
+  store.set('seen', Object.fromEntries(Object.keys(d.seen || {}).filter(k => NOTES[k]).map(k => [k, 1]))); store.set('tutDone', !!d.tutDone); store.set('howtoSeen', !!d.howtoSeen);
+  store.set('save', goodSave(d.save)); best = store.get('best', 0); ever = store.get('seen', {});
+  toMenu(); toast(T('Progress loaded.'));
 }
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
 window.__bfs = { get S() { return S; }, ui, openNote, selectCard, clickTile, confirmPlay, doEndTurn, TUT, RENDER, render, openModal, closeModal };

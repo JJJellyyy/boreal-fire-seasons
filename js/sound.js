@@ -6,7 +6,7 @@ const SFX = (() => {
   let ac = null, master = null, noiseBuf = null, enabled = true, volume = 0.6, lastCrackle = 0;
   let mBus = null, mOut = null, musicOn = true, musicVol = 0.35, mNext = 0, mStep = 0, mTimer = null, motif = null;
   function init() {
-    if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+    if (ac) { if (ac.state !== 'running') ac.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     ac = new AC(); master = ac.createGain(); master.gain.value = volume; master.connect(ac.destination);
     noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
@@ -20,7 +20,7 @@ const SFX = (() => {
     mBus.connect(lp); lp.connect(mOut); lp.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(wet); wet.connect(mOut);
     mNext = ac.currentTime + .3; mTimer = setInterval(schedule, 120);
   }
-  addEventListener('pointerdown', init, { capture: true });
+  for (const ev of ['pointerdown', 'touchend', 'click']) addEventListener(ev, init, { capture: true });   // iPhones only allow sound from touchend or click
   addEventListener('keydown', init, { capture: true });
 
   // building blocks

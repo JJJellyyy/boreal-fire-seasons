@@ -2,9 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Boreal Fire Seasons</title>
 <meta name="claude:search" content="A pixel-art roguelike deckbuilder prototype about boreal forest fires. Survive season after season on an angled forest map that grows every year, playing cards like ground crews, water bombers, prescribed burns and community education, while lightning, zombie fires, heat domes and fire-made thunderstorms push fire across the landscape. A guided practice year and animated, referenced field notes explain the fire science for students.">
+<meta name="theme-color" content="#0d1a14">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=VT323&family=PT+Sans+Narrow&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
@@ -18,6 +19,7 @@
       <button id="howBtn" title="How to play" data-tt aria-label="How to play">?</button>
       <button id="codexBtn" title="Field notes and references" data-tt aria-label="Field notes">≡</button>
       <button id="panBtn" title="Show or hide the side panels (H)" data-tt aria-label="Toggle panels">◨</button>
+      <button id="infoBtn" title="Forecast and allies" data-tt aria-label="Forecast and allies">i</button>
       <button id="setBtn" title="Settings" data-tt aria-label="Settings">⚙</button>
     </div>
   </header>
@@ -27,6 +29,7 @@
         <canvas id="view" aria-label="Forest map"></canvas>
         <div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="fuelBtn" title="Fuel map: how much fuel each tile holds (years since fire). Key V" data-tt aria-label="Fuel map">▦</button></div>
         <div class="hint" id="hint" hidden></div>
+        <div class="tip" id="tip" hidden><div id="tipText"></div><span class="cbtns"><button id="tipClose" data-t>Close</button><button class="primary" id="tipMore" data-t>Details</button></span></div>
         <div class="confirm" id="confirm" hidden>
           <span id="confirmText"></span>
           <span class="cbtns"><button id="rotBtn" hidden data-t>Rotate (R)</button><button id="cancelBtn" data-t>Cancel (Esc)</button><button class="primary" id="okBtn" data-t>Confirm (Enter)</button></span>
@@ -41,6 +44,7 @@
       </div>
     </section>
     <aside>
+      <div class="sheethead"><span id="sheetPiles"></span><button id="sheetClose" data-t>Close</button></div>
       <div class="box" id="weather" data-tut="weather"></div>
       <div class="box boss" id="bossBox" hidden></div>
       <div class="box" data-tut="inspector"><h3 data-t>Inspector</h3><div id="insp" class="mute" data-t>Hover a tile to see what grows there.</div></div>
@@ -65,6 +69,7 @@
 <script src="js/lang/sv.js"></script>
 <script src="js/lang/nb.js"></script>
 <script src="js/lang/ru.js"></script>
+<script src="js/lang/extra.js"></script>
 <script>applyLang();</script>
 <script src="js/art.js"></script>
 <script src="js/cardart.js"></script>

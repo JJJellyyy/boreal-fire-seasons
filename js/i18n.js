@@ -4,6 +4,7 @@
 // applyLang() copies translated names and texts over the game data (cards, field notes, allies, ...).
 const LANGS = { en: 'English', es: 'Español', fr: 'Français', de: 'Deutsch', it: 'Italiano', zh: '中文', sv: 'Svenska', nb: 'Norsk', da: 'Dansk', ru: 'Русский' };
 const I18N = {};
+let touchSwap = null;   // set by js/lang/extra.js on touch screens
 let LANG = (() => {
   try { const v = JSON.parse(localStorage.getItem('bfs-lang')); if (v && LANGS[v]) return v; } catch (e) { }
   const nav = (navigator.language || 'en').toLowerCase().slice(0, 2);
@@ -11,7 +12,7 @@ let LANG = (() => {
 })();
 function T(s, vars) {
   const d = I18N[LANG];
-  let r = (d && d.ui && d.ui[s]) || s;
+  let r = (d && d.ui && d.ui[s]) || (touchSwap ? touchSwap(s) : s);
   if (vars) r = String(r).replace(/\{(\w+)\}/g, (m, k) => vars[k] !== undefined ? vars[k] : m);
   return r;
 }

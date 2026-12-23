@@ -2,8 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Boreal Fire Seasons: all cards</title>
+<meta name="theme-color" content="#0d1a14">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=VT323&family=PT+Sans+Narrow&display=swap" rel="stylesheet">
 <style>
@@ -53,6 +54,7 @@ ol.refs{font-size:17px;color:var(--mute);margin:4px 0 0;padding-left:26px;line-h
 .cardw .tag.rare{background:#ffe08a}.cardw .tag.start{background:#cfe8c8}
 .cardw a{color:#1f5f9a}
 .cardw .note{all:unset;font-size:18px}
+@media(max-width:600px){.wrap{padding:12px 12px 32px}h1{font-size:32px}.grid{grid-template-columns:minmax(0,1fr)}nav{flex-wrap:nowrap;overflow-x:auto;position:sticky;top:0;background:var(--bg);padding:8px 0;z-index:2}nav button{flex:none;min-height:42px}h2{scroll-margin-top:64px}input[type=search]{flex:none;width:200px;min-height:42px}}
 </style>
 </head>
 <body>
@@ -75,6 +77,7 @@ ol.refs{font-size:17px;color:var(--mute);margin:4px 0 0;padding-left:26px;line-h
 <script src="js/lang/sv.js"></script>
 <script src="js/lang/nb.js"></script>
 <script src="js/lang/ru.js"></script>
+<script src="js/lang/extra.js"></script>
 <script>applyLang(); document.addEventListener('DOMContentLoaded', () => { const q = document.getElementById('q'); if (q) { q.placeholder = T('Search cards…'); q.setAttribute('aria-label', T('Search cards')); } });</script>
 <script src="js/art.js"></script>
 <script src="js/cardart.js"></script>

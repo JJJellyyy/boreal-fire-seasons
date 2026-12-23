@@ -1537,20 +1537,22 @@ const RENDER = (() => {
     if (flash > 0) { wx.globalAlpha = Math.min(.42, flash / 9); P(wx, 0, 0, WORLD_W, WORLD_H, '#ffffff'); wx.globalAlpha = 1; flash--; }
     // camera eases toward its target; at rest the scale snaps to whole screen pixels so art pixels stay square
     cam.x += (camT.x - cam.x) * .1; cam.y += (camT.y - cam.y) * .1; cam.z += (camT.z - cam.z) * .1;
-    const dpr = window.devicePixelRatio || 1, cw = view.clientWidth, chh = view.clientHeight;
+    const dpr = TOUCH ? Math.min(2, window.devicePixelRatio || 1) : window.devicePixelRatio || 1, cw = view.clientWidth, chh = view.clientHeight;
     if (view.width !== Math.round(cw * dpr) || view.height !== Math.round(chh * dpr)) { view.width = Math.round(cw * dpr); view.height = Math.round(chh * dpr); }
     // in the full-screen layout panels float over the map: fit the world into the uncovered part (inset),
     // but let players pan it under the panels
     const I = settings.inset || { l: 0, t: 0, r: 0, b: 0 };
     const ew = Math.max(100, view.width - (I.l + I.r) * dpr), eh = Math.max(100, view.height - (I.t + I.b) * dpr);
-    const CX = I.l * dpr + ew / 2, CY = I.t * dpr + eh / 2;
+    const coach = (settings.coach || 0) * dpr, panel = (settings.room || 0) * dpr, room = coach ? 0 : panel;   // phones: the tutorial box and the bottom panel float over the map
+    const vh = Math.max(60, eh - coach - (coach ? panel : 0)), CX = I.l * dpr + ew / 2, CY = I.t * dpr + coach + vh / 2;
     const base = Math.min(ew / WORLD_W, eh / WORLD_H);
     let s = base * cam.z;
     if (Math.abs(cam.z - camT.z) < .01 && s >= 2) s = Math.round(s);
     const lim = (v, half, size) => size <= half * 2 ? size / 2 : clamp(v, half, size - half);
-    const hw = ew / s / 2, hh = eh / s / 2;
-    const cxx = lim(cam.x, hw, WORLD_W), cyy = lim(cam.y, hh, WORLD_H);
-    if (!busy()) { user.x = lim(user.x, hw, WORLD_W); user.y = lim(user.y, hh, WORLD_H); }
+    const hw = ew / s / 2, hh = vh / s / 2;
+    const cxx = lim(cam.x, hw, WORLD_W), limY = v => clamp(v, WORLD_H <= hh * 2 ? WORLD_H / 2 : hh, (WORLD_H <= hh * 2 ? WORLD_H / 2 : WORLD_H - hh) + Math.max(0, room - Math.max(0, vh - WORLD_H * s) / 2) / s), cyy = limY(cam.y);
+    RENDER.scale = s / dpr;
+    if (!busy()) { user.x = lim(user.x, hw, WORLD_W); user.y = limY(user.y); }
     let sx = 0, sy = 0; if (shake > 0) { sx = (rnd() - .5) * shake; sy = (rnd() - .5) * shake; shake *= .86; if (shake < .5) shake = 0; }
     vx.imageSmoothingEnabled = false;
     vx.setTransform(1, 0, 0, 1, 0, 0); vx.fillStyle = '#0d1a14'; vx.fillRect(0, 0, view.width, view.height);
@@ -1577,7 +1579,8 @@ const RENDER = (() => {
       f.life--; f.y -= f.slow ? .06 : .22;
       const [fx, fy] = toScreen(f.x, f.y);
       vx.globalAlpha = Math.max(0, Math.min(1, f.life / 20));
-      vx.font = `${Math.round((f.big ? 36 : 28) * dpr)}px ${FONT}`; vx.textAlign = 'center'; vx.textBaseline = 'alphabetic';
+      let fs = (f.big ? 36 : 28) * dpr; vx.font = `${Math.round(fs)}px ${FONT}`; vx.textAlign = 'center'; vx.textBaseline = 'alphabetic';
+      { const tw = vx.measureText(f.text).width + 12 * dpr; if (tw > ew) vx.font = `${Math.floor(fs * ew / tw)}px ${FONT}`; }   // long labels shrink to fit a narrow screen
       const hw2 = vx.measureText(f.text).width / 2 + 6 * dpr, fx2 = clamp(fx, I.l * dpr + hw2, view.width - I.r * dpr - hw2);
       vx.lineWidth = 5 * dpr; vx.lineJoin = 'round'; vx.strokeStyle = '#0a0a0a'; vx.strokeText(f.text, fx2, fy); vx.fillStyle = f.col; vx.fillText(f.text, fx2, fy);
       vx.globalAlpha = 1;
@@ -1599,10 +1602,11 @@ const RENDER = (() => {
     }
   }
   function setUI(u) { ui = u; }
-  function zoomBy(f, wxp, wyp) {
+  function lookAt(x, y, z) { ensureSize(); user.z = z; if (x != null) { user.x = tcx(x); user.y = tcy(y); } if (!busy()) { camT.x = cam.x = user.x; camT.y = cam.y = user.y; camT.z = cam.z = user.z; } }
+  function zoomBy(f, wxp, wyp, now) {
     const z0 = user.z; user.z = clamp(user.z * f, 1, 4.5); f = user.z / z0;
     if (wxp != null) { user.x = wxp + (user.x - wxp) / f; user.y = wyp + (user.y - wyp) / f; }
-    if (!busy()) { camT.x = user.x; camT.y = user.y; camT.z = user.z; }
+    if (!busy()) { camT.x = user.x; camT.y = user.y; camT.z = user.z; if (now) { cam.x = user.x; cam.y = user.y; cam.z = user.z; } }   // now: follow the fingers without easing
   }
   function pan(dx, dy) { user.x -= dx; user.y -= dy; if (!busy()) { camT.x = cam.x = user.x; camT.y = cam.y = user.y; } }
   function tileAtScreen(px, py) {
@@ -1611,5 +1615,5 @@ const RENDER = (() => {
     return inb(tx, ty) ? tile(tx, ty) : null;
   }
   function invalidate() { terrainVer = -1; }
-  return { frame, play, busy, skip, canSkip, toggleFast, setUI, zoomBy, pan, tileAtScreen, settings, invalidate, keys, toWorld: null, cam, user, floats: f => floats.push(f), poke, say, get wild() { return wild; } };
+  return { frame, play, busy, skip, canSkip, toggleFast, setUI, zoomBy, lookAt, scale: 1, pan, tileAtScreen, settings, invalidate, keys, toWorld: null, cam, user, floats: f => floats.push(f), poke, say, get wild() { return wild; } };
 })();
