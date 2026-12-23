@@ -257,15 +257,15 @@ const SKIP_HEAL = 2;   // skipping a reward keeps the deck lean and gives the co
 
 // Allies. All allies are fictional roles, not real people.
 const ALLIES = {
-  lightres:{name:'Lightning Fire Researcher',role:'Fire & lightning scientist',look:{hair:'#5a3a22',skin:'#e8c09a',shirt:'#3b7fc4'},
+  lightres:{name:'Lightning Fire Researcher',role:'Fire & lightning scientist',
     text:'Studies how lightning ignites boreal fires. One fewer lightning strike each turn, and every strike is 25% less likely to start a fire.'},
-  forecaster:{name:'Fire Weather Forecaster',role:'Meteorologist',look:{hair:'#1a1414',skin:'#8a5634',shirt:'#6b6bb5',long:1},text:'See tomorrow\'s weather. Draw 1 extra card on Very high or Extreme days.'},
-  keeper:{name:'Indigenous Fire Steward',role:'Cultural burning',look:{hair:'#1e1a18',skin:'#b07a50',shirt:'#a8323a',long:1},text:'Prescribed Burns cost 0 and are safe up to High danger. First Nations and Métis peoples have cared for land with fire for thousands of years, and many communities lead cultural burning today after colonial fire bans suppressed it for decades [17].'},
-  ialead:{name:'Initial Attack Leader',role:'Crew boss',look:{hair:'#8a3a1a',skin:'#f0c8a0',shirt:'#c0563a',hat:1},text:'Your first Ground Crew each turn costs 0.'},
-  peatsci:{name:'Peatland Ecologist',role:'Wetland scientist',look:{hair:'#1a1210',skin:'#6a4228',shirt:'#4f8a8a',long:1},text:'Peat burns half as easily. Fewer zombie fires survive the winter.'},
-  smartco:{name:'FireSmart Coordinator',role:'Community planner',look:{hair:'#888',skin:'#d8a880',shirt:'#c9a227'},text:'+10 max HP and heal 10. Communities take 2 less damage from each fire.'},
-  pilot:{name:'Superscooper Pilot',role:'Air attack',look:{hair:'#2a2a2a',skin:'#8a5a3a',shirt:'#3b7fc4',hat:1},text:'Water Bombers always cost 1.'},
-  ecolog:{name:'Forest Ecologist',role:'Boreal researcher',look:{hair:'#d8c890',skin:'#f0c8a0',shirt:'#4f9a4a',long:1},text:'Aspen fires stay at low intensity (level 1). Plant Aspen also draws a card.'},
-  remote:{name:'Remote-Sensing Analyst',role:'Satellite hotspot detection',look:{hair:'#141010',skin:'#5a3a26',shirt:'#6b6bb5'},text:'Draw 1 extra card every turn.'},
-  manager:{name:'Fire Centre Manager',role:'Operations',look:{hair:'#aaa',skin:'#c08060',shirt:'#5a5a5a'},text:'+1 budget every turn.'}
+  forecaster:{name:'Fire Weather Forecaster',role:'Meteorologist',text:'See tomorrow\'s weather. Draw 1 extra card on Very high or Extreme days.'},
+  keeper:{name:'Indigenous Fire Steward',role:'Cultural burning',text:'Prescribed Burns cost 0 and are safe up to High danger. First Nations and Métis peoples have cared for land with fire for thousands of years, and many communities lead cultural burning today after colonial fire bans suppressed it for decades [17].'},
+  ialead:{name:'Initial Attack Leader',role:'Crew boss',text:'Your first Ground Crew each turn costs 0.'},
+  peatsci:{name:'Peatland Ecologist',role:'Wetland scientist',text:'Peat burns half as easily. Fewer zombie fires survive the winter.'},
+  smartco:{name:'FireSmart Coordinator',role:'Community planner',text:'+10 max HP and heal 10. Communities take 2 less damage from each fire.'},
+  pilot:{name:'Superscooper Pilot',role:'Air attack',text:'Water Bombers always cost 1.'},
+  ecolog:{name:'Forest Ecologist',role:'Boreal researcher',text:'Aspen fires stay at low intensity (level 1). Plant Aspen also draws a card.'},
+  remote:{name:'Remote-Sensing Analyst',role:'Satellite hotspot detection',text:'Draw 1 extra card every turn.'},
+  manager:{name:'Fire Centre Manager',role:'Operations',text:'+1 budget every turn.'}
 };

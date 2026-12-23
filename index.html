@@ -16,11 +16,11 @@
     <h1>Boreal <span>Fire</span> Seasons</h1>
     <div class="hud" id="hud"></div>
     <div class="tools">
-      <button id="howBtn" title="How to play" data-tt aria-label="How to play">?</button>
-      <button id="codexBtn" title="Field notes and references" data-tt aria-label="Field notes">≡</button>
-      <button id="panBtn" title="Show or hide the side panels (H)" data-tt aria-label="Toggle panels">◨</button>
-      <button id="infoBtn" title="Forecast and allies" data-tt aria-label="Forecast and allies">i</button>
-      <button id="setBtn" title="Settings" data-tt aria-label="Settings">⚙</button>
+      <button id="howBtn" title="How to play" data-tt aria-label="How to play"><i class="ic ic-help"></i></button>
+      <button id="codexBtn" title="Field notes and references" data-tt aria-label="Field notes"><i class="ic ic-book"></i></button>
+      <button id="panBtn" title="Show or hide the side panels (H)" data-tt aria-label="Toggle panels"><i class="ic ic-panel"></i></button>
+      <button id="infoBtn" title="Forecast and allies" data-tt aria-label="Forecast and allies"><i class="ic ic-info"></i></button>
+      <button id="setBtn" title="Settings" data-tt aria-label="Settings"><i class="ic ic-gear"></i></button>
     </div>
   </header>
   <main>
@@ -29,6 +29,7 @@
         <canvas id="view" aria-label="Forest map"></canvas>
         <div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="fuelBtn" title="Fuel map: how much fuel each tile holds (years since fire). Key V" data-tt aria-label="Fuel map">▦</button></div>
         <div class="hint" id="hint" hidden></div>
+        <div class="step" id="step" aria-live="polite" hidden></div>
         <div class="tip" id="tip" hidden><div id="tipText"></div><span class="cbtns"><button id="tipClose" data-t>Close</button><button class="primary" id="tipMore" data-t>Details</button></span></div>
         <div class="confirm winter" id="winterBar" hidden></div>
         <div class="confirm" id="confirm" hidden>
@@ -40,7 +41,7 @@
         <div id="hand"></div>
         <div class="piles">
           <div class="chip" id="piles"></div>
-          <button class="primary" id="endBtn">End turn (E)</button>
+          <button class="primary" id="endBtn"></button>
         </div>
       </div>
     </section>
@@ -52,7 +53,7 @@
       <div class="box" id="plansBox" hidden><h3 data-t>Plans this year</h3><div id="plans"></div></div>
       <div class="box" data-tut="allies"><h3 data-t>Allies</h3><div class="allies" id="allies"></div></div>
       <div class="box"><h3 data-t>Recent field notes</h3><div id="notes"></div></div>
-      <div class="box"><h3 data-t>Log</h3><div id="log"></div></div>
+      <details class="box"><summary data-t>Log</summary><div id="log"></div></details>
     </aside>
   </main>
 </div>
@@ -73,6 +74,8 @@
 <script src="js/lang/extra.js"></script>
 <script>applyLang();</script>
 <script src="js/art.js"></script>
+<script src="js/icons.js"></script>
+<script src="js/portraits.js"></script>
 <script src="js/cardart.js"></script>
 <script src="js/sound.js"></script>
 <script src="js/game.js"></script>

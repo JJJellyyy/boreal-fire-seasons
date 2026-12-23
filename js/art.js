@@ -252,23 +252,6 @@ const ART = (() => {
   }
   function shade(hex) { const n = parseInt(hex.slice(1), 16); const f = v => Math.max(0, Math.floor(v * 0.7)); return '#' + [n >> 16, (n >> 8) & 255, n & 255].map(v => f(v).toString(16).padStart(2, '0')).join(''); }
 
-  // ---- portrait for allies (placeholder likeness) ----
-  function portrait(look, size = 24) {
-    const key = 'pt' + JSON.stringify(look); if (cache[key]) return cache[key];
-    if (look.rows) { const [c, x] = mk(look.rows[0].length, look.rows.length); look.rows.forEach((r, y) => [...r].forEach((ch, i) => P(x, i, y, 1, 1, look.pal[ch] || '#000'))); return cache[key] = c; }
-    const [c, x] = mk(24, 24);
-    P(x, 0, 0, 24, 24, '#203a2c'); P(x, 0, 16, 24, 8, '#2a4a36');
-    P(x, 5, 17, 14, 7, look.shirt); P(x, 5, 17, 3, 7, shade(look.shirt)); P(x, 10, 17, 4, 2, look.skin);
-    P(x, 7, 5, 10, 11, look.skin); P(x, 15, 6, 2, 9, shade(look.skin));        // face
-    P(x, 9, 9, 2, 2, '#1a1a1a'); P(x, 13, 9, 2, 2, '#1a1a1a'); P(x, 9, 9, 1, 1, '#fff');
-    P(x, 10, 13, 4, 1, shade(look.skin));
-    P(x, 6, 3, 12, 4, look.hair); P(x, 6, 3, 2, 7, look.hair); P(x, 16, 3, 2, 5, look.hair);
-    if (look.long) { P(x, 5, 6, 2, 12, look.hair); P(x, 17, 6, 2, 12, look.hair); }
-    if (look.beard) { P(x, 7, 13, 10, 3, look.hair); P(x, 9, 13, 6, 1, shade(look.skin)); }
-    if (look.hat) { P(x, 5, 2, 14, 3, '#f2c230'); P(x, 4, 5, 16, 1, '#c99a20'); }
-    return cache[key] = c;
-  }
-
   // ---- flame sprite frames ----
   // A teardrop with a hot core. The four frames are one smooth loop: the tongue licks from side to side instead of jumping.
   function flame(h, f) {
@@ -357,5 +340,5 @@ const ART = (() => {
     g.forEach((row, y) => [...row].forEach((ch, i) => { if (ch !== '.') { x.fillStyle = GP[ch]; x.fillRect(i, y, 1, 1); } }));
   }
 
-  return { mk, srand, P, PAL, spruce, pine, aspen, bare, snag, cabin, cloud, pyrocb, tower, tent, person, portrait, flame, puff, glow, zombie, glyph, shade };
+  return { mk, srand, P, PAL, spruce, pine, aspen, bare, snag, cabin, cloud, pyrocb, tower, tent, person, flame, puff, glow, zombie, glyph, shade };
 })();

@@ -3,7 +3,7 @@
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const store = { get(k, d) { try { const v = localStorage.getItem('bfs-' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('bfs-' + k, JSON.stringify(v)); } catch (e) { } } };
-const prefs = Object.assign({ explain: true, camera: true, sound: true, music: true, vol: .7, mvol: .35, overlay: true }, store.get('prefs', {}));
+const prefs = Object.assign({ explain: true, camera: true, sound: true, music: true, vol: .7, mvol: .35, overlay: true, steps: true }, store.get('prefs', {}));
 RENDER.settings.camera = prefs.camera;
 if (window.SFX) { SFX.enabled = prefs.sound; SFX.volume = prefs.vol; SFX.music = prefs.music; SFX.musicVolume = prefs.mvol ?? .35; }
 // phone layout (body.ph): small windows get a compact hand, a bottom or side bar and an info sheet; body.land is a phone on its side
@@ -89,57 +89,60 @@ $('winterBar').addEventListener('click', e => { if (e.target.closest('[data-note
 // ---------- HUD and panels ----------
 function render() {
   if (!S) return;
-  document.body.classList.toggle('winter', !!S.winter); updateInsets();
+  document.body.classList.toggle('winter', !!S.winter); document.body.classList.toggle('practice', !!S.practice); updateInsets();
   const eco = ecosystem(), s = season();
-  const chip = (cls, tut, tip, html, how) => `<span class="chip ${cls}" data-tut="${tut}" data-how="${how ?? ''}" title="${esc(tip)} ${T('(click for more)')}">${html}</span>`;
-  const ecoLow = eco.score < ECO_MIN;
-  const w = S.weather;
+  const ecoLow = eco.score < ECO_MIN, w = S.weather, hp = Math.max(0, S.hp), eMax = energyMax() + (has('manager') ? 1 : 0);
+  // a chip is an icon, a label with its value, and a bar underneath
+  const chip = (cls, tut, icon, tip, label, value, bar, how) => `<span class="chip ${cls}" data-tut="${tut}" data-how="${how}" title="${esc(tip)} ${T('(click for more)')}">${ICON(icon)}<span class="cv"><span class="cl"><span>${label}</span>${value === '' ? '' : `<b>${value}</b>`}</span>${bar ? `<span class="bar">${bar}</span>` : ''}</span></span>`;
+  const fill = p => `<i class="fill" style="width:${Math.max(0, Math.min(100, p))}%"></i>`;
+  const now = S.winter ? seasons().length : S.si, bossAt = i => !S.practice && seasons()[i] && seasons()[i].boss && S.year >= FIRST_BOSS_YEAR;
+  const track = [...seasons(), null].map((o, i) => `<i class="seg ${i < now ? 'past' : i === now ? 'now' : ''} ${bossAt(i) ? 'boss' : ''}" title="${esc(o ? o.name : T('Winter'))}">${i < now ? '' : ICON(bossAt(i) ? 'skull' : !o ? 'snow' : o.k === 'spring' ? 'sprout' : o.k === 'autumn' ? 'leaf' : 'sun')}</i>`).join('');
   $('hud').innerHTML = [
-    S.practice ? chip('', 'wave', T('This is a practice year. Nothing you do here counts.'), T('Practice year'), 0) : chip('', 'wave', T('Each season you survive is one wave. How many waves can you last?'), T('Wave') + ` <b>${S.wave}</b>`, 0),
-    chip('', 'season', T('Year and season, and which turn of the season this is. End a turn and fires spread.'), `${S.practice ? '' : T('Year') + ' <b>' + S.year + '</b> · '}${S.winter ? T('Winter') : s.name}${S.winter || PH && s.turns === 1 ? '' : ` · ${T('turn')} <b>${Math.min(S.turn, s.turns)}/${s.turns}</b>`}`, 4),
-    chip('hp', 'hp', T('HP: how safe the communities are. Fire in a town, heavy smoke, or a damaged ecosystem lowers it. At 0 the run ends.'), `${T('HP')} <b>${Math.max(0, S.hp)}/${S.maxHp}</b>`, 1),
-    chip('', 'energy', T('Budget for playing cards: you get {n} fresh every turn and unspent budget is lost, so act on risks now.', { n: energyMax() }), `${T('Budget')} <b>${S.energy}</b>/${energyMax() + (has('manager') ? 1 : 0)}`, 2),
-    S.evac ? chip('blk', 'energy', T('Evacuation plan: fire reaching a community costs no HP this turn.'), T('Evacuation plan'), 1) : '',
-    chip(ecoLow ? 'warn' : '', 'eco', T('Ecosystem health: a balanced mix of young ({y}), middle-aged ({m}) and old ({o}) forest, with plenty left standing. Below {min} at the end of the year costs HP.', { y: eco.young, m: eco.mid, o: eco.old, min: ECO_MIN }), `${T('Ecosystem')} <b>${eco.score}</b>${ecoLow ? ' (min ' + ECO_MIN + ')' : ''}`, 3)
+    S.practice ? chip('wave', 'wave', 'flag', T('This is a practice year. Nothing you do here counts.'), T('Practice year'), '', '', 0) : chip('wave', 'wave', 'flag', T('Each season you survive is one wave. How many waves can you last?'), T('Wave'), S.wave, '', 0),
+    chip('season', 'season', S.winter ? 'snow' : bossAt(now) ? 'skull' : s.k === 'spring' ? 'sprout' : s.k === 'autumn' ? 'leaf' : 'sun', T('Year and season, and which turn of the season this is. End a turn and fires spread.'),
+      S.winter ? T('Winter') : s.name, s.turns > 1 && !S.winter ? `${T('turn')} ${Math.min(S.turn, s.turns)}/${s.turns}` : S.practice ? '' : `${T('Year')} ${S.year}`, track, 4),
+    chip('hp' + (hp <= S.maxHp * .3 ? ' warn' : ''), 'hp', 'heart', T('HP: how safe the communities are. Fire in a town, heavy smoke, or a damaged ecosystem lowers it. At 0 the run ends.'), T('HP'), `${hp}/${S.maxHp}`, fill(hp / S.maxHp * 100), 1),
+    chip('energy', 'energy', 'coin', T('Budget for playing cards: you get {n} fresh every turn and unspent budget is lost, so act on risks now.', { n: energyMax() }), T('Budget'), `${S.energy}/${eMax}`, Array.from({ length: Math.max(eMax, S.energy) }, (_, i) => `<i class="${i < S.energy ? 'on' : ''}"></i>`).join(''), 2),
+    S.evac ? chip('blk', 'energy', 'house', T('Evacuation plan: fire reaching a community costs no HP this turn.'), T('Evacuation plan'), '', '', 1) : '',
+    chip('eco' + (ecoLow ? ' warn' : ''), 'eco', 'tree', T('Ecosystem health: a balanced mix of young ({y}), middle-aged ({m}) and old ({o}) forest, with plenty left standing. Below {min} at the end of the year costs HP.', { y: eco.young, m: eco.mid, o: eco.old, min: ECO_MIN }), T('Ecosystem'), eco.score, fill(eco.score) + `<i class="tick" style="left:${ECO_MIN}%"></i>`, 3)
   ].join('') + (PH && w && !S.winter ? weatherChip(w, s) : '');
   if (w) {
-    const nx = S.next;
-    $('weather').innerHTML = `<h3>${T('Fire danger')}: <span style="color:${FWI_C[w.fwi]}">${FWI_N[w.fwi]}</span></h3>
-      <div class="fwi">${FWI_C.map((c, i) => `<i style="background:${c}" class="${i === w.fwi ? 'on' : ''}"></i>`).join('')}</div>
-      <div class="row"><span>${w.temp}°C · ${w.rh}% ${T('humidity')}</span><span>${T('Wind')} ${ARROW[w.windTo]} ${T(['calm', 'light', 'strong', 'gale'][w.ws])}</span></div>
-      <div class="mute" title="${esc(T('Wind blows toward the {d} all season. Embers jump 2 km downwind from intense fires, up to 3 km from crown fires.', { d: DIRN[w.windTo] }))}">${T('Wind blows toward the {d} all season.', { d: DIRN[w.windTo] })}</div>
-      ${has('forecaster') && nx ? `<div class="mute" style="margin-top:4px">${T('Tomorrow')}: <b style="color:${FWI_C[nx.fwi]}">${FWI_N[nx.fwi]}</b>, ${T('wind')} ${ARROW[nx.windTo]}</div>` : ''}`;
+    const nx = S.next, gauge = n => `<div class="fwi">${FWI_C.map((c, i) => `<i style="--f:${c}" class="${i <= n ? 'lit' : ''}"></i>`).join('')}</div>`;
+    $('weather').innerHTML = `<div class="wxhead"><span>${T('Fire danger')}</span><b style="color:${FWI_C[w.fwi]}">${FWI_N[w.fwi]}</b></div>${gauge(w.fwi)}
+      <div class="wxrow"><div class="wxc">${ICON('heat')}<div>${w.temp}°C<small>${w.rh}% ${T('humidity')}</small></div></div>
+      <div class="wxc" title="${esc(T('Wind blows toward the {d} all season. Embers jump 2 km downwind from intense fires, up to 3 km from crown fires.', { d: DIRN[w.windTo] }))}"><span class="compass"><i style="transform:rotate(${w.windTo * 45}deg)"></i></span><div>${T(['calm', 'light', 'strong', 'gale'][w.ws])}<small>${T('Wind')} → ${DIRN[w.windTo]}</small></div></div></div>
+      ${has('forecaster') && nx ? `<div class="wxnote">${T('Tomorrow')}: <b style="color:${FWI_C[nx.fwi]}">${FWI_N[nx.fwi]}</b>, ${T('wind')} ${ARROW[nx.windTo]}</div>` : ''}`;
   }
-  if (S.winter) $('weather').innerHTML = `<h3>${T('Winter')}</h3><div class="mute">${T('Snow puts out most fires. Forests age and fuel builds up, and burned land sprouts fireweed and aspen.')}</div>${smoulders().length ? `<div class="outlook"><ul><li><i class="lg lg-smoulder"></i><span>${T('Fires under the snow')}: <b>${smoulders().length}</b></span></li></ul></div>` : ''}`;
+  if (S.winter) $('weather').innerHTML = `<h3>${T('Winter')}</h3><div class="wxnote">${T('Snow puts out most fires. Forests age and fuel builds up, and burned land sprouts fireweed and aspen.')}</div>${smoulders().length ? `<div class="outlook"><ul><li>${ICON('smoulder')}<b>${smoulders().length}</b><span>${T('Fires under the snow')}</span></li></ul></div>` : ''}`;
   if (w && s.plan) {
     const pv = S.preview && S.preview.w, nm = S.preview ? S.preview.m.length : 0;
-    $('weather').innerHTML = `<h3>${T('Spring planning')}</h3><div class="mute">${T('No fires start while you plan. Use this calm, wet weather for prescribed burns, fuel breaks, lookouts and FireSmart work, and get crews and patrols in place.')}</div>${S.year === 1 && !S.practice ? `<div class="mute" style="margin-top:4px">${T('First summer: every turn you get a Water Bomber on loan, ready to use that same turn.')}</div>` : ''}
+    $('weather').innerHTML = `<h3>${ICON('sprout')} ${T('Spring planning')}</h3><div class="wxnote">${T('No fires start while you plan. Use this calm, wet weather for prescribed burns, fuel breaks, lookouts and FireSmart work, and get crews and patrols in place.')}</div>${S.year === 1 && !S.practice ? `<div class="mute" style="margin-top:4px">${T('First summer: every turn you get a Water Bomber on loan, ready to use that same turn.')}</div>` : ''}
       ${pv ? `<div style="margin-top:6px">${T('<b>Forecast for the first fire-season turn:</b> danger {f}, wind toward the {d}.', { f: `<b style="color:${FWI_C[pv.fwi]}">${FWI_N[pv.fwi]}</b>`, d: `<b style="color:var(--ember)">${DIRN[pv.windTo]}</b> ${ARROW[pv.windTo]}` })} ${T('Ignition markers appear on the map when summer starts. Nothing can start a fire before you end that first summer turn.')}</div>` : ''}`;
   }
   if (w && !S.practice) {
     const sb = seasonsToBoss();
-    $('weather').insertAdjacentHTML('beforeend', `<div class="mute" style="margin-top:6px">${S.boss ? '' : sb === 0 ? `<b style="color:#ff6b6b">${T('Boss this season: {b}', { b: bossName(nextBoss()) })}</b>` : sb === 1 ? `<b style="color:#ffb0a0">${T('Next season is a boss: {b}', { b: bossName(nextBoss()) })}</b>` : T('Next boss: {b} in {n} seasons.', { b: bossName(nextBoss()), n: sb })}</div>`);
+    if (!S.boss) $('weather').insertAdjacentHTML('beforeend', `<div class="bosswarn ${sb <= 1 ? 'soon' : ''}">${ICON('skull')}<span>${sb === 0 ? T('Boss this season: {b}', { b: bossName(nextBoss()) }) : sb === 1 ? T('Next season is a boss: {b}', { b: bossName(nextBoss()) }) : T('Next boss: {b} in {n} seasons.', { b: bossName(nextBoss()), n: sb })}</span></div>`);
   }
   if (w && !S.winter) {   // "when you end the turn": everything the map shows, as one short list
-    const L = [], plan = s.plan;
+    const L = [], plan = s.plan, row = (icon, n, short, full) => L.push(`<li title="${esc(full)}">${ICON(icon)}<b>${n}</b><span>${T(short)}</span></li>`), wide = (cls, icon, html) => L.push(`<li class="wide ${cls}">${ICON(icon)}<span>${html}</span></li>`);
     if (!plan) {
       const fc = spreadForecast().length, sp = spotForecast().length, cr = crownForecast().length, py = pyroOutlook().length;
-      L.push(`<li><i class="lg lg-ign"></i><span>${T('New fires may start at {n} marker(s).', { n: S.markers.length })}</span></li>`);
-      if (fc) L.push(`<li><i class="lg lg-spread"></i><span>${T('Fire will likely spread to {n} tile(s) (orange dashed outline).', { n: fc })}</span></li>`);
-      if (sp) L.push(`<li><i class="lg lg-ember"></i><span>${T('Embers may jump to {n} tile(s) downwind (glowing arcs).', { n: sp })}</span></li>`);
-      if (cr) L.push(`<li><i class="lg lg-crown"></i><span>${T('{n} fire(s) will flare into crown fire (red arrow).', { n: cr })}</span></li>`);
-      if (py >= PYRO_AT && pyroReady(pyroOutlook())) L.push(`<li class="bad"><i class="lg lg-pyro"></i><span><b>${T('PyroCb warning: {n} touching crown fires with intense fire around them will build a thunderstorm (3 lightning strikes and wild wind).', { n: py })}</b></span></li>`);
-      else if (py >= PYRO_AT) L.push(`<li><i class="lg lg-pyro"></i><span>${T('PyroCb watch: {n} crown fires touch. If 2 more intense fires burn right around them, they build their own thunderstorm.', { n: py })}</span></li>`);
+      row('camp', S.markers.length, 'places where a fire may start', T('New fires may start at {n} marker(s).', { n: S.markers.length }));
+      if (fc) row('spread', fc, 'tiles fire may spread to', T('Fire will likely spread to {n} tile(s) (orange dashed outline).', { n: fc }));
+      if (sp) row('ember', sp, 'tiles embers may reach', T('Embers may jump to {n} tile(s) downwind (glowing arcs).', { n: sp }));
+      if (cr) row('crown', cr, 'fires becoming a crown fire', T('{n} fire(s) will flare into crown fire (red arrow).', { n: cr }));
+      if (py >= PYRO_AT && pyroReady(pyroOutlook())) wide('bad', 'storm', T('PyroCb warning: {n} touching crown fires with intense fire around them will build a thunderstorm (3 lightning strikes and wild wind).', { n: py }));
+      else if (py >= PYRO_AT) wide('', 'storm', T('PyroCb watch: {n} crown fires touch. If 2 more intense fires burn right around them, they build their own thunderstorm.', { n: py }));
     }
-    const cp = crewPlan().length; if (cp) L.push(`<li><i class="lg lg-crew"></i><span>${T('{n} stationed crew(s) will march toward fire (yellow footsteps).', { n: cp })}</span></li>`);
-    if (S.bossPlan) L.push(`<li class="bad"><i class="lg lg-boss"></i><span>${T('Next season: {b}. It strikes first on the red tiles with the skull.', { b: `<b>${esc(bossName(S.bossPlan.boss))}</b>` })}</span></li>`);
+    const cp = crewPlan().length; if (cp) row('crew', cp, 'crews moving toward fire', T('{n} stationed crew(s) will march toward fire (yellow footsteps).', { n: cp }));
+    if (S.bossPlan) wide('bad', 'skull', T('Next season: {b}. It strikes first on the red tiles with the skull.', { b: `<b>${esc(bossName(S.bossPlan.boss))}</b>` }));
     if (L.length) $('weather').insertAdjacentHTML('beforeend', `<div class="outlook"><h4>${T(plan ? 'When spring ends' : 'When you end the turn')}</h4><ul>${L.join('')}</ul></div>`);
-    if (S.grid.some(t => t.fire > 0)) $('weather').insertAdjacentHTML('beforeend', `<div class="firelv">${T('Fire levels on the map')}: ${[1, 2, 3].map(n => `<span class="fl fl${n}">${n}</span> ${T(FIRE_LV[n])}`).join(' · ')}<br><span class="mute">${T('Crown fires are cut 1 less by every card and crew.')}</span></div>`);
+    if (S.grid.some(t => t.fire > 0)) $('weather').insertAdjacentHTML('beforeend', `<div class="firelv" title="${esc(T('Crown fires are cut 1 less by every card and crew.'))}">${[1, 2, 3].map(n => `<span><span class="fl fl${n}">${n}</span>${T(FIRE_LV[n])}</span>`).join('')}</div>`);
   }
   const bb = $('bossBox');
-  if (S.boss) { bb.hidden = false; bb.innerHTML = `<h3>${T('Boss')}: ${bossName(S.boss)}</h3><div class="mute" style="color:#f0c0c0">${BOSSES[S.boss].text}${tierText()}</div><div class="mute">${T('Turns left to survive: {n}.', { n: s.turns - S.turn + 1 })}</div>`; }
+  if (S.boss) { bb.hidden = false; bb.innerHTML = `<h3>${ICON('skull')} ${T('Boss')}: ${bossName(S.boss)}</h3><div class="mute" style="color:#f0c0c0">${BOSSES[S.boss].text}${tierText()}</div><div class="mute">${T('Turns left to survive: {n}.', { n: s.turns - S.turn + 1 })}</div>`; }
   else bb.hidden = true;
-  $('allies').innerHTML = S.allies.length ? S.allies.map(a => `<div class="ally" title="${esc(ALLIES[a].text)}"><canvas data-portrait="${a}"></canvas><div><b>${esc(ALLIES[a].name)}</b><div class="mute">${esc(ALLIES[a].role)}</div>${PH || TOUCH ? `<div class="allytext">${esc(ALLIES[a].text)}</div>` : ''}</div></div>`).join('') : `<span class="mute">${T('Experts join you every few years.')}</span>`;
+  $('allies').innerHTML = S.allies.length ? S.allies.map(a => `<div class="ally" title="${esc(ALLIES[a].role)}: ${esc(ALLIES[a].text)}"><canvas data-portrait="${a}"></canvas><div><b>${esc(ALLIES[a].name)}</b><div class="allytext">${esc(firstLine(ALLIES[a].text))}</div></div></div>`).join('') : `<span class="mute">${T('Experts join you every few years.')}</span>`;
   $('allies').querySelectorAll('canvas[data-portrait]').forEach(drawPortrait);
   const plans = Object.entries(S.pw || {}).filter(([, n]) => n > 0);
   $('plansBox').hidden = !plans.length;
@@ -152,16 +155,45 @@ function render() {
   $('hand').querySelectorAll('canvas[data-g]').forEach(cv => CARDART.draw(cv, cv.dataset.g));
   $('sheetPiles').innerHTML = $('piles').innerHTML = `${T('Draw')} ${S.draw.length} · ${T('Discard')} ${S.discard.length}${S.played && S.played.length ? ` · ${T('Played')} ${S.played.length}` : ''} · ${T('Deck')} ${S.deck.length}`;
   $('endBtn').disabled = !!S.modal || S.over || S.await;
-  $('endBtn').textContent = T(S.winter ? 'Winter review (E)' : s.plan ? 'Start fire season (E)' : 'End turn (E)'); $('endBtn').classList.toggle('long', $('endBtn').textContent.length > 20);
+  const canPlay = !S.winter && S.hand.some(playable), left = !S.winter && !S.practice && canPlay ? S.energy : 0;
+  $('endBtn').innerHTML = `${T(S.winter ? 'Winter review (E)' : s.plan ? 'Start fire season (E)' : 'End turn (E)')}${left ? `<small>${T('{n} budget left', { n: left })}</small>` : ''}`;
+  $('endBtn').classList.toggle('long', $('endBtn').firstChild.textContent.length > 20); $('endBtn').classList.toggle('ready', !canPlay && !S.winter && !$('endBtn').disabled);
+  renderStep(canPlay); fitCards();
   renderConfirm(); renderWinter();
   TUT.apply(); if (PH) updateInsets();
   snapshot(); saveSoon();
+}
+const firstLine = s => (s.match(/^.*?(?:[.!?](?= )|。|$)(?: ?[^.。]{1,60}[.。]$)?/) || [s])[0] || s;   // what an ally does; longer background stays in the tooltip and the pop-up
+function playable(card) {   // is there anything this card can do with the budget that is left?
+  if (CARDS[card.k].target === 'none') return costOf(card) <= S.energy;
+  return S.grid.some(t => validTarget(card.k, t) && costOf(card, t) <= S.energy);
+}
+// one line that says what to do now
+function renderStep(canPlay) {
+  const el = $('step'), s = season(), fires = S.grid.some(t => t.fire > 0);
+  const txt = !prefs.steps || TUT.active || S.modal || S.over || S.winter || inMenu ? '' :
+    ui.card ? (PH || ui.pending ? '' : T('Click an outlined tile on the map. Esc puts the card back.')) :
+    !canPlay ? T(s.plan ? 'Nothing left to play. Start the fire season.' : 'Nothing left to play. End the turn.') :
+    s.plan ? T('No fires can start in spring. Play cards to prepare, then start the fire season.') :
+    fires ? T('Fires are burning. Play cards to stop them, then end the turn.') : T('New fires may start at the markers. Play cards to get ready, then end the turn.');
+  el.dataset.on = txt ? 1 : ''; el.textContent = txt; el.hidden = !txt || !$('hint').hidden || RENDER.busy();
+}
+// rules that do not fit on a card in the hand: first a slightly smaller font, then a fade (pointing at the card shows everything)
+function fitCards(root = '#hand') {
+  if (PH) return;
+  document.querySelectorAll(root + ' .card h4').forEach(h => { h.style.fontSize = ''; for (let z = 18; z >= 14 && h.scrollWidth > h.clientWidth; z -= 2) h.style.fontSize = z + 'px'; });
+  if (root !== '#hand') return;
+  document.querySelectorAll('#hand .card').forEach(c => {
+    const p = c.querySelector('p'), z = document.documentElement.classList.contains('cjk') ? 14 : 16; c.classList.remove('clip'); p.style.fontSize = '';
+    if (p.scrollHeight > p.clientHeight + 1) p.style.fontSize = z + 'px';
+    if (p.scrollHeight > p.clientHeight + 1) { c.classList.add('clip'); }
+  });
 }
 // phones: fire danger, wind and the coming boss in one chip; it opens the info sheet
 function weatherChip(w, s) {
   const pv = s.plan ? S.preview && S.preview.w : w, sb = S.practice ? 9 : seasonsToBoss();
   if (!pv) return '';
-  return `<button class="chip wx" data-sheet="1" data-tut="weather"><b style="color:${FWI_C[pv.fwi]}">${FWI_N[pv.fwi]}</b> ${ARROW[pv.windTo]}${s.plan ? '' : ' ' + T(['calm', 'light', 'strong', 'gale'][w.ws])}${S.boss ? ` · <b style="color:#ff6b6b">${esc(bossName(S.boss))}</b>` : sb <= 1 ? ` · <b style="color:#ffb0a0">${esc(bossName(nextBoss()))}${sb ? ' →' : ''}</b>` : ''}</button>`;
+  return `<button class="chip wx" data-sheet="1" data-tut="weather"><span class="fwi">${FWI_C.map((c, i) => `<i style="--f:${c}" class="${i <= pv.fwi ? 'lit' : ''}"></i>`).join('')}</span><b style="color:${FWI_C[pv.fwi]}">${FWI_N[pv.fwi]}</b> <span>${ARROW[pv.windTo]}${s.plan ? '' : ' ' + T(['calm', 'light', 'strong', 'gale'][w.ws])}</span>${S.boss ? `<b class="end" style="color:#ff8a7a">${ICON('skull')} ${esc(bossName(S.boss))}</b>` : sb <= 1 ? `<b class="end" style="color:#ffb0a0">${ICON('skull')} ${sb ? '→ ' : ''}${esc(bossName(nextBoss()))}</b>` : ''}</button>`;
 }
 function tierText() { const n = bossTier() - 1; return n ? ` <b style="color:#ff9a8a">${T('Round {r}: it is stronger now. Extra places it strikes: {n}.', { r: n + 1, n })}</b>` : ''; }
 // live numbers for cards whose strength depends on the board or on this turn
@@ -172,21 +204,11 @@ function liveText(card) {
   return '';
 }
 function worksText(k) {   // reward cards: which of your cards this one combines with
-  const w = worksWith(k); if (!w.length) return '';
+  const w = worksWith(k); if (!w.length) return '<p class="works none"></p>';
   return `<p class="works">⛓ ${T('Works with your {c}', { c: w.slice(0, 3).map(o => esc(CARDS[o].name)).join(', ') + (w.length > 3 ? ' +' + (w.length - 3) : '') })}</p>`;
 }
 function rewardCards(opts) { return `<div class="choices">${opts.map(k => `<div class="offer">${cardHTML({ id: 'r' + k, k }, 99).replace('class="card', 'data-pick="' + k + '" class="card')}${worksText(k)}</div>`).join('')}</div>`; }
-const portraitImgs = {};
-function drawPortrait(cv) {
-  const look = ALLIES[cv.dataset.portrait].look;
-  if (look.img) {
-    let im = portraitImgs[look.img]; if (!im) { im = portraitImgs[look.img] = new Image(); im.src = look.img; }
-    const paint = () => { cv.width = im.naturalWidth; cv.height = im.naturalHeight; cv.getContext('2d').drawImage(im, 0, 0); };
-    if (im.complete && im.naturalWidth) paint(); else im.addEventListener('load', paint, { once: true });
-    return;
-  }
-  const img = ART.portrait(look); cv.width = img.width; cv.height = img.height; cv.getContext('2d').drawImage(img, 0, 0);
-}
+function drawPortrait(cv) { const img = PORTRAITS.get(cv.dataset.portrait); cv.width = img.width; cv.height = img.height; cv.getContext('2d').drawImage(img, 0, 0); }
 function cardText(card, i) {
   let txt = cite(CARDS[card.k].text);
   if (COMBOS[card.k]) txt += ` <span class="combo">${T(COMBOS[card.k])}</span>`;
@@ -198,10 +220,9 @@ function cardText(card, i) {
 function cardHTML(card, i) {
   const d = CARDS[card.k], cost = costOf(card), poor = S.energy < cost && i < 99, txt = cardText(card, i);
   const fact = d.fact || (d.note ? NOTES[d.note][1].match(/^.*?\.(?: \[\d+\])?(?= |$)|^.*/)[0] : '');
-  const more = COMBOS[card.k] || card.up || txt.replace(/<[^>]*>/g, '').length > (LANG === 'zh' ? 38 : 92);   // too long for the small card: hovering shows the full text
-  return `<div class="card ${d.rare ? 'rare' : ''} ${more ? 'xtra' : ''} ${ui.card && ui.card.id === card.id ? 'sel' : ''} ${poor ? 'poor' : ''}" style="--c:${d.c}" data-id="${card.id}" data-k="${card.k}" tabindex="0" role="button" aria-label="${esc(d.name)}, ${T('cost')} ${cost}" title="${esc(fact.replace(/ ?\[\d+\]/g, ''))}">
-    <div class="cost ${cost < d.cost ? 'down' : cost > d.cost ? 'up' : ''}">${cost !== d.cost && i < 99 ? `<s>${d.cost}</s>` : ''}${cost}</div>${i < 99 && canDiscount(card) && cost > 0 ? `<div class="disc" title="${esc(discWhy(card))}">−1 ${T(card.k === 'bomber' ? 'lake' : 'lookout')}</div>` : ''}<h4 class="${d.name.length > 15 || /[\u3400-\u9fff]/.test(d.name) && d.name.length > 6 ? 'long' : ''}">${esc(d.name)}${card.up ? '<span class="plus">+</span>' : ''}</h4><canvas data-g="${d.g}"></canvas>
-    ${i < 9 ? `<div class="key" title="${T('Keyboard shortcut')}">${i + 1}</div>` : ''}<div class="ty">${d.rare ? '★ ' : ''}${T(d.cat)}${d.air ? ' · ' + T('Aircraft') : ''}${d.crew ? ' · ' + T('Crew') : ''}${d.plan ? ' · ' + T('1 year') : d.perm ? ' · ' + T('stays for good') : d.ex ? ' · ' + T('used up') : ''}${card.loan ? ' · <b>' + T('on loan') + '</b>' : ''}</div><p>${txt}</p>${more ? `<div class="more">${COMBOS[card.k] ? '⛓' : ''}${card.up ? '★' : ''} ${T('Hover or tap to read more')}</div>` : ''}
+  return `<div class="card ${d.rare ? 'rare' : ''} ${ui.card && ui.card.id === card.id ? 'sel' : ''} ${poor ? 'poor' : ''}" style="--c:${d.c}" data-id="${card.id}" data-k="${card.k}" tabindex="0" role="button" aria-label="${esc(d.name)}, ${T('cost')} ${cost}" title="${esc(fact.replace(/ ?\[\d+\]/g, ''))}">
+    <div class="cost ${cost < d.cost ? 'down' : cost > d.cost ? 'up' : ''}">${cost !== d.cost && i < 99 ? `<s>${d.cost}</s>` : ''}${cost}</div>${i < 99 && canDiscount(card) && cost > 0 ? `<div class="disc" title="${esc(discWhy(card))}">−1 ${T(card.k === 'bomber' ? 'lake' : 'lookout')}</div>` : ''}<h4 class="${d.name.length > 15 || /[\u3400-\u9fff]/.test(d.name) && d.name.length > 6 ? 'long' : ''}">${esc(d.name)}${card.up ? '<span class="plus">+</span>' : ''}</h4><div class="art"><canvas data-g="${d.g}"></canvas></div>
+    ${i < 9 ? `<div class="key" title="${T('Keyboard shortcut')}">${i + 1}</div>` : ''}<div class="ty">${ICON(CAT_ICON[d.cat] || 'plan')}<span>${d.rare ? '★ ' : ''}${T(d.cat)}${d.air ? ' · ' + T('Aircraft') : ''}${d.crew ? ' · ' + T('Crew') : ''}${d.plan ? ' · ' + T('1 year') : d.perm ? ' · ' + T('stays for good') : d.ex ? ' · ' + T('used up') : ''}${card.loan ? ' · <b>' + T('on loan') + '</b>' : ''}</span></div><p>${txt}</p>
     <div class="fact">${cite(fact)}</div></div>`;
 }
 function discWhy(card) { return T(card.k === 'bomber' ? 'Costs 1 less on tiles within 2 km of a lake (cyan outline when you pick it).' : 'Costs 1 less near a fire lookout (cyan outline when you pick it).'); }
@@ -331,7 +352,7 @@ function openModal(m) {
     m.list = [m.k, ...more.filter((k, i) => k !== m.k && more.indexOf(k) === i)]; m.i = 0; noteQueue = [];
     S.notePend = (S.notePend || []).filter(k => !m.list.includes(k)); S.noteShownN = shown + m.list.length;
   }
-  S.modal = m; renderModal(); render();
+  S.modal = m; renderModal(); render(); fitCards('#modal');
 }
 // end of a run: which strategy you played and what cost you the most HP, with one tip to try next time
 function overReview() {
@@ -343,7 +364,7 @@ function overReview() {
     eco: T('Tip: a healthy forest needs young, middle-aged and old stands. Use fuel breaks and burnouts sparingly.'),
     crew: T('Tip: keep crews close to water or burned ground, or in view of a lookout, so they always have a way out.')
   };
-  return `${st.n ? `<p>${T('Your strategy: <b>{s}</b>.', { s: T(STRATS[st.s].name) })}</p>` : ''}${src.length ? `<p>${T('Where your HP went')}: ${src.map(k => `${N[k]} <b>${h[k]}</b>`).join(' · ')}.</p><p class="mute">${TIP[src[0]]}</p>` : ''}`;
+  return `${st.n ? `<p>${T('Your strategy: <b>{s}</b>.', { s: T(STRATS[st.s].name) })}</p>` : ''}${src.length ? `<h3>${T('Where your HP went')}</h3><div class="hpwent">${src.map(k => `<span>${N[k]}</span><div class="meter"><i style="width:${h[k] / h[src[0]] * 100}%"></i></div><b>−${h[k]}</b>`).join('')}</div><p class="mute">${TIP[src[0]]}</p>` : ''}`;
 }
 function closeModal() {
   if (S.over && S.modal && S.modal.kind !== 'over' && !pendingModal) { openModal({ kind: 'over' }); return; }   // notes read after a lost run lead back to its summary
@@ -352,27 +373,27 @@ function closeModal() {
 function renderModal() {
   const o = $('overlay'), el = $('modal'), md = S.modal;
   if (!md) { o.classList.remove('on'); return; }
-  o.classList.add('on'); document.body.classList.remove('sheet'); hideTip(); if (md !== renderModal.last) { renderModal.last = md; el.scrollTop = o.scrollTop = 0; }
+  o.classList.add('on'); el.classList.toggle('start', md.kind === 'intro'); document.body.classList.remove('sheet'); hideTip(); if (md !== renderModal.last) { renderModal.last = md; el.scrollTop = o.scrollTop = 0; }
   diagId = null;
   if (md.kind === 'intro') {
     const done = store.get('tutDone', false), sv = savedRun();
-    el.innerHTML = `<h2>Boreal Fire Seasons</h2>
-      <p>${T('You look after a stretch of Canadian boreal forest and the communities living in it. Every season is a wave of fire weather. Survive as many as you can, using crews, aircraft, prevention and people.')}</p>
-      <div class="langpick">${langPicker()}</div>
-      <p class="mute"><a href="wiki.html" target="_blank" rel="noopener">${T('Field notes wiki')}</a>: ${T('every explainer and animation in one place.')} · <a href="cards.html" target="_blank" rel="noopener">${T('All cards')}</a></p>
-      <p class="mute">${T('Prototype. Move with WASD or the arrow keys, scroll to zoom.')} ${best ? T('Best run: wave {n}.', { n: best }) : ''}</p>
-      <div class="choices">
-        ${sv ? `<button class="pick cont" data-act="continue"><h4>▶ ${T('Continue your run')}</h4><p>${T('Wave {w}, year {y}, {d}, {hp} HP. Starting a new run replaces it.', { w: sv.S.wave, y: sv.S.year, d: T(sv.S.mode === 'grow' ? 'Start a run: Growing region' : DIFFS[sv.S.diff].name).replace(/^.*[:：] ?/, ''), hp: `${sv.S.hp}/${sv.S.maxHp}` })}</p></button>` : ''}
-        <button class="pick" data-act="practice"><h4>${T('Practice year')}${done ? '' : ' ' + T('(recommended)')}</h4><p>${T('A short guided year that introduces one idea at a time.')}</p></button>
-        <div class="pick diffpick"><h4>${T('Start a run: Seasons')}</h4><p>${T('A fixed region. Crews and patrols you station stay for good, but their cards leave your deck. A boss every 2 seasons. Pick a difficulty: a bigger region has more forest and more communities to protect.')}</p>
-          <div class="diffs">${Object.entries(DIFFS).map(([k, d], i) => i > unlocked() ? `<button class="locked" disabled title="${esc(T('Reach wave {w} on {d} to unlock', { w: UNLOCK_WAVE, d: T(Object.values(DIFFS)[i - 1].name) }))}"><b>🔒 ${T(d.name)}</b><span>${T('Reach wave {w} on {d} to unlock', { w: UNLOCK_WAVE, d: T(Object.values(DIFFS)[i - 1].name) })}</span>` : `<button data-act="run" data-mode="season" data-diff="${k}"${k === curDiff() ? ' class="cur"' : ''}><b>${T(d.name)}</b><span>${T('{w}×{h} km, {n} communities', { w: d.size[0], h: d.size[1], n: d.towns })}</span></button>`).join('')}</div></div>
-        ${unlocked() >= 1 ? `<button class="pick" data-act="run" data-mode="grow"><h4>${T('Start a run: Growing region')}</h4><p>${T('The region grows every year. Stationed crews and patrols stay for good, but their cards leave your deck.')}</p></button>` : `<button class="pick locked" disabled><h4>🔒 ${T('Start a run: Growing region')}</h4><p>${T('Reach wave {w} on {d} to unlock', { w: UNLOCK_WAVE, d: T(DIFFS.easy.name) })}</p></button>`}
-      </div>${progressBox()}`;
+    const diffs = Object.entries(DIFFS), lockText = i => T('Reach wave {w} on {d} to unlock', { w: UNLOCK_WAVE, d: T(diffs[i][1].name) }), grow = T('Start a run: Growing region').replace(/^.*[:：] ?/, '');
+    const pickDiff = (open, attrs, name, sub, why) => open ? `<button data-act="run" ${attrs}><b>${name}</b><span>${sub}</span></button>` : `<button class="locked" disabled><b>${ICON('lock')}${name}</b><span>${why}</span></button>`;
+    el.innerHTML = `<div class="hero"><canvas id="hero"></canvas><div class="langpick">${langPicker()}</div><h2>Boreal <em>Fire</em> Seasons</h2><p>${T('Protect a stretch of Canadian boreal forest and the communities in it, season after season.')}</p></div>
+      <div class="body"><div class="menu">
+        ${sv ? `<button class="pick cont" data-act="continue"><h4>▶ ${T('Continue your run')}</h4><p>${T('Wave {w}, year {y}, {d}, {hp} HP. Starting a new run replaces it.', { w: sv.S.wave, y: sv.S.year, d: sv.S.mode === 'grow' ? grow : T(DIFFS[sv.S.diff].name), hp: `${sv.S.hp}/${sv.S.maxHp}` })}</p></button>` : ''}
+        <button class="pick ${done || sv ? '' : 'rec'}" data-act="practice"><canvas data-portrait="ecolog"></canvas><h4>${T('Practice year')}</h4>${done || sv ? '' : `<span class="badge">${T('Start here')}</span>`}<p>${T('A short guided year that introduces one idea at a time.')}</p></button>
+        <div class="pick diffpick"><h4>${ICON('flame')}${T('New run')}</h4><p>${T('Bigger regions have more forest and more communities to protect. A boss comes every 2 seasons.')}</p>
+          <div class="diffs">${diffs.map(([k, d], i) => pickDiff(i <= unlocked(), `data-mode="season" data-diff="${k}"${k === curDiff() ? ' class="cur"' : ''}`, T(d.name), T('{w}×{h} km, {n} communities', { w: d.size[0], h: d.size[1], n: d.towns }), i && lockText(i - 1))).join('')}
+          ${pickDiff(unlocked() >= 1, 'data-mode="grow"', grow, T('Starts small and grows every year'), lockText(0))}</div></div>
+      </div>
+      <div class="foot">${best ? `<span>${ICON('flag')} ${T('Best run: wave {n}.', { n: best })}</span>` : ''}<a href="wiki.html" target="_blank" rel="noopener">${T('Field notes wiki')}</a><a href="cards.html" target="_blank" rel="noopener">${T('All cards')}</a><details><summary>${T('Your progress')}</summary>${progressBox()}</details></div></div>`;
+    heroArt($('hero')); el.querySelectorAll('canvas[data-portrait]').forEach(drawPortrait);
   } else if (md.kind === 'bosspick') {   // pick next season's boss: standard, or harder with a better reward
     const a = BOSS_ORDER[(S.bossN || 0) % BOSS_ORDER.length], h = altBoss();
     el.innerHTML = `<h2>${T('Choose next season\'s boss')}</h2><p>${T('Take the expected boss, or face a harder one for a better reward.')}</p><div class="choices">
-      <button class="pick" data-boss="0"><h4>${esc(bossName(a))}</h4><p>${esc(BOSSES[a].text)}${tierText()}</p><p class="tag">${T('Reward: an expert ally joins you.')}</p></button>
-      <button class="pick" data-boss="1"><h4>${T('Hard')}: ${esc(bossName(h))}</h4><p>${esc(BOSSES[h].text)}${tierText()}</p><p style="color:#ff9a8a">${T('Harder: fire danger +1 and one extra lightning strike.')}</p><p class="tag">${T('Reward: an expert ally, plus a pick from 3 uncommon or rare cards.')}</p></button></div>`;
+      <button class="pick" data-boss="0"><h4>${ICON('skull')}${esc(bossName(a))}</h4><p>${esc(BOSSES[a].text)}${tierText()}</p><p class="tag">${T('Reward: an expert ally joins you.')}</p></button>
+      <button class="pick" data-boss="1"><h4>${ICON('skull')}${T('Hard')}: ${esc(bossName(h))}</h4><p>${esc(BOSSES[h].text)}${tierText()}</p><p style="color:#ff9a8a">${T('Harder: fire danger +1 and one extra lightning strike.')}</p><p class="tag">${T('Reward: an expert ally, plus a pick from 3 uncommon or rare cards.')}</p></button></div>`;
   } else if (md.kind === 'tile') {   // right-click: a detailed look at one tile, with its field note
     const t = S.grid.find(o => o.x === md.x && o.y === md.y); if (!t) { closeModal(); return; }
     inspect(t); const info = $('insp').innerHTML.replace(/<br>\s*<span class="mute" style="font-size:.85em">[^<]*<\/span>/, '').replace(/<br><button class="linkbtn"[^>]*>[^<]*<\/button>/, ''), f = FT[t.type], nk = f.note, nt = nk && NOTES[nk];
@@ -394,22 +415,29 @@ function renderModal() {
       <div class="modalfoot"><label class="toggle"><input type="checkbox" id="explainToggle" ${prefs.explain ? 'checked' : ''}> ${T('Pop up new field notes automatically')}</label><span class="notenav">${n > 1 ? `<span class="mute">${T('Note {i} of {n}', { i: i + 1, n })}</span>` : ''}${i > 0 ? `<button data-act="notePrev">${T('Back')}</button>` : ''}${i < n - 1 ? `<button class="primary" data-act="noteNext">${T('Next')}</button>` : `<button class="primary" data-act="closeNote">${T('Got it')}</button>`}</span></div>`;
     diagId = d; diagT0 = performance.now();
   } else if (md.kind === 'codex') {
-    el.innerHTML = `<h2>${T('Field notes')}</h2><p class="mute">${T('You have discovered {a} of {b}. Locked notes unlock when they happen in play.', { a: Object.keys({ ...ever, ...S.seen }).filter(k => NOTES[k]).length, b: Object.keys(NOTES).length })}</p>
+    const have = Object.keys({ ...ever, ...S.seen }).filter(k => NOTES[k]).length, all = Object.keys(NOTES).length;
+    el.innerHTML = `<div class="kick">${ICON('book', 'lgx')}<h2>${T('Field notes')}</h2></div><div class="meter"><i style="width:${have / all * 100}%"></i></div><p class="mute">${T('You have discovered {a} of {b}. Locked notes unlock when they happen in play.', { a: have, b: all })}</p>
       <div class="codex">${Object.keys(NOTES).map(k => S.seen[k] || ever[k] ? `<button data-note="${k}">${esc(NOTES[k][0])}</button>` : `<button class="locked" disabled>???</button>`).join('')}</div>
       <details><summary>${T('All references')}</summary>${refList(REFS.map((r, i) => r ? '[' + i + ']' : '').join(' '))}</details>
-      <div class="modalfoot"><span><button data-act="how">${T('How to play')}</button> <a href="wiki.html" target="_blank" rel="noopener">${T('Open the field notes wiki (all explainers)')}</a> <a href="cards.html" target="_blank" rel="noopener">${T('All cards')}</a></span><button data-act="close">${T('Close')}</button></div>`;
+      <div class="modalfoot"><span><button data-act="how">${T('How to play')}</button> <a href="wiki.html" target="_blank" rel="noopener">${T('Field notes wiki')}</a> <a href="cards.html" target="_blank" rel="noopener">${T('All cards')}</a></span><button data-act="close">${T('Close')}</button></div>`;
   } else if (md.kind === 'howto') {
+    const stepBox = (n, icon, h, p) => `<div>${ICON(icon, 'lgx')}<span class="n">${n}</span><h4>${T(h)}</h4><p>${T(p)}</p></div>`, sign = (icon, t) => `<div>${icon}<span>${t}</span></div>`;
     el.innerHTML = `<h2>${T('How to play')}</h2>
-      <div class="how">${HOWTO.map(([h, p], i) => `<div class="${md.hl === i ? 'hl' : ''}"><h4>${esc(h)}</h4><p>${esc(p)}</p></div>`).join('')}</div>
+      <div class="steps">${stepBox(1, 'eye', 'Look', 'Markers on the map show where a fire may start. Dashed outlines show where fire may spread.')}${stepBox(2, 'cards', 'Play cards', 'Every card costs budget. You get a fresh budget every turn and cannot save it.')}${stepBox(3, 'flame', 'End the turn', 'New fires start, and burning fires grow and spread with the wind.')}${stepBox(4, 'heart', 'Protect your HP', 'Fire in a community, heavy smoke and a damaged forest cost HP. At 0 the run ends.')}</div>
+      <h3>${T('What the map shows')}</h3>
+      <div class="legend2">${sign(ICON('camp'), T('Someone may start a fire here'))}${sign(ICON('bolt'), T('Lightning will strike here'))}${sign('<b style="color:var(--ember);width:24px;text-align:center;font-size:26px;font-weight:400">%</b>', T('The chance that the fuel there catches fire'))}${sign(ICON('spread'), T('Fire may spread here'))}${sign(ICON('ember'), T('Embers may land here'))}${sign(ICON('crown'), T('This fire will become a crown fire'))}${[1, 2, 3].map(n => sign(`<span class="fl fl${n}" style="width:24px;margin:0">${n}</span>`, T(FIRE_LV[n]))).join('')}${sign(ICON('skull'), T('The next boss strikes here'))}</div>
+      <h3>${T('All rules')}</h3>
+      <div class="rules2">${HOWTO.map(([h, p], i) => `<details class="${md.hl === i ? 'hl' : ''}" ${md.hl === i ? 'open' : ''}><summary>${esc(h)}</summary><p>${esc(p)}</p></details>`).join('')}</div>
       <div class="modalfoot"><span class="mute">${T('Reopen this any time with the ? button. Click a number at the top of the screen to jump here.')}</span><button class="primary" data-act="close">${T(md.first ? 'Start' : 'Close')}</button></div>`;
   } else if (md.kind === 'settings') {
     el.innerHTML = `<h2>${T('Settings')}</h2>
-      <div class="langpick">${langPicker()}</div>
+      <div class="set langpick">${langPicker()}</div>
+      <div class="set"><label class="toggle"><input type="checkbox" id="setSteps" ${prefs.steps ? 'checked' : ''}> ${T('Show a hint about what to do next')}</label>
       <label class="toggle"><input type="checkbox" id="setExplain" ${prefs.explain ? 'checked' : ''}> ${T('Extended education: pop up a field-note explainer when you discover something new')}</label>
       <label class="toggle"><input type="checkbox" id="setCamera" ${prefs.camera ? 'checked' : ''}> ${T('Event camera: zoom in when something important happens')}</label>
-      ${PH ? '' : `<label class="toggle"><input type="checkbox" id="setOverlay" ${prefs.overlay ? 'checked' : ''}> ${T('Full-screen map: panels and cards float over the map')}</label>`}
-      <div class="sndset"><label class="toggle"><input type="checkbox" id="setSound" ${prefs.sound ? 'checked' : ''}> ${T('Sound effects')}</label><label class="toggle">${T('Volume')} <input type="range" id="setVol" min="0" max="1" step=".05" value="${prefs.vol}"></label>
-      <label class="toggle"><input type="checkbox" id="setMusic" ${prefs.music ? 'checked' : ''}> ${T('Calm forest music')}</label><label class="toggle">${T('Volume')} <input type="range" id="setMVol" min="0" max="1" step=".05" value="${prefs.mvol ?? .35}"></label></div>
+      ${PH ? '' : `<label class="toggle"><input type="checkbox" id="setOverlay" ${prefs.overlay ? 'checked' : ''}> ${T('Full-screen map: panels and cards float over the map')}</label>`}</div>
+      <div class="set sndset"><label class="toggle"><input type="checkbox" id="setSound" ${prefs.sound ? 'checked' : ''}> ${T('Sound effects')}</label><label class="toggle"><span>${T('Volume')}</span> <input type="range" id="setVol" min="0" max="1" step=".05" value="${prefs.vol}"></label>
+      <label class="toggle"><input type="checkbox" id="setMusic" ${prefs.music ? 'checked' : ''}> ${T('Calm forest music')}</label><label class="toggle"><span>${T('Volume')}</span> <input type="range" id="setMVol" min="0" max="1" step=".05" value="${prefs.mvol ?? .35}"></label></div>
       <p class="mute">${T('You can always reopen any explainer with the ? button.')}</p>${progressBox()}
       <div class="modalfoot">${inMenu ? '<span></span>' : `<button data-act="restart">${T(S.practice || S.over ? 'Abandon run' : 'Save and go to the menu')}</button>`}<button class="primary" data-act="close">${T('Done')}</button></div>`;
   } else if (md.kind === 'card') {
@@ -420,7 +448,7 @@ function renderModal() {
     el.querySelectorAll('canvas[data-g]').forEach(cv => CARDART.draw(cv, cv.dataset.g));
   } else if (md.kind === 'ally') {
     el.innerHTML = `<h2>${T(S.lastBoss ? 'Boss survived: an expert joins you' : 'An expert joins you')}</h2><p>${T('People who study and fight fire share what they know. Choose one ally for the rest of the run.')}</p>
-      <div class="choices">${md.opts.map(a => `<button class="pick" data-ally="${a}"><div class="pickhead"><canvas class="portrait" data-portrait="${a}"></canvas><div><h4>${esc(ALLIES[a].name)}</h4><div class="role">${esc(ALLIES[a].role)}</div></div></div><p>${esc(ALLIES[a].text)}</p></button>`).join('')}</div>`;
+      <div class="choices">${md.opts.map(a => `<button class="pick person" data-ally="${a}"><canvas class="portrait" data-portrait="${a}"></canvas><h4>${esc(ALLIES[a].name)}</h4><div class="role">${esc(ALLIES[a].role)}</div><p>${esc(ALLIES[a].text)}</p></button>`).join('')}</div>`;
     el.querySelectorAll('canvas[data-portrait]').forEach(drawPortrait);
   } else if (md.kind === 'winter') {
     const h = S.hist[S.hist.length - 1] || { wild: 0, rx: 0, eco: ecosystem().score, doused: 0, dmg: 0 }, prev = S.hist[S.hist.length - 2];
@@ -435,11 +463,11 @@ function renderModal() {
       fuel: [T('Fuel management crew'), T('Underburn the 3 most fuel-loaded forest tiles near communities.')]
     };
     const opts = ['remove', ...(S.winterOpts || ['rest', 'train'])];
-    el.innerHTML = `<h2>${T('Winter review, year {y}', { y: S.year })}</h2><p class="mute">${T('Snow puts out most fires. Forests age and fuel builds up, and burned land sprouts fireweed and aspen.')}</p>
+    el.innerHTML = `<div class="kick">${ICON('snow', 'lgx')}<h2>${T('Winter review, year {y}', { y: S.year })}</h2></div><p class="mute">${T('Snow puts out most fires. Forests age and fuel builds up, and burned land sprouts fireweed and aspen.')}</p>
       <div class="stats">${stat(h.wild, T('km² wildfire'), '#ff6b4a')}${stat(h.rx, T('km² planned burns'), '#f2a23a')}${stat(h.doused, T('fires caught early'), '#8fe0ff')}${stat(h.dmg, T('HP lost'), '#ff6b6b')}${stat(smoulders().length, T('Fires under the snow'), '#ff8a2a')}${stat(h.eco, T('ecosystem health'), h.eco >= ECO_MIN ? '#7fe08a' : '#ff6b6b', prev ? (de >= 0 ? '+' : '') + de + ' ' + T('vs last year') : '')}</div>
       ${S.hist.length ? histChart(S.hist.slice(-12)) : ''}
       <h3 style="margin-top:10px">${T('Pick one for next year')}</h3>
-      <div class="choices">${opts.map(o => `<button class="pick" data-win="${o}"><h4>${WIN[o][0]}</h4><p>${WIN[o][1]}</p></button>`).join('')}</div>
+      <div class="choices">${opts.map(o => `<button class="pick" data-win="${o}"><h4>${ICON({ rest: 'heart', remove: 'axe', train: 'crew', grant: 'cards', council: 'house', fuel: 'flame' }[o])}${WIN[o][0]}</h4><p>${WIN[o][1]}</p></button>`).join('')}</div>
       <div class="choices"><button data-act="close">${T('Back to the map')}</button></div>`;
   } else if (md.kind === 'remove' || md.kind === 'train') {
     const list = md.kind === 'train' ? S.deck.filter(c => !c.up) : S.deck;
@@ -447,9 +475,10 @@ function renderModal() {
       <div class="choices"><button data-win="back">${T('Back')}</button></div>`;
     el.querySelectorAll('canvas[data-g]').forEach(cv => CARDART.draw(cv, cv.dataset.g));   // card pictures (the upgrade and remove menus showed empty frames)
   } else if (md.kind === 'over') {
-    el.innerHTML = `<h2>${T('The communities had to evacuate')}</h2><p>${T('You survived <b>{w}</b> waves, reaching year {y}, {s}. {b} tiles burned. Best: wave {best}.', { w: S.wave - 1, y: S.year, s: esc(lc(season().name)), b: S.stats.burned, best })}</p>
+    const stat = (v, label, col) => `<div class="stat"><b style="color:${col}">${v}</b><span>${label}</span></div>`;
+    el.innerHTML = `<div class="kick">${ICON('skull', 'xl')}<h2>${T('The communities had to evacuate')}</h2></div>
+      <div class="stats">${stat(S.wave - 1, T('waves survived'), '#ffd84a')}${stat(best, T('best run'), '#fff')}${stat(S.year, T('Year'), '#8fe0ff')}${stat(S.stats.burned, T('tiles burned'), '#ff7a5a')}${stat(`${Object.keys(S.seen).length}/${Object.keys(NOTES).length}`, T('Field notes'), '#8fe08a')}</div>
       ${overReview()}
-      <p>${T('You discovered <b>{a}</b> of {b} field notes.', { a: Object.keys(S.seen).length, b: Object.keys(NOTES).length })}</p>
       <div class="choices"><button data-act="codex">${T('Review field notes')}</button><button class="primary" data-act="run">${T('Try again')}</button></div>`;
   } else if (md.kind === 'practiceDone') {
     el.innerHTML = `<h2>${T('Practice year complete')}</h2><p>${T('You know the basics. A real run gives every year a calm <b>spring planning</b> phase with no fires, a short fire season, a winter review, and a <b>boss fire season</b> every 2 seasons: heat domes, droughts and arsonists. Watch out when crown fires join up: they can build their own thunderstorm. Survive a boss and an expert ally joins you.')}</p>
@@ -502,6 +531,7 @@ $('modal').addEventListener('change', e => {
   if (e.target.id === 'saveInput') { const f = e.target.files[0]; if (f) loadFile(f); return; }
   if (e.target.id === 'langSel') { try { sessionStorage.setItem('bfs-resume', JSON.stringify({ S, uid, inMenu })); } catch (err) { } inMenu = true; setLang(e.target.value); return; }
   if (e.target.id === 'setExplain' || e.target.id === 'explainToggle') { prefs.explain = e.target.checked; store.set('prefs', prefs); }
+  if (e.target.id === 'setSteps') { prefs.steps = e.target.checked; store.set('prefs', prefs); }
   if (e.target.id === 'setCamera') { prefs.camera = e.target.checked; RENDER.settings.camera = prefs.camera; store.set('prefs', prefs); }
   if (e.target.id === 'setOverlay') { prefs.overlay = e.target.checked; applyLayout(); RENDER.invalidate(); store.set('prefs', prefs); }
   if (e.target.id === 'setSound') { prefs.sound = e.target.checked; if (window.SFX) { SFX.enabled = prefs.sound; SFX.play('chime'); } store.set('prefs', prefs); }
@@ -702,7 +732,7 @@ const TUT = (() => {
     step = i; const s = STEPS[i]; if (!s) { stop(); return; }
     (s.show || []).forEach(x => shown.add(x));
     if (s.enter) s.enter();
-    $('coach').hidden = false;
+    $('coach').hidden = false; $('coach').classList.toggle('aside', shown.has('inspector'));   // once the side panels are in use, the box moves off them
     $('coachText').innerHTML = s.text;
     $('coachNext').hidden = s.wait !== 'next';
     if (PH) hideTip();
@@ -747,6 +777,7 @@ function loop(now) {
     RENDER.frame(now);
     // show queued modals only once cinematics are done
     if ($('winterBar').hidden === winterOpen()) renderWinter();
+    { const st = $('step'), off = !st.dataset.on || !$('hint').hidden || !$('confirm').hidden || !!S.modal || RENDER.busy(); if (st.hidden !== off) st.hidden = off; }
     if (!RENDER.busy() && !S.modal) {
       if (pendingModal) { const m = pendingModal; pendingModal = null; openModal(m); }
       else if (S.winter) { }   // notes wait for spring, so nothing covers the winter map
