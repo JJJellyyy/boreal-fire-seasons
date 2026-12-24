@@ -17,7 +17,7 @@ const DIFFS = {
   hard:{name:'Hard',size:[28,17],towns:4},
   vhard:{name:'Very hard',size:[34,20],towns:5}
 };
-const UNLOCK_WAVE = 15;   // reach this wave on a difficulty to unlock the next one (everyone starts on Easy)
+const UNLOCK_WAVE = 12;   // reach this wave on a difficulty to unlock the next one (everyone starts on Easy)
 const RADIO_R = 15;   // radio tower range in tiles
 
 const D8 = [[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1]];
@@ -45,7 +45,7 @@ const SEASONS = [
   // A year is four short seasons of one turn each. After every fire season you pick a card; every 2nd season is a boss.
   {k:'spring',name:'Spring planning',turns:1,fwi:0,plan:1,light:[0,0],human:[0,0]},
   {k:'summer',name:'Early summer',turns:1,fwi:2,boss:1,light:[1,2],human:[1,2]},
-  {k:'summer',name:'Midsummer',turns:1,fwi:3,light:[2,3],human:[1,2]},
+  {k:'summer',name:'Midsummer',turns:1,fwi:3,bonus:1,light:[2,3],human:[1,2]},
   {k:'autumn',name:'Late summer',turns:1,fwi:2,boss:1,light:[1,2],human:[1,1]}
 ];
 const BOSS_EVERY = 2;   // seasons
@@ -123,7 +123,7 @@ const NOTES = {
   heli:['Helitack','Helitack means fighting fire from helicopters. A helicopter carries a bucket on a long line, fills it at a lake or reservoir close to the fire, and drops the water precisely on the fire\'s edge, working closely with firefighters on the ground [21][22]. A bucket holds much less than a water bomber, roughly 700 to 2,600 litres depending on the helicopter [21], but a nearby dip site means many quick drops. Helicopters also fly firefighters and equipment to remote fires [22]. In this game the Helitack Bucket cuts a fire by 1 and is free within 3 km of a lake.','heli','The helicopter dips its bucket in the lake, carries it over and drops it on the fire.'],
   bomber:['Superscooper','Canada\'s CL-415 water bomber skims a lake and scoops about 6,000 litres of water in seconds, then drops it on the fire [13]. Nearby lakes mean many more drops per hour.','bomber'],
   ia:['Initial attack','Fast first response keeps most wildfires small. In Canada only about 3% of fires grow beyond 200 hectares, yet those few cause about 97% of the area burned [3].','ia','Left bar: all fires, with the 3% that grow past 200 ha in red. Right bar: all area burned, with the 97% those few fires cause in red.'],
-  climate:['A warming climate','Climate change is making fire seasons longer and extreme fire weather more common in Canada [8]. In this game the fire weather gets a step harsher every second year, and from year 7 new fires start at high intensity.','climate'],
+  climate:['A warming climate','Climate change is making fire seasons longer and extreme fire weather more common in Canada [8]. In this game the fire weather gets a step harsher every 5 waves, and from wave 15 new fires start at high intensity.','climate'],
   mosaic:['Forest mosaic','A boreal landscape is a patchwork of young, middle-aged and old forest, and its diversity comes from the many fires that burned it over time [4]. Ecosystem health rewards that balance: zero fire is not the goal, and neither is clearing the forest.','mosaic'],
   peat:['Peatlands','Peatlands store huge amounts of carbon built up over thousands of years. When they dry out they can smoulder for long periods and release that carbon [10]. Rewetting drained peat makes it much harder to burn.','peat'],
   f_spruce:['Black spruce','Black spruce keeps dead branches all the way down its trunk. These ladder fuels let a surface fire climb into the crown, which is why black spruce forests often burn as crown fires [11]. Its cones are semi-serotinous, so it can re-seed after fire [4].','f_spruce'],
@@ -135,7 +135,7 @@ const NOTES = {
 
 // How-to-play pages (shown from the ? menu and at the start of a run)
 const HOWTO = [
-  ['Goal','Keep the communities safe and the forest healthy for as many seasons as you can. A year has a calm spring for planning, three fire seasons of one turn each, and a winter review. From year 2, early summer and late summer are boss seasons. After every fire season you can add a card to your deck.'],
+  ['Goal','Keep the communities safe and the forest healthy for as many seasons as you can. A year has a calm spring for planning, three fire seasons of one turn each, and a winter review. The first boss comes in late summer of year 1; from year 2, early summer and late summer are boss seasons. After every fire season you can add a card to your deck.'],
   ['HP','HP is how safe the communities are. You lose HP when fire reaches a cabin, when there is a lot of smoke, when a ground crew is lost, and when the ecosystem is in poor health at the end of the year. At 0 HP the run ends.'],
   ['Budget','Every card costs budget (the yellow number). You get a fresh budget every turn (3 per turn), and unspent budget is lost. So use it: it is cheaper to stop a fire from starting than to fight it later.'],
   ['Ecosystem health','Ecosystem health (0 to 100) is highest with a balanced mix of young, middle-aged and old forest and plenty of forest left standing. Fuel breaks and burnouts lower it. If it is below '+ECO_MIN+' at the end of the year, you lose HP.'],
@@ -146,7 +146,7 @@ const HOWTO = [
   ['Fire levels','Every burning tile shows its level in a small box: 1 (yellow) is a low-intensity surface fire, 2 (orange) is a high-intensity fire, and 3 (red) is a crown fire in the treetops, which needs a lot of fuel. Cards and crews cut a fire by a number of levels, but crown fires are cut 1 less. Pick a card and hover a fire to see exactly what it will become.'],
   ['Ground crews','Ground crews never go straight onto the flames: station them on a tile without fire, ideally close to where fires are or will be. They stay for good, march toward the nearest fire every turn and cut it. For every year they survive they march farther, and they learn to cut deeper.'],
   ['Build a strategy','There are five strategies: air attack, ground crews, good fire, intel and community. Each has cards that build it up and cards that pay it off. Night Shift is only as good as your crews, and Coordinated Attack only as good as the turn you built before it. Reward cards show which of your cards they work with. Skipping a card heals 2 HP and keeps your deck small, so your best cards come up more often.'],
-  ['It gets harder','Every second year the fire weather gets a step harsher. From year 5 fires spread more easily each year, and from year 7 new fires start at high intensity. Bosses come back stronger each round: Heat Dome II strikes in more places than Heat Dome. A simple deck will not last, so make your cards work together.']
+  ['It gets harder','Every 5 waves the fire weather gets a step harsher. From wave 10 fires spread more easily every season, and from wave 15 new fires start at high intensity. Bosses come back stronger each round: Heat Dome II strikes in more places than Heat Dome. A simple deck will not last, so make your cards work together.']
 ];
 
 const CARDS = {
@@ -228,7 +228,7 @@ const COMBOS = {
   retard:'Combo: crews cut 1 more on retardant tiles.'
 };
 const CREW_RANKS = ['Rookie', 'Experienced', 'Veteran'];   // a stationed crew gains experience every season it survives
-const START_DECK = ['rx','patrol','patrol','crew','crew'];   // a small, basic deck: more cards come quickly in the first years
+const START_DECK = ['bomber','rx','patrol','patrol','crew','crew'];   // a small, basic deck: more cards come quickly in the first years
 const PRACTICE_DECK = ['crew','crew','crew','patrol','patrol','bomber','bomber','brk','rx','edu','evac'];
 // Reward rarities: 3 cards are offered after every fire season
 const COMMON = ['patrol','crew','bomber','retard','brk','rx','burnout','aspen','peat','edu','evac','sprink','heli','handline','drone','sat','volunteer','dispatch','monitor'];
@@ -252,7 +252,7 @@ const LINKS = {
   workday:['smart','sprink'], burnout:['brk']
 };
 // The first card is chosen before the first fire season: one offer from each of three strategies
-const FIRST_PICKS = { air:['heli','bomber'], crew:['handline','crew'], burn:['drone','burnout'], intel:['sat'], community:['volunteer','sprink'] };
+const FIRST_PICKS = { air:['heli','retard'], crew:['handline','crew'], burn:['drone','burnout'], intel:['sat'], community:['volunteer','sprink'] };
 const SKIP_HEAL = 2;   // skipping a reward keeps the deck lean and gives the communities a little rest
 
 // Allies. All allies are fictional roles, not real people.

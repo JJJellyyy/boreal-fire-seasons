@@ -590,7 +590,7 @@ I18N.sv = {
 "Where your HP went": "Vart dina HP tog vägen",
 "Burned at low intensity before: this tile can never become a crown fire.": "Har redan brunnit med låg intensitet: den här rutan kan aldrig bli en kronbrand.",
 "Choose your first card": "Välj ditt första kort",
-"In your first two years you get a second pick after every season.": "Under dina två första år får du välja ett andra kort efter varje säsong.",
+"In your first three years you get a second pick after every season, and later after every midsummer.": "Under dina tre första år får du välja ett andra kort efter varje säsong, och senare efter varje högsommar.",
 "Summer is coming. Each of these cards is the start of a different strategy. You can play it on your very first summer turn.": "Sommaren närmar sig. Varje kort här är början på en egen strategi. Du kan spela det redan i din första sommartur.",
 "A new card goes on top of your draw pile, so you can play it next turn. Look for the chain: it shows which of your cards it works with.": "Ett nytt kort läggs överst i draghögen, så du kan spela det nästa tur. Leta efter kedjan: den visar vilka av dina kort det fungerar med.",
 "Skip and heal {n} HP": "Hoppa över och läk {n} HP",
@@ -1035,7 +1035,7 @@ I18N.sv = {
 ],
 "climate": [
 "Ett varmare klimat",
-"Klimatförändringarna gör brandsäsongerna längre och extremt brandväder vanligare i Kanada [8]. I det här spelet blir brandvädret ett steg hårdare vartannat år, och från år 7 börjar nya bränder med hög intensitet.",
+"Klimatförändringarna gör brandsäsongerna längre och extremt brandväder vanligare i Kanada [8]. I det här spelet blir brandvädret ett steg hårdare var 5:e våg, och från våg 15 börjar nya bränder med hög intensitet.",
 ""
 ],
 "mosaic": [
@@ -1092,7 +1092,7 @@ I18N.sv = {
 "howto": [
 [
 "Mål",
-"Håll samhällena säkra och skogen frisk så många säsonger du kan. Ett år har en lugn vår för planering, tre brandsäsonger på en tur var och ett vinterbokslut. Från år 2 är försommaren och sensommaren bossäsonger. Efter varje brandsäsong kan du lägga till ett kort i leken."
+"Håll samhällena säkra och skogen frisk så många säsonger du kan. Ett år har en lugn vår för planering, tre brandsäsonger på en tur var och ett vinterbokslut. Den första bossen kommer på sensommaren år 1; från år 2 är försommaren och sensommaren bossäsonger. Efter varje brandsäsong kan du lägga till ett kort i leken."
 ],
 [
 "HP",
@@ -1136,7 +1136,7 @@ I18N.sv = {
 ],
 [
 "Det blir svårare",
-"Vartannat år blir brandvädret ett steg hårdare. Från år 5 sprids bränder lättare för varje år, och från år 7 börjar nya bränder med hög intensitet. Bossar kommer tillbaka starkare varje varv: Värmekupol II slår till på fler platser än Värmekupol. En enkel lek håller inte, så få dina kort att samarbeta."
+"Var 5:e våg blir brandvädret ett steg hårdare. Från våg 10 sprids bränder lättare för varje säsong, och från våg 15 börjar nya bränder med hög intensitet. Bossar kommer tillbaka starkare varje varv: Värmekupol II slår till på fler platser än Värmekupol. En enkel lek håller inte, så få dina kort att samarbeta."
 ]
 ],
 "seasons": [

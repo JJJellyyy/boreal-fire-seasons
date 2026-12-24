@@ -12,11 +12,12 @@ const has = a => S.allies.includes(a);
 const seasons = () => S.practice ? PRACTICE_SEASONS : SEASONS;
 const season = () => seasons()[S.si];
 const isForest = t => ['spruce', 'pine', 'aspen', 'peat', 'grass'].includes(t.type);
-const climate = () => S.practice ? 0 : Math.floor((S.year - 1) / CLIMATE_EVERY);
-const CLIMATE_EVERY = 2;   // every 2 years the fire weather gets a step harsher: +1 fire danger (up to Extreme) and +1 lightning strike
-const dryness = () => S.practice ? 1 : Math.pow(1 + DRY_STEP, Math.max(0, S.year - DRY_FROM));   // later years: fire also spreads more easily, so a strong deck keeps being tested
-const HOT_YEAR = 7, hotStart = () => !S.practice && S.year >= HOT_YEAR;   // from year 7 on, new fires start at high intensity right away
-const DRY_STEP = .18, DRY_FROM = 4;
+// How a run gets harder is counted in waves (fire seasons survived), not in years
+const climate = () => S.practice ? 0 : Math.floor((S.wave + 1) / CLIMATE_EVERY);
+const CLIMATE_EVERY = 5;   // every 5 fire seasons, starting at wave 4, the fire weather gets a step harsher: +1 fire danger (up to Extreme) and +1 lightning strike
+const dryness = () => S.practice ? 1 : Math.pow(1 + DRY_STEP, Math.max(0, S.wave - DRY_FROM));   // later on: fire also spreads more easily, so a strong deck keeps being tested
+const HOT_WAVE = 15, hotStart = () => !S.practice && S.wave >= HOT_WAVE;   // from wave 15 on, new fires start at high intensity right away
+const DRY_STEP = .08, DRY_FROM = 9;   // from wave 10 (year 4) on, 8% more every fire season
 const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 const GAME = { hooks: [] };            // UI subscribes to events here
 function emit(type, data) { for (const h of GAME.hooks) h(type, data); }
@@ -322,7 +323,7 @@ function startSeason() {
   S.events = [];
   if (S.practice || S.seasonWind == null || (s.k === 'spring' && (S.year - 1) % WIND_YEARS === 0)) S.seasonWind = ri(0, 7);   // prevailing wind holds for several years
   if (s.k === 'summer') note('fwi');   // fire danger is introduced when fire season really starts
-  S.boss = !S.practice && s.boss && S.year >= FIRST_BOSS_YEAR ? nextBoss() : null;
+  S.boss = bossSeason(S.si, S.year) ? nextBoss() : null;
   S.hardBoss = S.boss && S.bossChoice ? S.bossChoice.hard : 0; if (S.boss) S.bossChoice = null;
   S.turn = 0; S.charge = 0;
   // the deck flows through the whole year: it is only reshuffled (and used-up cards come back) when a year starts
@@ -359,8 +360,9 @@ function altBoss() { const n = BOSS_ORDER[(S.bossN || 0) % BOSS_ORDER.length]; r
 // the player chooses next season's boss: the standard one, or a harder one with a better reward
 function chooseBoss(hard) { S.bossChoice = { b: hard ? altBoss() : BOSS_ORDER[(S.bossN || 0) % BOSS_ORDER.length], hard: hard ? 1 : 0 }; planBoss(1); bump(); }
 // how many seasons until the next boss season (0 = this season is a boss)
-const FIRST_BOSS_YEAR = 2;   // the first year is for learning the basics: no bosses yet
-function seasonsToBoss() { const ss = seasons(); for (let i = 0; i < 12; i++) { const s = ss[(S.si + i) % ss.length], y = S.year + Math.floor((S.si + i) / ss.length); if (s.boss && y >= FIRST_BOSS_YEAR) return i; } return 99; }
+const FIRST_BOSS = 3;   // the first two fire seasons are for learning the basics: the first boss comes in late summer of year 1
+function bossSeason(si, year) { return !S.practice && !!(seasons()[si] && seasons()[si].boss) && (year - 1) * 3 + si >= FIRST_BOSS; }
+function seasonsToBoss() { const ss = seasons(); for (let i = 0; i < 12; i++) { if (bossSeason((S.si + i) % ss.length, S.year + Math.floor((S.si + i) / ss.length))) return i; } return 99; }
 function pw(k) { return (S.pw && S.pw[k]) || 0; }   // how many copies of a Plan are active this year
 function startTurn() {
   S.turn++;
@@ -816,7 +818,7 @@ function deckStrat() {
   for (const k of deckKeys()) for (const s in STRATS) if (STRATS[s].cards.includes(k)) score[s] += START_DECK.includes(k) ? .5 : 1;
   return Object.keys(score).sort((a, b) => score[b] - score[a]).map(s => ({ s, n: score[s] }));
 }
-function rollRarity() { const r = rnd(); return S.year <= 1 && !S.practice ? COMMON : r < .08 ? RARE : r < .4 ? UNCOMMON : COMMON; }   // rare 8%, uncommon 32%, common 60%; only common in the first year, so there is less to learn at once
+function rollRarity() { const r = rnd(); return S.wave <= 3 && !S.practice ? COMMON : r < .08 ? RARE : r < .4 ? UNCOMMON : COMMON; }   // rare 8%, uncommon 32%, common 60%; only common after the first two fire seasons, so there is less to learn at once
 function cardChoices() {   // 3 offers. The first one always fits the deck: a card from its leading strategy, preferably one that combines with what you have
   const opts = [];
   if (!S.practice && deckStrat()[0].n >= 1) {
@@ -826,6 +828,8 @@ function cardChoices() {   // 3 offers. The first one always fits the deck: a ca
   while (opts.length < 3) { const k = pick(rollRarity()); if (!opts.includes(k)) opts.push(k); }
   return shuffle(opts);
 }
+const BONUS_YEARS = 3;
+function bonusDue() { return !S.practice && (S.year <= BONUS_YEARS || season().bonus); }   // a second card pick: after every fire season in the first years, later only after midsummer
 function firstChoices() { return shuffle(Object.keys(FIRST_PICKS)).slice(0, 3).map(s => pick(FIRST_PICKS[s])); }
 // a new card goes on top of the draw pile, so you can play it next turn
 function gainCard(k) {

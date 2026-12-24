@@ -590,7 +590,7 @@ I18N.fr = {
 "Where your HP went": "Où sont passés vos PV",
 "Burned at low intensity before: this tile can never become a crown fire.": "A déjà brûlé à faible intensité : cette case ne pourra jamais devenir un feu de cimes.",
 "Choose your first card": "Choisissez votre première carte",
-"In your first two years you get a second pick after every season.": "Pendant vos deux premières années, vous choisissez une deuxième carte après chaque saison.",
+"In your first three years you get a second pick after every season, and later after every midsummer.": "Pendant vos trois premières années, vous choisissez une deuxième carte après chaque saison, puis plus tard après chaque plein été.",
 "Summer is coming. Each of these cards is the start of a different strategy. You can play it on your very first summer turn.": "L'été arrive. Chacune de ces cartes est le début d'une stratégie différente. Vous pourrez la jouer dès votre premier tour d'été.",
 "A new card goes on top of your draw pile, so you can play it next turn. Look for the chain: it shows which of your cards it works with.": "Une nouvelle carte va sur le dessus de votre pioche : vous pouvez la jouer au tour suivant. Repérez la chaîne : elle montre avec lesquelles de vos cartes elle se combine.",
 "Skip and heal {n} HP": "Passer et soigner {n} PV",
@@ -1035,7 +1035,7 @@ I18N.fr = {
 ],
 "climate": [
 "Un climat qui se réchauffe",
-"Le changement climatique allonge les saisons des feux et rend la météo extrême des feux plus fréquente au Canada [8]. Dans ce jeu, la météo des feux devient un cran plus rude tous les deux ans, et à partir de l'année 7 les nouveaux feux démarrent à forte intensité.",
+"Le changement climatique allonge les saisons des feux et rend la météo extrême des feux plus fréquente au Canada [8]. Dans ce jeu, la météo des feux devient un cran plus rude toutes les 5 vagues, et à partir de la vague 15 les nouveaux feux démarrent à forte intensité.",
 ""
 ],
 "mosaic": [
@@ -1092,7 +1092,7 @@ I18N.fr = {
 "howto": [
 [
 "Objectif",
-"Gardez les communautés en sécurité et la forêt en bonne santé pendant le plus de saisons possible. Une année compte un printemps calme pour planifier, trois saisons des feux d'un tour chacune et un bilan d'hiver. À partir de l'année 2, le début et la fin de l'été sont des saisons de boss. Après chaque saison des feux, vous pouvez ajouter une carte à votre paquet."
+"Gardez les communautés en sécurité et la forêt en bonne santé pendant le plus de saisons possible. Une année compte un printemps calme pour planifier, trois saisons des feux d'un tour chacune et un bilan d'hiver. Le premier boss arrive à la fin de l'été de l'année 1 ; à partir de l'année 2, le début et la fin de l'été sont des saisons de boss. Après chaque saison des feux, vous pouvez ajouter une carte à votre paquet."
 ],
 [
 "PV",
@@ -1136,7 +1136,7 @@ I18N.fr = {
 ],
 [
 "Ça se corse",
-"Tous les deux ans, la météo des feux devient un cran plus rude. À partir de l'année 5, les feux se propagent plus facilement chaque année, et à partir de l'année 7 les nouveaux feux démarrent à forte intensité. Les boss reviennent plus forts à chaque passage : Dôme de chaleur II frappe à plus d'endroits que Dôme de chaleur. Un paquet simple ne tiendra pas, alors combinez vos cartes."
+"Toutes les 5 vagues, la météo des feux devient un cran plus rude. À partir de la vague 10, les feux se propagent plus facilement chaque saison, et à partir de la vague 15 les nouveaux feux démarrent à forte intensité. Les boss reviennent plus forts à chaque passage : Dôme de chaleur II frappe à plus d'endroits que Dôme de chaleur. Un paquet simple ne tiendra pas, alors combinez vos cartes."
 ]
 ],
 "seasons": [

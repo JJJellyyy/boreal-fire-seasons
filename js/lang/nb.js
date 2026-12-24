@@ -590,7 +590,7 @@ I18N.nb = {
 "Where your HP went": "Hvor det ble av HP-ene dine",
 "Burned at low intensity before: this tile can never become a crown fire.": "Har allerede brent med lav intensitet: denne ruten kan aldri bli en kronebrann.",
 "Choose your first card": "Velg ditt første kort",
-"In your first two years you get a second pick after every season.": "De to første årene får du velge et ekstra kort etter hver sesong.",
+"In your first three years you get a second pick after every season, and later after every midsummer.": "De tre første årene får du velge et ekstra kort etter hver sesong, og senere etter hver midtsommer.",
 "Summer is coming. Each of these cards is the start of a different strategy. You can play it on your very first summer turn.": "Sommeren nærmer seg. Hvert av disse kortene er starten på sin egen strategi. Du kan spille det allerede i din første sommerrunde.",
 "A new card goes on top of your draw pile, so you can play it next turn. Look for the chain: it shows which of your cards it works with.": "Et nytt kort legges øverst i trekkbunken, så du kan spille det neste runde. Se etter kjeden: den viser hvilke av kortene dine det virker sammen med.",
 "Skip and heal {n} HP": "Hopp over og få {n} HP",
@@ -1035,7 +1035,7 @@ I18N.nb = {
 ],
 "climate": [
 "Et varmere klima",
-"Klimaendringene gjør brannsesongene lengre og ekstremt brannvær vanligere i Canada [8]. I dette spillet blir brannværet ett hakk tøffere annethvert år, og fra år 7 starter nye branner med høy intensitet.",
+"Klimaendringene gjør brannsesongene lengre og ekstremt brannvær vanligere i Canada [8]. I dette spillet blir brannværet ett hakk tøffere hver 5. bølge, og fra bølge 15 starter nye branner med høy intensitet.",
 ""
 ],
 "mosaic": [
@@ -1092,7 +1092,7 @@ I18N.nb = {
 "howto": [
 [
 "Mål",
-"Hold lokalsamfunnene trygge og skogen sunn i så mange sesonger du kan. Et år har en rolig vår til planlegging, tre brannsesonger på én runde hver og en vinteroppsummering. Fra år 2 er forsommeren og sensommeren boss-sesonger. Etter hver brannsesong kan du legge til et kort i kortstokken."
+"Hold lokalsamfunnene trygge og skogen sunn i så mange sesonger du kan. Et år har en rolig vår til planlegging, tre brannsesonger på én runde hver og en vinteroppsummering. Den første bossen kommer sensommeren i år 1; fra år 2 er forsommeren og sensommeren boss-sesonger. Etter hver brannsesong kan du legge til et kort i kortstokken."
 ],
 [
 "HP",
@@ -1136,7 +1136,7 @@ I18N.nb = {
 ],
 [
 "Det blir vanskeligere",
-"Annethvert år blir brannværet ett hakk tøffere. Fra år 5 sprer branner seg lettere for hvert år, og fra år 7 starter nye branner med høy intensitet. Bosser kommer sterkere tilbake for hver gang: Hetekuppel II slår til flere steder enn Hetekuppel. En enkel kortstokk holder ikke, så få kortene dine til å virke sammen."
+"Hver 5. bølge blir brannværet ett hakk tøffere. Fra bølge 10 sprer branner seg lettere for hver sesong, og fra bølge 15 starter nye branner med høy intensitet. Bosser kommer sterkere tilbake for hver gang: Hetekuppel II slår til flere steder enn Hetekuppel. En enkel kortstokk holder ikke, så få kortene dine til å virke sammen."
 ]
 ],
 "seasons": [

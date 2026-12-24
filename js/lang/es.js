@@ -590,7 +590,7 @@ I18N.es = {
 "Where your HP went": "Adónde fueron tus PV",
 "Burned at low intensity before: this tile can never become a crown fire.": "Ya ardió con baja intensidad: esta casilla nunca podrá convertirse en fuego de copas.",
 "Choose your first card": "Elige tu primera carta",
-"In your first two years you get a second pick after every season.": "En tus dos primeros años eliges una segunda carta después de cada temporada.",
+"In your first three years you get a second pick after every season, and later after every midsummer.": "En tus tres primeros años eliges una segunda carta después de cada temporada, y más adelante después de cada pleno verano.",
 "Summer is coming. Each of these cards is the start of a different strategy. You can play it on your very first summer turn.": "Llega el verano. Cada una de estas cartas es el comienzo de una estrategia distinta. Podrás jugarla en tu primer turno de verano.",
 "A new card goes on top of your draw pile, so you can play it next turn. Look for the chain: it shows which of your cards it works with.": "Una carta nueva va encima de tu mazo de robo, así que puedes jugarla el turno siguiente. Busca la cadena: muestra con cuáles de tus cartas combina.",
 "Skip and heal {n} HP": "Saltar y curar {n} PV",
@@ -1035,7 +1035,7 @@ I18N.es = {
 ],
 "climate": [
 "Un clima que se calienta",
-"El cambio climático está alargando las temporadas de incendios y haciendo más frecuente el tiempo extremo de incendios en Canadá [8]. En este juego, el tiempo de incendios se endurece un grado cada dos años, y desde el año 7 los incendios nuevos empiezan con alta intensidad.",
+"El cambio climático está alargando las temporadas de incendios y haciendo más frecuente el tiempo extremo de incendios en Canadá [8]. En este juego, el tiempo de incendios se endurece un grado cada 5 oleadas, y desde la oleada 15 los incendios nuevos empiezan con alta intensidad.",
 ""
 ],
 "mosaic": [
@@ -1092,7 +1092,7 @@ I18N.es = {
 "howto": [
 [
 "Objetivo",
-"Mantén seguras las comunidades y sano el bosque durante todas las temporadas que puedas. Un año tiene una primavera tranquila para planificar, tres temporadas de incendios de un turno cada una y un balance de invierno. Desde el año 2, el principio y el final del verano son temporadas de jefe. Después de cada temporada de incendios puedes añadir una carta a tu mazo."
+"Mantén seguras las comunidades y sano el bosque durante todas las temporadas que puedas. Un año tiene una primavera tranquila para planificar, tres temporadas de incendios de un turno cada una y un balance de invierno. El primer jefe llega al final del verano del año 1; desde el año 2, el principio y el final del verano son temporadas de jefe. Después de cada temporada de incendios puedes añadir una carta a tu mazo."
 ],
 [
 "PV",
@@ -1136,7 +1136,7 @@ I18N.es = {
 ],
 [
 "Se pone más difícil",
-"Cada dos años el tiempo de incendios se endurece un grado. Desde el año 5 los incendios se propagan con más facilidad cada año, y desde el año 7 los nuevos empiezan con alta intensidad. Los jefes vuelven más fuertes en cada ronda: Cúpula de calor II golpea en más lugares que Cúpula de calor. Un mazo simple no aguantará, así que haz que tus cartas trabajen juntas."
+"Cada 5 oleadas el tiempo de incendios se endurece un grado. Desde la oleada 10 los incendios se propagan con más facilidad cada temporada, y desde la oleada 15 los nuevos empiezan con alta intensidad. Los jefes vuelven más fuertes en cada ronda: Cúpula de calor II golpea en más lugares que Cúpula de calor. Un mazo simple no aguantará, así que haz que tus cartas trabajen juntas."
 ]
 ],
 "seasons": [

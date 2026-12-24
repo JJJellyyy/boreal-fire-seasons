@@ -590,7 +590,7 @@ I18N.de = {
 "Where your HP went": "Wo deine LP geblieben sind",
 "Burned at low intensity before: this tile can never become a crown fire.": "Schon einmal mit geringer Intensität gebrannt: Dieses Feld kann nie zum Kronenfeuer werden.",
 "Choose your first card": "Wähle deine erste Karte",
-"In your first two years you get a second pick after every season.": "In deinen ersten zwei Jahren darfst du nach jeder Saison eine zweite Karte wählen.",
+"In your first three years you get a second pick after every season, and later after every midsummer.": "In deinen ersten drei Jahren darfst du nach jeder Saison eine zweite Karte wählen, später nach jedem Hochsommer.",
 "Summer is coming. Each of these cards is the start of a different strategy. You can play it on your very first summer turn.": "Der Sommer kommt. Jede dieser Karten ist der Anfang einer anderen Strategie. Du kannst sie gleich im ersten Sommerzug spielen.",
 "A new card goes on top of your draw pile, so you can play it next turn. Look for the chain: it shows which of your cards it works with.": "Eine neue Karte kommt oben auf deinen Nachziehstapel, du kannst sie also im nächsten Zug spielen. Achte auf die Kette: Sie zeigt, mit welchen deiner Karten sie zusammenwirkt.",
 "Skip and heal {n} HP": "Überspringen und {n} LP heilen",
@@ -1035,7 +1035,7 @@ I18N.de = {
 ],
 "climate": [
 "Ein wärmeres Klima",
-"Der Klimawandel macht Feuersaisons in Kanada länger und extremes Feuerwetter häufiger [8]. In diesem Spiel wird das Feuerwetter jedes zweite Jahr eine Stufe härter, und ab Jahr 7 starten neue Feuer mit hoher Intensität.",
+"Der Klimawandel macht Feuersaisons in Kanada länger und extremes Feuerwetter häufiger [8]. In diesem Spiel wird das Feuerwetter alle 5 Wellen eine Stufe härter, und ab Welle 15 starten neue Feuer mit hoher Intensität.",
 ""
 ],
 "mosaic": [
@@ -1092,7 +1092,7 @@ I18N.de = {
 "howto": [
 [
 "Ziel",
-"Halte die Gemeinden sicher und den Wald gesund, so viele Saisons wie möglich. Ein Jahr hat einen ruhigen Frühling zum Planen, drei Feuersaisons mit je einem Zug und eine Winterbilanz. Ab dem 2. Jahr sind Frühsommer und Spätsommer Boss-Saisons. Nach jeder Feuersaison kannst du eine Karte in dein Deck aufnehmen."
+"Halte die Gemeinden sicher und den Wald gesund, so viele Saisons wie möglich. Ein Jahr hat einen ruhigen Frühling zum Planen, drei Feuersaisons mit je einem Zug und eine Winterbilanz. Der erste Boss kommt im Spätsommer des 1. Jahres; ab dem 2. Jahr sind Frühsommer und Spätsommer Boss-Saisons. Nach jeder Feuersaison kannst du eine Karte in dein Deck aufnehmen."
 ],
 [
 "LP",
@@ -1136,7 +1136,7 @@ I18N.de = {
 ],
 [
 "Es wird härter",
-"Jedes zweite Jahr wird das Feuerwetter eine Stufe härter. Ab Jahr 5 breiten sich Feuer jedes Jahr leichter aus, und ab Jahr 7 starten neue Feuer mit hoher Intensität. Bosse kehren in jeder Runde stärker zurück: Hitzeglocke II schlägt an mehr Stellen zu als die Hitzeglocke. Ein einfaches Deck hält nicht ewig, also lass deine Karten zusammenwirken."
+"Alle 5 Wellen wird das Feuerwetter eine Stufe härter. Ab Welle 10 breiten sich Feuer jede Saison leichter aus, und ab Welle 15 starten neue Feuer mit hoher Intensität. Bosse kehren in jeder Runde stärker zurück: Hitzeglocke II schlägt an mehr Stellen zu als die Hitzeglocke. Ein einfaches Deck hält nicht ewig, also lass deine Karten zusammenwirken."
 ]
 ],
 "seasons": [

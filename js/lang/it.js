@@ -590,7 +590,7 @@ I18N.it = {
 "Where your HP went": "Dove sono finiti i tuoi PV",
 "Burned at low intensity before: this tile can never become a crown fire.": "Già bruciata a bassa intensità: questa casella non potrà mai diventare un incendio di chioma.",
 "Choose your first card": "Scegli la tua prima carta",
-"In your first two years you get a second pick after every season.": "Nei primi due anni scegli una seconda carta dopo ogni stagione.",
+"In your first three years you get a second pick after every season, and later after every midsummer.": "Nei primi tre anni scegli una seconda carta dopo ogni stagione, e in seguito dopo ogni piena estate.",
 "Summer is coming. Each of these cards is the start of a different strategy. You can play it on your very first summer turn.": "L'estate è vicina. Ognuna di queste carte è l'inizio di una strategia diversa. Puoi giocarla già nel primo turno d'estate.",
 "A new card goes on top of your draw pile, so you can play it next turn. Look for the chain: it shows which of your cards it works with.": "Una carta nuova va in cima al mazzo di pesca, così puoi giocarla il turno dopo. Cerca la catena: mostra con quali tue carte funziona.",
 "Skip and heal {n} HP": "Salta e cura {n} PV",
@@ -1035,7 +1035,7 @@ I18N.it = {
 ],
 "climate": [
 "Un clima che si scalda",
-"Il cambiamento climatico rende in Canada le stagioni degli incendi più lunghe e il meteo estremo da incendi più frequente [8]. In questo gioco il meteo da incendi peggiora di un gradino ogni due anni, e dall'anno 7 i nuovi incendi partono ad alta intensità.",
+"Il cambiamento climatico rende in Canada le stagioni degli incendi più lunghe e il meteo estremo da incendi più frequente [8]. In questo gioco il meteo da incendi peggiora di un gradino ogni 5 ondate, e dall'ondata 15 i nuovi incendi partono ad alta intensità.",
 ""
 ],
 "mosaic": [
@@ -1092,7 +1092,7 @@ I18N.it = {
 "howto": [
 [
 "Obiettivo",
-"Tieni al sicuro le comunità e sana la foresta per più stagioni possibile. Un anno ha una primavera tranquilla per pianificare, tre stagioni degli incendi di un turno ciascuna e un bilancio invernale. Dall'anno 2, inizio estate e fine estate sono stagioni con un boss. Dopo ogni stagione degli incendi puoi aggiungere una carta al mazzo."
+"Tieni al sicuro le comunità e sana la foresta per più stagioni possibile. Un anno ha una primavera tranquilla per pianificare, tre stagioni degli incendi di un turno ciascuna e un bilancio invernale. Il primo boss arriva a fine estate dell'anno 1; dall'anno 2, inizio estate e fine estate sono stagioni con un boss. Dopo ogni stagione degli incendi puoi aggiungere una carta al mazzo."
 ],
 [
 "PV",
@@ -1136,7 +1136,7 @@ I18N.it = {
 ],
 [
 "Diventa più difficile",
-"Ogni due anni il meteo da incendi peggiora di un gradino. Dall'anno 5 gli incendi si propagano più facilmente ogni anno, e dall'anno 7 i nuovi incendi partono ad alta intensità. I boss tornano più forti a ogni giro: Cupola di calore II colpisce in più punti di Cupola di calore. Un mazzo semplice non basterà, quindi fai lavorare insieme le tue carte."
+"Ogni 5 ondate il meteo da incendi peggiora di un gradino. Dall'ondata 10 gli incendi si propagano più facilmente a ogni stagione, e dall'ondata 15 i nuovi incendi partono ad alta intensità. I boss tornano più forti a ogni giro: Cupola di calore II colpisce in più punti di Cupola di calore. Un mazzo semplice non basterà, quindi fai lavorare insieme le tue carte."
 ]
 ],
 "seasons": [

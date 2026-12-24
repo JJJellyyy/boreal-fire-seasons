@@ -590,7 +590,7 @@ I18N.zh = {
 "Where your HP went": "你的生命值损失在哪里",
 "Burned at low intensity before: this tile can never become a crown fire.": "曾以低强度燃烧过：这一格永远不会变成树冠火。",
 "Choose your first card": "选择你的第一张牌",
-"In your first two years you get a second pick after every season.": "前两年里，每个季节后你可以再选一张牌。",
+"In your first three years you get a second pick after every season, and later after every midsummer.": "前三年里，每个季节后你可以再选一张牌；之后每个盛夏后也可以。",
 "Summer is coming. Each of these cards is the start of a different strategy. You can play it on your very first summer turn.": "夏天就要来了。这里每张牌都是一种不同策略的起点。你在第一个夏季回合就能打出它。",
 "A new card goes on top of your draw pile, so you can play it next turn. Look for the chain: it shows which of your cards it works with.": "新牌会放在抽牌堆顶部，下回合就能打出。留意链条图标：它显示这张牌能与你的哪些牌配合。",
 "Skip and heal {n} HP": "跳过并恢复 {n} 点生命值",
@@ -1035,7 +1035,7 @@ I18N.zh = {
 ],
 "climate": [
 "变暖的气候",
-"气候变化让加拿大的火灾季变长，极端火险天气更常见 [8]。在这个游戏里，火险天气每两年变得更严峻一级，从第 7 年起，新火一开始就是高强度。",
+"气候变化让加拿大的火灾季变长，极端火险天气更常见 [8]。在这个游戏里，火险天气每 5 波变得更严峻一级，从第 15 波起，新火一开始就是高强度。",
 ""
 ],
 "mosaic": [
@@ -1092,7 +1092,7 @@ I18N.zh = {
 "howto": [
 [
 "目标",
-"在尽可能多的季节里守住社区的安全和森林的健康。一年包括一个平静的春季用来规划，三个各一回合的火灾季，以及冬季总结。从第 2 年起，初夏和夏末是首领季节。每个火灾季之后，你可以向牌组加入一张牌。"
+"在尽可能多的季节里守住社区的安全和森林的健康。一年包括一个平静的春季用来规划，三个各一回合的火灾季，以及冬季总结。第一个首领在第 1 年夏末出现；从第 2 年起，初夏和夏末是首领季节。每个火灾季之后，你可以向牌组加入一张牌。"
 ],
 [
 "生命值",
@@ -1136,7 +1136,7 @@ I18N.zh = {
 ],
 [
 "越来越难",
-"火险天气每两年更严峻一级。从第 5 年起，火一年比一年更容易蔓延；从第 7 年起，新火一开始就是高强度。首领每次回归都会更强：热穹 II 比热穹袭击更多地点。简单的牌组撑不了太久，所以要让你的牌互相配合。"
+"火险天气每 5 波更严峻一级。从第 10 波起，火一季比一季更容易蔓延；从第 15 波起，新火一开始就是高强度。首领每次回归都会更强：热穹 II 比热穹袭击更多地点。简单的牌组撑不了太久，所以要让你的牌互相配合。"
 ]
 ],
 "seasons": [

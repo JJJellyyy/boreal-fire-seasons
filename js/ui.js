@@ -95,7 +95,7 @@ function render() {
   // a chip is an icon, a label with its value, and a bar underneath
   const chip = (cls, tut, icon, tip, label, value, bar, how) => `<span class="chip ${cls}" data-tut="${tut}" data-how="${how}" title="${esc(tip)} ${T('(click for more)')}">${ICON(icon)}<span class="cv"><span class="cl"><span>${label}</span>${value === '' ? '' : `<b>${value}</b>`}</span>${bar ? `<span class="bar">${bar}</span>` : ''}</span></span>`;
   const fill = p => `<i class="fill" style="width:${Math.max(0, Math.min(100, p))}%"></i>`;
-  const now = S.winter ? seasons().length : S.si, bossAt = i => !S.practice && seasons()[i] && seasons()[i].boss && S.year >= FIRST_BOSS_YEAR;
+  const now = S.winter ? seasons().length : S.si, bossAt = i => bossSeason(i, S.year);
   const track = [...seasons(), null].map((o, i) => `<i class="seg ${i < now ? 'past' : i === now ? 'now' : ''} ${bossAt(i) ? 'boss' : ''}" title="${esc(o ? o.name : T('Winter'))}">${i < now ? '' : ICON(bossAt(i) ? 'skull' : !o ? 'snow' : o.k === 'spring' ? 'sprout' : o.k === 'autumn' ? 'leaf' : 'sun')}</i>`).join('');
   $('hud').innerHTML = [
     S.practice ? chip('wave', 'wave', 'flag', T('This is a practice year. Nothing you do here counts.'), T('Practice year'), '', '', 0) : chip('wave', 'wave', 'flag', T('Each season you survive is one wave. How many waves can you last?'), T('Wave'), S.wave, '', 0),
@@ -442,7 +442,7 @@ function renderModal() {
       <div class="modalfoot">${inMenu ? '<span></span>' : `<button data-act="restart">${T(S.practice || S.over ? 'Abandon run' : 'Save and go to the menu')}</button>`}<button class="primary" data-act="close">${T('Done')}</button></div>`;
   } else if (md.kind === 'card') {
     el.innerHTML = md.grant ? `<h2>${T('Research grant')}</h2><p>${T('Choose one card to add to your deck.')}</p>
-      ${rewardCards(md.opts)}<div class="choices"><button data-act="skip">${T('Skip')}</button></div>` : `<h2>${md.first ? T('Choose your first card') : md.hard ? T('Hard boss beaten: pick a rare card') : md.bonus ? T('Bonus pick') : T('{s} survived', { s: esc(season().name) })}</h2>${md.bonus ? `<p>${T('In your first two years you get a second pick after every season.')}</p>` : ''}<p>${md.first ? T('Summer is coming. Each of these cards is the start of a different strategy. You can play it on your very first summer turn.') : T('A new card goes on top of your draw pile, so you can play it next turn. Look for the chain: it shows which of your cards it works with.')}</p>
+      ${rewardCards(md.opts)}<div class="choices"><button data-act="skip">${T('Skip')}</button></div>` : `<h2>${md.first ? T('Choose your first card') : md.hard ? T('Hard boss beaten: pick a rare card') : md.bonus ? T('Bonus pick') : T('{s} survived', { s: esc(season().name) })}</h2>${md.bonus ? `<p>${T('In your first three years you get a second pick after every season, and later after every midsummer.')}</p>` : ''}<p>${md.first ? T('Summer is coming. Each of these cards is the start of a different strategy. You can play it on your very first summer turn.') : T('A new card goes on top of your draw pile, so you can play it next turn. Look for the chain: it shows which of your cards it works with.')}</p>
       ${rewardCards(md.opts)}
       ${md.first ? '' : `<div class="choices"><button data-act="skip">${T('Skip and heal {n} HP', { n: SKIP_HEAL })}</button></div>`}`;
     el.querySelectorAll('canvas[data-g]').forEach(cv => CARDART.draw(cv, cv.dataset.g));
@@ -513,7 +513,7 @@ $('modal').addEventListener('click', e => {
     if (bonusPick()) return;
     closeModal(); afterReward(); render(); TUT.on('rewardDone'); return; }
   if (b.dataset.boss) { chooseBoss(b.dataset.boss === '1'); closeModal(); render(); return; }
-  if (b.dataset.ally) { addAlly(b.dataset.ally); if (S.hardWon) { S.hardWon = 0; openModal({ kind: 'card', opts: rareChoices(), hard: 1 }); return; } closeModal(); afterReward(); render(); return; }
+  if (b.dataset.ally) { addAlly(b.dataset.ally); if (S.hardWon) { S.hardWon = 0; openModal({ kind: 'card', opts: rareChoices(), hard: 1 }); return; } if (S.year === 1) { openModal({ kind: 'card', opts: cardChoices(), afterAlly: 1 }); return; } closeModal(); afterReward(); render(); return; }   // the first boss comes in year 1, while the deck is still small: it also gives a card
   if (b.dataset.rm) { S.deck = S.deck.filter(c => c.id != +b.dataset.rm); endWinter(); return; }
   if (b.dataset.up) { const c = S.deck.find(c => c.id == +b.dataset.up); if (c) c.up = 1; endWinter(); return; }
   if (b.dataset.win) {
@@ -540,7 +540,7 @@ $('modal').addEventListener('change', e => {
   if (e.target.id === 'setVol') { prefs.vol = +e.target.value; if (window.SFX) { SFX.volume = prefs.vol; SFX.play('click'); } store.set('prefs', prefs); }
 });
 function bonusPick() {   // early years: a second pick, so the small starting deck grows quickly
-  const m = S.modal; if (!m || m.kind !== 'card' || m.bonus || m.hard || m.first || S.practice || S.year > 2) return false;
+  const m = S.modal; if (!m || m.kind !== 'card' || m.bonus || m.hard || m.first || m.afterAlly || !bonusDue()) return false;
   openModal({ kind: 'card', opts: cardChoices(), bonus: 1 }); return true;
 }
 function endWinter() { S.winter = 0; if (zoomBack) { RENDER.user.z = zoomBack; zoomBack = 0; } closeModal(); nextYear(); RENDER.invalidate(); render(); }
