@@ -882,8 +882,8 @@ I18N.de = {
 },
 "allies": {
 "lightres": [
-"Blitzfeuer-Forscherin",
-"Feuer- und Blitzforscherin",
+"Blitzfeuer-Forscher",
+"Feuer- und Blitzforscher",
 "Erforscht, wie Blitze boreale Feuer entfachen. Jeden Zug ein Blitz weniger, und jeder Blitz entfacht mit 25 % geringerer Wahrscheinlichkeit ein Feuer."
 ],
 "forecaster": [

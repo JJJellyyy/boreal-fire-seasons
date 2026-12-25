@@ -882,7 +882,7 @@ I18N.fr = {
 },
 "allies": {
 "lightres": [
-"Chercheuse sur les feux de foudre",
+"Chercheur sur les feux de foudre",
 "Scientifique du feu et de la foudre",
 "Étudie comment la foudre allume les feux boréaux. Un impact de foudre de moins par tour, et chaque impact a 25 % de chances en moins d'allumer un feu."
 ],

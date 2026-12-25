@@ -882,8 +882,8 @@ I18N.it = {
 },
 "allies": {
 "lightres": [
-"Ricercatrice sugli incendi da fulmine",
-"Scienziata del fuoco e dei fulmini",
+"Ricercatore sugli incendi da fulmine",
+"Scienziato del fuoco e dei fulmini",
 "Studia come i fulmini accendono gli incendi boreali. Un fulmine in meno ogni turno, e ogni fulmine ha il 25% di probabilità in meno di accendere un incendio."
 ],
 "forecaster": [

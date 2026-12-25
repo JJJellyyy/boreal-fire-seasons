@@ -882,8 +882,8 @@ I18N.es = {
 },
 "allies": {
 "lightres": [
-"Investigadora de incendios por rayo",
-"Científica del fuego y los rayos",
+"Investigador de incendios por rayo",
+"Científico del fuego y los rayos",
 "Estudia cómo los rayos provocan incendios boreales. Un rayo menos cada turno, y cada rayo tiene un 25% menos de probabilidad de provocar un incendio."
 ],
 "forecaster": [

@@ -163,7 +163,7 @@ function render() {
   TUT.apply(); if (PH) updateInsets();
   snapshot(); saveSoon();
 }
-const firstLine = s => (s.match(/^.*?(?:[.!?](?= )|。|$)(?: ?[^.。]{1,60}[.。]$)?/) || [s])[0] || s;   // what an ally does; longer background stays in the tooltip and the pop-up
+const firstLine = s => s.length <= 180 ? s : (s.match(/^.*?(?:[.!?](?= )|。)/) || [s])[0];   // what an ally does; long background stays in the tooltip and the pop-up
 function playable(card) {   // is there anything this card can do with the budget that is left?
   if (CARDS[card.k].target === 'none') return costOf(card) <= S.energy;
   return S.grid.some(t => validTarget(card.k, t) && costOf(card, t) <= S.energy);

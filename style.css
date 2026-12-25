@@ -197,8 +197,8 @@ header{display:flex;gap:6px 14px;align-items:center;justify-content:space-betwee
 /* the people */
 .allies{display:flex;flex-direction:column;gap:8px}
 .ally{display:flex;gap:9px;align-items:flex-start;font-size:19px;line-height:17px}.ally b{font-weight:400;color:#fff}
-.ally canvas{width:64px;height:64px;image-rendering:pixelated;border:2px solid var(--edge);outline:2px solid var(--line);outline-offset:-2px;flex:none}
-.pick.person{width:290px;padding:0 0 12px;gap:0}.pick.person canvas.portrait{width:100%;aspect-ratio:1;max-width:none;border:0;border-bottom:3px solid var(--edge);image-rendering:pixelated;display:block}
+.ally canvas{width:96px;height:96px;image-rendering:pixelated;border:2px solid var(--edge);outline:2px solid var(--line);outline-offset:-2px;flex:none}
+.pick.person{width:292px;padding:0 0 12px;gap:0}.pick.person canvas.portrait{width:100%;aspect-ratio:1;max-width:none;border:0;border-bottom:3px solid var(--edge);image-rendering:pixelated;display:block}
 .pick.person>div,.pick.person>h4,.pick.person>p{padding:0 14px}.pick.person h4{margin-top:10px;line-height:1}
 
 /* what to do now, under the status bar */
@@ -248,7 +248,7 @@ body:not(.ov) #hand .card.clip:hover,body:not(.ov) #hand .card.clip.sel{grid-tem
 .hero p{position:absolute;left:14%;right:14%;top:116px;text-align:center;margin:0;font-size:22px;line-height:1.05;color:#fff;text-wrap:balance;text-shadow:0 2px 0 #140f1c,2px 0 0 #140f1c,-2px 0 0 #140f1c,0 -2px 0 #140f1c}
 .hero .langpick{position:absolute;right:10px;top:8px;margin:0}.hero .toggle{min-height:0;font-size:18px}.hero select{min-height:34px}
 .menu{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:12px}.menu .pick,.menu .pick.diffpick{width:auto}.menu .cont{grid-column:1/-1}
-.menu .pick.rec{box-shadow:inset 0 0 0 2px var(--ember)}.menu .pick p{font-size:20px;line-height:1.1}.menu .pick canvas{width:128px;height:128px;image-rendering:pixelated;border:2px solid var(--edge)}
+.menu .pick.rec{box-shadow:inset 0 0 0 2px var(--ember)}.menu .pick p{font-size:20px;line-height:1.1}.menu .pick canvas{width:144px;height:144px;image-rendering:pixelated;border:2px solid var(--edge)}
 .badge{align-self:flex-start;justify-self:start;background:var(--ember);color:#1a0d05;font-size:17px;line-height:18px;padding:0 7px}
 .diffs button:last-child:nth-child(odd){grid-column:1/-1}.diffs button b{font-weight:400;font-size:22px;line-height:1}.diffs button b .ic{width:18px;height:18px;vertical-align:-3px;margin-right:5px}.diffs button.cur{box-shadow:inset 0 0 0 2px var(--ember)}.diffs button:not(.locked){background:#2f4f5c}
 .foot{display:flex;flex-wrap:wrap;gap:4px 20px;align-items:center;margin-top:14px;font-size:19px;color:var(--mute)}.start details{flex:1 1 100%}.start details summary{margin-top:4px;font-size:20px}.start .progress{border:0;margin:0;padding:0}.start .progress h4{display:none}
@@ -352,9 +352,9 @@ body.ph .modalfoot>.mute{flex:1 1 180px;font-size:17px;line-height:1.05}
 body.ph .steps{grid-template-columns:1fr 1fr;gap:6px}body.ph .steps>div{padding:8px}body.ph .steps p{font-size:17px;margin:2px 0 0}body.ph .legend2{grid-template-columns:1fr}
 body.ph .codex{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
 body.ph .stats{gap:5px}body.ph .stat{min-width:86px;padding:4px 6px}body.ph .stat b{font-size:28px}body.ph .stat span{font-size:16px;line-height:1}
-body.ph .modal.start{padding:0}body.ph .start .body{padding:10px 12px 12px}body.ph .hero{height:170px}body.ph .hero canvas{width:max(100%,604px)}body.ph .hero h2{font-size:clamp(38px,11.5vw,60px);top:46px}body.ph .hero p{top:98px;left:5%;right:5%;font-size:18px}body.ph .menu{grid-template-columns:minmax(0,1fr)}body.ph .menu .pick[data-act=practice]{display:grid;grid-template-columns:80px 1fr;gap:2px 12px;align-items:center;align-content:start}body.ph .menu .pick[data-act=practice] canvas{width:80px;height:80px;grid-row:1/4}body.ph .diffs{gap:6px}
+body.ph .modal.start{padding:0}body.ph .start .body{padding:10px 12px 12px}body.ph .hero{height:170px}body.ph .hero canvas{width:max(100%,604px)}body.ph .hero h2{font-size:clamp(38px,11.5vw,60px);top:46px}body.ph .hero p{top:98px;left:5%;right:5%;font-size:18px}body.ph .menu{grid-template-columns:minmax(0,1fr)}body.ph .menu .pick[data-act=practice]{display:grid;grid-template-columns:96px 1fr;gap:2px 12px;align-items:center;align-content:start}body.ph .menu .pick[data-act=practice] canvas{width:96px;height:96px;grid-row:1/4}body.ph .diffs{gap:6px}
 body.ph.land .menu{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)}body.ph.land .menu .pick{width:auto}body.ph.land .hero{height:140px}body.ph.land .hero canvas{width:100%}body.ph.land .hero h2{font-size:48px;top:34px}body.ph.land .hero p{top:82px}
-body.ph .pick.person{display:grid;grid-template-columns:112px 1fr;align-content:start;padding:0;gap:0 10px;min-height:112px}body.ph .pick.person canvas.portrait{width:112px;height:112px;grid-row:1/5;border:0;border-right:2px solid var(--edge)}body.ph .pick.person>*{padding:0 10px 0 0}body.ph .pick.person>canvas{padding:0}body.ph .pick.person h4{margin-top:8px;font-size:22px}body.ph .pick.person p{padding-bottom:8px;font-size:18px}
+body.ph .pick.person{display:grid;grid-template-columns:96px 1fr;align-content:start;padding:0;gap:0 10px;min-height:96px}body.ph .pick.person canvas.portrait{width:96px;height:96px;grid-row:1/5;border:0;border-right:2px solid var(--edge)}body.ph .pick.person>*{padding:0 10px 0 0}body.ph .pick.person>canvas{padding:0}body.ph .pick.person h4{margin-top:8px;font-size:22px}body.ph .pick.person p{padding-bottom:8px;font-size:18px}
 /* cards inside pop-ups lie flat: picture on the left, text on the right */
 body.ph .offer{width:100%}
 body.ph .modal .card{width:100%;min-height:0;grid-template:auto auto 1fr/112px minmax(0,1fr);gap:0 10px;padding:0 0 8px;touch-action:manipulation;transform:none;align-content:start}
