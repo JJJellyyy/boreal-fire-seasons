@@ -19,8 +19,9 @@ applyLayout();
 let best = store.get('best', {}), ever = store.get('seen', {});   // ever: field notes found in any run
 const ui = { card: null, hover: null, pending: null, spots: [] };   // spots: good places for the selected card (js/advice.js)
 const SAVE_V = 101;
-const bestKey = () => S.diff + (S.lvl ? ':' + S.lvl : '');   // every climate level has its own best score
+const bestKey = () => classroom() ? 'class' : S.diff + (S.lvl ? ':' + S.lvl : '');   // every climate level has its own best score
 let saveT = 0, inMenu = true;   // inMenu: the start screen is showing, so there is no run to save
+let yearsNext = null;   // what the spring starts with, once the nine years have passed
 let noteQueue = [], pendingModal = null, toastT, diagT0 = 0, diagId = null;
 
 // [n] in a text becomes a numbered, clickable superscript (journal style); refList lists the cited sources
@@ -58,13 +59,14 @@ GAME.hooks.push((type, data) => {
   if (type === 'turnEnd') RENDER.play(S.events);
   if (type === 'season') RENDER.invalidate();
   if (type === 'season' && data === 'spring' && S.year > 1) S.events.unshift({ type: 'thaw', spots: S.events.filter(e => e.type === 'zombie').map(e => [e.x, e.y]) });   // the snow melts before anything else happens
-  if (type === 'season' && S.events.length) RENDER.play(S.events.slice());
+  if (type === 'season' && S.events.length) { const ev = S.events.slice(); if (data === 'spring' && S.btw && !S.btw.shown) { S.btw.shown = 1; yearsNext = () => RENDER.play(ev); } else RENDER.play(ev); }
   if (type === 'played') RENDER.play([data, ...(data.then || [])]);   // a night shift is followed by what the crews did
   if (type === 'reward') pendingModal = data === 'first' ? { kind: 'card', opts: firstChoices(), first: 1 } : data === 'ally' ? { kind: 'ally', opts: allyChoices() } : { kind: 'card', opts: cardChoices() };
   if (type === 'winter') { S.winter = 1; winterView(); RENDER.play([{ type: 'freeze', fires: data || [] }]); }   // the winter map stays open until the player asks for the review
   if (type === 'over') {
     const n = runScore().total, open = store.get('lvlOpen', 0); S.oldBest = best[bestKey()] || 0; S.newBest = n > S.oldBest; if (S.newBest) { best[bestKey()] = n; store.set('best', best); }
-    S.opened = 0; if (n >= LEVEL_UP && S.lvl === open - 1 && open <= LEVELS.length) S.opened = open + 1 > LEVELS.length ? 0 : open + 1;
+    S.opened = 0; if (classroom()) { celebs.length = 0; FILM.start(() => openModal({ kind: 'over' })); return; }   // levels belong to the full century
+    if (n >= LEVEL_UP && S.lvl === open - 1 && open <= LEVELS.length) S.opened = open + 1 > LEVELS.length ? 0 : open + 1;
     if (!open) S.opened = 1; if (S.opened) store.set('lvlOpen', S.opened);   // the first finished century opens level 1, a good score on the highest level opens the next
     if (S.daily) { const d = store.get('daily', {}); store.set('daily', { code: S.code, score: d.code === S.code ? Math.max(d.score, n) : n }); }
     celebs.length = 0; FILM.start(() => openModal({ kind: 'over' }));
@@ -108,7 +110,7 @@ $('winterBar').addEventListener('click', e => { if (e.target.closest('[data-note
 
 // ---------- HUD and panels ----------
 function render() {
-  if (!S) return;
+  if (!S || YEARS.active) return;
   document.body.classList.toggle('winter', !!S.winter); document.body.classList.toggle('practice', !!S.practice); updateInsets();
   const eco = ecosystem(), s = season(), ecoNow = S.winter && S.hist.length ? S.hist[S.hist.length - 1].eco : eco.score;   // in winter: the score of this decade, with the points for planned fire
   const w = S.weather, hp = Math.max(0, S.hp), eMax = w ? budgetNow() : energyMax(), clim = climateScore(true);
@@ -117,77 +119,102 @@ function render() {
   const fill = p => `<i class="fill" style="width:${Math.max(0, Math.min(100, p))}%"></i>`;
   const now = S.winter ? seasons().length : S.si, bossAt = i => bossSeason(i, S.year);
   const track = [...seasons(), null].map((o, i) => `<i class="seg ${i < now ? 'past' : i === now ? 'now' : ''} ${bossAt(i) ? 'boss' : ''}" title="${esc(o ? o.name : T('Winter'))}">${i < now ? '' : ICON(bossAt(i) ? 'skull' : !o ? 'snow' : o.k === 'spring' ? 'sprout' : o.k === 'autumn' ? 'leaf' : 'sun')}</i>`).join('');
-  { const pb = $('policyBtn'), all = crewsFightAll(), lock = has('ialead'); pb.hidden = !!S.practice || !!S.winter; pb.disabled = lock; pb.innerHTML = `${ICON('crew')}<span>${T('Crews')}: <b>${T(all ? 'fight every fire' : 'protect communities')}</b></span>`; pb.title = T(lock ? 'The Initial Attack Leader sends crews to every fire.' : all ? 'Stationed crews go after every fire on the map. Click to keep them near the communities (C).' : 'Stationed crews only go to fires in or next to the protection zone; remote fires are monitored. Click to send them to every fire (C).'); }
+  { const pb = $('policyBtn'), all = crewsFightAll(), lock = has('ialead'); pb.hidden = !!S.practice || !!S.winter || !S.grid.some(t => t.crew); pb.disabled = lock; pb.innerHTML = `${ICON('crew')}<span>${T('Crews')}: <b>${T(all ? 'fight every fire' : 'protect communities')}</b></span>`; pb.title = T(lock ? 'The Initial Attack Leader sends crews to every fire.' : all ? 'Stationed crews go after every fire on the map. Click to keep them near the communities (C).' : 'Stationed crews only go to fires in or next to the protection zone; remote fires are monitored. Click to send them to every fire (C).'); }
+  // One chip says when it is, one holds the three scores, one the goal. The budget sits next to End turn (on a phone: up here).
+  const when = S.practice ? T('Practice') : yearOf(S.year), coins = Array.from({ length: Math.max(eMax, S.energy) }, (_, i) => `<i class="${i < S.energy ? 'on' : ''}"></i>`).join('');
+  const tipE = T('Budget for playing cards: you get {n} fresh every turn and unspent budget is lost. For 1 budget you can also swap a card for another one.', { n: eMax });
+  const score = (cls, icon, label, v, tip, how, more = '') => `<span class="sc ${cls}" data-tut="${cls.split(' ')[0]}" data-how="${how}" title="${esc(tip)} ${T('(click for more)')}">${ICON(icon)}<span class="cv"><span class="cl"><span class="sl">${label}</span><b>${v}${more}</b></span><span class="bar">${fill(v)}</span></span></span>`;
   $('hud').innerHTML = [
-    S.practice ? chip('wave', 'wave', 'flag', T('This is a practice round. Nothing you do here counts.'), T('Practice round'), '', '', 0) : chip('wave', 'wave', 'flag', T('A run is {m} rounds of 10 years. It always continues to the end.', { m: ROUNDS }), T('Decade'), `${S.year}/${ROUNDS}`, '', 0),
-    chip('season', 'season', S.winter ? 'snow' : bossAt(now) ? 'skull' : s.k === 'spring' ? 'sprout' : s.k === 'autumn' ? 'leaf' : 'sun', T('The decade and season you are in. End a turn and fires spread.'),
-      S.winter ? T('Winter') : s.name, s.turns > 1 && !S.winter ? `${S.practice ? '' : span() + ' · '}${Math.min(S.turn, s.turns)}/${s.turns}` : S.practice ? '' : span(), track, 7),
-    chip('energy', 'energy', 'coin', T('Budget for playing cards: you get {n} fresh every turn and unspent budget is lost. For 1 budget you can also swap a card for another one.', { n: eMax }), T('Budget'), `${S.energy}/${eMax}`, Array.from({ length: Math.max(eMax, S.energy) }, (_, i) => `<i class="${i < S.energy ? 'on' : ''}"></i>`).join(''), 9),
-    S.evac ? chip('blk', 'energy', 'house', T('Evacuation plan: fire reaching a community does no damage this turn.'), T('Evacuation plan'), '', '', 2) : '',
-    chip('hp' + (hp <= 30 ? ' warn' : ''), 'hp', 'house', T('Community health: fire in homes, heavy smoke and lost crews lower it. Scored at the end of every decade.'), T('Community'), hp, fill(hp), 2),
-    chip('eco', 'eco', 'tree', T('Ecosystem health: best with about 25% young, 35% middle-aged and 40% old forest. Now: {y} young, {m} middle-aged and {o} old tiles. Changes most in winter, when burned land regrows.', { y: eco.young, m: eco.mid, o: eco.old }), T('Ecosystem'), ecoNow + ecoMove(eco.score), fill(ecoNow), 3),
-    S.practice ? '' : chip('clim', 'clim', 'heat', T('Climate: the carbon your land keeps. Burning peat and crown fires cost the most. Regrowth earns most of it back over the decades.'), T('Climate'), clim, fill(clim), 4)
-  ].join('') + (S.goal && !S.practice && !document.body.classList.contains('land') ? goalChip() : '') + (PH && w && !S.winter ? weatherChip(w, s) : '');
+    chip('season', 'season', S.winter ? 'snow' : bossAt(now) ? 'skull' : s.k === 'spring' ? 'sprout' : s.k === 'autumn' ? 'leaf' : 'sun', S.practice ? T('This is a practice round. Nothing you do here counts.') : T('Round {n} of {m}. Each round is one fire year. The nine years after it pass by as a timelapse.', { n: S.year, m: ROUNDS }),
+      `${when} · ${S.winter ? T('Winter') : s.name}`, S.practice ? '' : `${S.year}/${ROUNDS}`, track, 7),
+    PH ? chip('energy', 'energy', 'coin', tipE, T('Budget'), `${S.energy}/${eMax}`, coins, 9) : '',
+    S.evac ? chip('blk', 'evac', 'house', T('Evacuation plan: fire reaching a community does no damage this turn.'), T('Evacuation plan'), '', '', 2) : '',
+    `<span class="chip scores">${score('hp' + (hp <= 30 ? ' warn' : ''), 'house', T('Community'), hp, T('Community health: fire in homes, heavy smoke and lost crews lower it. Scored at the end of every decade.'), 2)}${score('eco', 'tree', T('Ecosystem'), ecoNow, T('Ecosystem health: best with about 25% young, 35% middle-aged and 40% old forest. Now: {y} young, {m} middle-aged and {o} old tiles. Changes most in winter, when burned land regrows.', { y: eco.young, m: eco.mid, o: eco.old }), 3)}${S.practice ? '' : score('clim', 'heat', T('Climate'), clim, T('Climate: the carbon your land keeps. Burning peat and crown fires cost the most. Regrowth earns most of it back over the decades.'), 4)}</span>`,
+    S.goal && !S.practice ? goalChip() : ''
+  ].join('') + (PH && w && !S.winter ? weatherChip(w, s) : '');
+  $('budget').hidden = PH || !!S.winter; $('budget').title = tipE; $('budget').innerHTML = `<span>${T('Budget')}</span><span class="coins">${coins}</span>`;
   if (w) {
-    const nx = S.next, gauge = n => `<div class="fwi">${FWI_C.map((c, i) => `<i style="--f:${c}" class="${i <= n ? 'lit' : ''}"></i>`).join('')}</div>`;
-    $('weather').innerHTML = `<div class="wxhead"><span>${T('Fire danger')}</span><b style="color:${FWI_C[w.fwi]}">${FWI_N[w.fwi]}</b></div>${gauge(w.fwi)}
-      <div class="wxrow"><div class="wxc">${ICON('heat')}<div>${w.temp}°C<small>${w.rh}% ${T('humidity')}</small></div></div>
-      <div class="wxc" title="${esc(T('Wind blows toward the {d} for the whole round. Embers jump 2 km downwind from intense fires, up to 3 km from crown fires.', { d: DIRN[w.windTo] }))}"><span class="compass"><i style="transform:rotate(${DIRA[w.windTo]}deg)"></i></span><div>${T(['calm', 'light', 'strong', 'gale'][w.ws])}<small>${T('Wind')} → ${DIRN[w.windTo]}</small></div></div></div>
-      ${(has('forecaster') || perk('intel', 1)) && nx ? `<div class="wxnote">${T('Tomorrow')}: <b style="color:${FWI_C[nx.fwi]}">${FWI_N[nx.fwi]}</b>, ${T('wind')} ${ARROW[nx.windTo]}</div>` : ''}`;
-  }
-  if (S.winter) $('weather').innerHTML = `<h3>${T('Winter')}</h3><div class="wxnote">${T('Snow puts out most fires. Then ten years pass: forests age, fuel builds up, and burned land turns green again.')}</div>${smoulders().length ? `<div class="outlook"><ul><li>${ICON('smoulder')}<b>${smoulders().length}</b><span>${T('Fires under the snow')}</span></li></ul></div>` : ''}`;
-  if (w && s.plan) {
-    const pv = S.preview && S.preview.w, nm = S.preview ? S.preview.m.length : 0;
-    $('weather').innerHTML = `<h3>${ICON('sprout')} ${T('Spring planning')}</h3><div class="wxnote">${S.year <= 2 ? T('No fires start while you plan. Use this calm, wet weather for prescribed burns, fuel breaks, lookouts and FireSmart work, and get crews and patrols in place.') : T('No fires start while you plan.')}</div>${S.year === 1 && !S.practice ? `<div class="mute" style="margin-top:4px">${T('First decade: every summer turn you get a Water Bomber on loan, ready to use that same turn.')}</div>` : ''}
-      ${pv ? `<div style="margin-top:6px">${T('<b>Forecast for the first fire-season turn:</b> danger {f}, wind toward the {d}.', { f: `<b style="color:${FWI_C[pv.fwi]}">${FWI_N[pv.fwi]}</b>`, d: `<b style="color:var(--ember)">${DIRN[pv.windTo]}</b> ${ARROW[pv.windTo]}` })} ${S.year === 1 ? T('Ignition markers appear on the map when summer starts. Nothing can start a fire before you end that first summer turn.') : ''}</div>` : ''}`;
-  }
-  if (w && !S.practice && !S.winter) {
-    const sb = seasonsToBoss();
-    if (!S.boss && sb > 0) $('weather').insertAdjacentHTML('beforeend', `<div class="bosswarn ${sb <= 1 ? 'soon' : ''}">${ICON('skull')}<span>${sb === 1 ? T('Next season is a boss: {b}', { b: bossName(nextBoss()) }) : T('Next boss: {b} in {n} seasons.', { b: bossName(nextBoss()), n: sb })}</span></div>`);
-  }
-  if (w && !S.winter) {   // "when you end the turn": everything the map shows, as one short list
-    const L = [], plan = s.plan, row = (icon, n, short, full) => L.push(`<li title="${esc(full)}">${ICON(icon)}<b>${n}</b><span>${T(short)}</span></li>`), wide = (cls, icon, html) => L.push(`<li class="wide ${cls}">${ICON(icon)}<span>${html}</span></li>`);
-    if (!plan) {
-      const fc = spreadForecast().length, sp = spotForecast().length, cr = crownForecast().length, py = pyroOutlook().length;
-      { const hs = homesAtRisk(), mx = Math.ceil(hs.reduce((a, o) => a + HOME_HIT * (has('smartco') ? .6 : 1) * Math.pow(.85, S.council || 0) / (o.t.prot ? 2 : 1), 0) / (S.practice || pw('eplan') ? 2 : 1));   // who is in danger comes first
-        wide(hs.length ? 'homes bad' : 'homes calm', 'house', hs.length ? `<b>${T(hs.length === 1 ? '1 home at risk next turn' : '{n} homes at risk next turn', { n: hs.length })}</b>${S.evac ? T('Evacuation plan: no damage this turn.') : T(hs.length === 1 ? 'If it burns: −{n} community health.' : 'If they all burn: −{n} community health.', { n: mx })}` : T('No homes at risk next turn')); }
-      row('camp', S.markers.length, 'places where a fire may start', T('New fires may start at {n} marker(s).', { n: S.markers.length }));
-      if (fc) row('spread', fc, 'tiles fire may spread to', T('Fire will likely spread to {n} tile(s) (orange dashed outline).', { n: fc }));
-      if (sp) row('ember', sp, 'tiles embers may reach', T('Embers may jump to {n} tile(s) downwind (glowing arcs).', { n: sp }));
-      if (cr) row('crown', cr, 'fires becoming a crown fire', T('{n} fire(s) will flare into crown fire (red arrow).', { n: cr }));
-      if (py >= PYRO_AT && pyroReady(pyroOutlook())) wide('bad', 'storm', T('PyroCb warning: {n} touching crown fires with intense fire around them will build a thunderstorm (3 lightning strikes and wild wind).', { n: py }));
-      else if (py >= PYRO_AT) wide('', 'storm', T('PyroCb watch: {n} crown fires touch. If 2 more intense fires burn right around them, they build their own thunderstorm.', { n: py }));
+    const nx = S.next, plan = s.plan, pv = plan ? S.preview && S.preview.w : w, L = [], M = [], sb = S.practice || S.winter ? 99 : seasonsToBoss(), more = !!prefs.more;
+    const gauge = n => `<div class="fwi">${FWI_C.map((c, i) => `<i style="--f:${c}" class="${i <= n ? 'lit' : ''}"></i>`).join('')}</div>`;
+    const row = (icon, n, short, full) => M.push(`<li title="${esc(full)}">${ICON(icon)}<b>${n}</b><span>${T(short)}</span></li>`), wide = (cls, icon, html, to = L) => to.push(`<li class="wide ${cls}">${ICON(icon)}<span>${html}</span></li>`);
+    let head = '';
+    if (S.winter) head = `<h3>${T('Winter')}</h3><div class="wxnote">${T('Snow puts out most fires. The review of this decade comes next.')}</div>`;
+    else {
+      const wind = v => `<span class="wind" title="${esc(T('Wind blows toward the {d} for the whole round. Embers jump 2 km downwind from intense fires, up to 3 km from crown fires.', { d: DIRN[v.windTo] }))}"><span class="compass"><i style="transform:rotate(${DIRA[v.windTo]}deg)"></i></span>${T(['calm', 'light', 'strong', 'gale'][v.ws])}</span>`;
+      if (pv) head = `<div class="wxhead"><span>${T(plan ? 'Fire danger in early summer' : 'Fire danger')}</span></div><div class="wxmain"><b style="color:${FWI_C[pv.fwi]}">${FWI_N[pv.fwi]}</b>${wind(pv)}</div>${gauge(pv.fwi)}`;
+      else head = `<h3>${ICON('sprout')} ${T('Spring planning')}</h3>`;
     }
-    const cp = crewPlan().length; if (cp) row('crew', cp, 'crews moving toward fire', T('{n} stationed crew(s) will march toward fire (yellow footsteps).', { n: cp }));
-    if (S.bossPlan) wide('bad', 'skull', T('Next season: {b}. It strikes first on the red tiles with the skull.', { b: `<b>${esc(bossName(S.bossPlan.boss))}</b>` }));
-    if (L.length) $('weather').insertAdjacentHTML('beforeend', `<div class="outlook"><h4>${T(plan ? 'When spring ends' : 'When you end the turn')}</h4><ul>${L.join('')}</ul></div>`);
-    if (S.grid.some(t => t.fire > 0)) $('weather').insertAdjacentHTML('beforeend', `<div class="firelv" title="${esc(T('Crown fires are cut 1 less by every card and crew.'))}">${[1, 2, 3].map(n => `<span><span class="fl fl${n}">${n}</span>${T(FIRE_LV[n])}</span>`).join('')}</div>`);
+    if (!S.winter) {
+      const woke = plan ? S.grid.filter(t => t.fire > 0).length : 0;
+      if (woke) wide('bad', 'smoulder', T(woke === 1 ? '<b>1 zombie fire</b> came up. Put it out before summer.' : '<b>{n} zombie fires</b> came up. Put them out before summer.', { n: woke }));
+      if (plan) M.push(`<li class="wide"><span></span><span class="mute">${T('No fires start while you plan. Use this calm, wet weather for prescribed burns, fuel breaks, lookouts and FireSmart work, and get crews and patrols in place.')}</span></li>`);
+      if (!plan) {
+        const fc = spreadForecast().length, sp = spotForecast().length, cr = crownForecast().length, po = pyroOutlook(), py = po.length;
+        { const hs = homesAtRisk(), mx = Math.ceil(hs.reduce((a, o) => a + HOME_HIT * (has('smartco') ? .6 : 1) * Math.pow(.85, S.council || 0) / (o.t.prot ? 2 : 1), 0) / (S.practice || pw('eplan') ? 2 : 1));   // who is in danger comes first
+          wide(hs.length ? 'homes bad' : 'homes calm', 'house', hs.length ? `<b>${T(hs.length === 1 ? '1 home at risk next turn' : '{n} homes at risk next turn', { n: hs.length })}</b>${S.evac ? T('Evacuation plan: no damage this turn.') : T(hs.length === 1 ? 'If it burns: −{n} community health.' : 'If they all burn: −{n} community health.', { n: mx })}` : T('No homes at risk next turn')); }
+        if (py >= PYRO_AT && pyroReady(po)) wide('bad', 'storm', T('PyroCb warning: this big crown fire will build its own thunderstorm.'));
+        else if (py >= PYRO_AT) wide('', 'storm', T('PyroCb watch: {n} crown fires touch. If 2 more intense fires burn right around them, they build their own thunderstorm.', { n: py }), M);
+        row('camp', S.markers.length, 'places where a fire may start', T('New fires may start at {n} marker(s).', { n: S.markers.length }));
+        if (fc) row('spread', fc, 'tiles fire may spread to', T('Fire will likely spread to {n} tile(s) (orange dashed outline).', { n: fc }));
+        if (sp) row('ember', sp, 'tiles embers may reach', T('Embers may jump to {n} tile(s) downwind (glowing arcs).', { n: sp }));
+        if (cr) row('crown', cr, 'fires becoming a crown fire', T('{n} fire(s) will flare into crown fire (red arrow).', { n: cr }));
+      }
+      const cp = crewPlan().length; if (cp) row('crew', cp, 'crews moving toward fire', T('{n} stationed crew(s) will march toward fire (yellow footsteps).', { n: cp }));
+      if (S.bossPlan) wide('bad', 'skull', T('Next season: {b}It strikes first on the red tiles with the skull.', { b: `<b>${esc(bossName(S.bossPlan.boss))}</b>` }));
+      else if (!S.boss && sb > 0 && sb < 9) wide('', 'skull', sb === 1 ? T('Next season is a boss: {b}', { b: bossName(nextBoss()) }) : T('Next boss: {b} in {n} seasons.', { b: bossName(nextBoss()), n: sb }), sb === 1 ? L : M);
+      M.push(`<li class="wide">${ICON('heat')}<span>${T('{t} °C, {h}% humidity', { t: w.temp, h: w.rh })}${(has('forecaster') || perk('intel', 1)) && nx ? `. ${T('Tomorrow')}: <b style="color:${FWI_C[nx.fwi]}">${FWI_N[nx.fwi]}</b>, ${T('wind')} ${ARROW[nx.windTo]}` : ''}</span></li>`);
+      if (S.grid.some(t => t.fire > 0)) M.push(`<li class="wide"><span></span><span class="firelv" title="${esc(T('Crown fires are cut 1 less by every card and crew.'))}">${[1, 2, 3].map(n => `<span><span class="fl fl${n}">${n}</span>${T(FIRE_LV[n])}</span>`).join('')}</span></li>`);
+    }
+    $('weather').innerHTML = head + (L.length ? `<div class="outlook"><ul>${L.join('')}</ul></div>` : '') + (M.length ? `<button class="morebtn" data-more aria-expanded="${more}">${T(more ? 'Fewer details' : 'More details')}</button>${more ? `<div class="outlook"><ul>${M.join('')}</ul></div>` : ''}` : '');
   }
-  for (const [id, html] of [['goalBox', goalBox()], ['stratBox', stratBox()], ['forestBox', forestBox()]]) { const e = $(id); e.hidden = !html || TUT.active; if (e.dataset.h !== html) { e.innerHTML = html; e.dataset.h = html; } }
+  for (const [id, html] of [['goalBox', goalBox()], ['stratBox', stratBox()], ['forestBox', forestBox()]]) { const e = $(id); e.dataset.empty = !html || TUT.active ? 1 : ''; if (e.dataset.h !== html) { e.innerHTML = html; e.dataset.h = html; } }
   const bb = $('bossBox');
   if (S.boss) { bb.hidden = false; bb.innerHTML = `<h3>${ICON('skull')} ${T('Boss')}: ${bossName(S.boss)}</h3><div class="mute" style="color:#f0c0c0">${BOSSES[S.boss].text}${tierText()}</div><div class="mute">${T('Turns left: {n}.', { n: s.turns - S.turn + 1 })}</div>`; }
   else bb.hidden = true;
   $('allies').innerHTML = S.allies.length ? S.allies.map(a => `<div class="ally" title="${esc(ALLIES[a].role)}: ${esc(ALLIES[a].text)} ${T('Price')}: ${esc(ALLIES[a].price)}"><canvas data-portrait="${a}"></canvas><div><b>${esc(ALLIES[a].name)}</b><div class="allytext">${esc(firstLine(ALLIES[a].text))}</div><div class="allytext price">${esc(ALLIES[a].price)}</div></div></div>`).join('') : `<span class="mute">${T('Experts offer to join in decades 1, 3, 5 and 7. Each one asks only once.')}</span>`;
   $('allies').querySelectorAll('canvas[data-portrait]').forEach(drawPortrait);
   const plans = Object.entries(S.pw || {}).filter(([, n]) => n > 0);
-  $('plansBox').hidden = !plans.length;
+  $('plansBox').dataset.empty = plans.length ? '' : 1; $('alliesBox').dataset.empty = S.practice ? 1 : '';
   $('plans').innerHTML = plans.map(([k, n]) => `<div title="${esc(CARDS[k].text)}"><b style="color:${CARDS[k].c}">${esc(CARDS[k].name)}</b>${n > 1 ? ' ×' + n : ''}<div class="mute">${esc(CARDS[k].text.replace(/^[^:：]{1,20}[:：] ?/, ''))}</div></div>`).join('');
   $('notes').innerHTML = S.notes.length ? S.notes.slice(0, 5).map(k => `<button data-note="${k}">${esc(NOTES[k][0])}</button>`).join('') : `<p class="mute">${T('Notes appear as you discover how fire works. Click one to see its explainer again.')}</p>`;
   { const n = S.newNotes || 0, b = $('codexBtn'); b.dataset.n = n > 9 ? '9+' : n || ''; b.title = n ? T('New field notes: {n}', { n }) : T('Field notes and references'); }
+  sideTabs();
   $('log').innerHTML = S.logs.slice(0, 10).map(l => `<div>${esc(l)}</div>`).join('');
   $('hand').innerHTML = S.hand.map(cardHTML).join(''); $('hand').style.setProperty('--n', Math.max(4, S.hand.length));
   $('hand').classList.toggle('many', S.hand.length > 4);
   { const h = $('hand'); h.classList.toggle('scrolls', PH && (h.scrollWidth > h.clientWidth + 4 || h.scrollHeight > h.clientHeight + 4)); }   // only a hand that does not fit scrolls; otherwise every swipe drags a card
   $('hand').querySelectorAll('canvas[data-g]').forEach(cv => CARDART.draw(cv, cv.dataset.g));
-  $('sheetPiles').innerHTML = $('piles').innerHTML = `<button class="linkbtn" data-deck title="${T('See which cards are left')}">${T('Draw')} ${S.draw.length}</button> · <button class="linkbtn" data-deck title="${T('See which cards are left')}">${T('Discard')} ${S.discard.length}</button>${S.played && S.played.length ? ` · ${T('Played')} ${S.played.length}` : ''} · ${T('Deck')} ${S.deck.length}`;
+  $('sheetPiles').innerHTML = $('piles').innerHTML = `<button class="linkbtn" data-deck title="${T('Draw')} ${S.draw.length} · ${T('Discard')} ${S.discard.length} · ${T('Played')} ${(S.played || []).length} · ${T('Deck')} ${S.deck.length}. ${T('See which cards are left')}">${ICON('cards')} ${T('{n} to draw', { n: S.draw.length })}</button>`;
   $('endBtn').disabled = !!S.modal || S.over || S.await;
   const canPlay = !S.winter && S.hand.some(playable), left = !S.winter && !S.practice && (canPlay || S.hand.length && canSwap()) ? S.energy : 0;
-  $('endBtn').innerHTML = `${T(S.winter ? S.year === ROUNDS ? 'Last review (E)' : 'Winter review (E)' : s.plan ? 'Start fire season (E)' : 'End turn (E)')}${left ? `<small>${T('{n} budget left', { n: left })}</small>` : ''}`;
+  $('endBtn').innerHTML = `${T(S.winter ? S.year === ROUNDS ? 'Last review (E)' : 'Winter review (E)' : s.plan ? 'Start fire season (E)' : 'End turn (E)')}${left && PH ? `<small>${T('{n} budget left', { n: left })}</small>` : ''}`;
   $('endBtn').classList.toggle('long', $('endBtn').firstChild.textContent.length > 20); $('endBtn').classList.toggle('ready', !canPlay && !S.winter && !$('endBtn').disabled);
   renderUndo(); renderConfirm(); renderSwap(); renderStep(canPlay); fitCards();
   renderWinter();
   TUT.apply(); if (PH) updateInsets();
   snapshot(); saveSoon();
+}
+// The other panels wait behind small buttons. One can be open at a time, and it stays open until you close it.
+const TABS = [['goalBox', 'flag', 'Goal'], ['forestBox', 'tree', 'Forest'], ['stratBox', 'plan', 'Skills'], ['plansBox', 'cards', 'Plans'], ['alliesBox', 'crew', 'Experts'], ['logBox', 'book', 'Log']];
+function sideTabs() {
+  const has = ([id]) => !$(id).dataset.empty, on = TUT.active || S.winter ? [] : TABS.filter(has), cur = on.some(o => o[0] === prefs.tab) ? prefs.tab : null;
+  $('sideTabs').hidden = !on.length;
+  $('sideTabs').innerHTML = on.map(([id, icon, name]) => `<button data-tab="${id}" class="${id === cur ? 'on' : ''}" aria-pressed="${id === cur}">${ICON(icon)}<span>${T(name)}</span></button>`).join('');
+  for (const [id] of TABS) $(id).hidden = id !== cur;
+}
+function setTab(id) { prefs.tab = prefs.tab === id ? null : id; store.set('prefs', prefs); render(); updateInsets(); }
+function tileLine(t) {   // one line about the tile under the pointer
+  const el = $('tileLine'), f = t && FT[t.type]; if (!t || PH) { el.dataset.on = ''; return; } el.dataset.on = 1;
+  const m = S.markers.find(m => m.x === t.x && m.y === t.y), bits = [`<b>${f.name}</b>`];
+  if (isForest(t) && t.type !== 'grass') bits.push(t.age ? T('about {n} years old', { n: t.age * 10 }) : T('burned recently'));
+  if (f.max) bits.push(`${T('fuel')} <i class="fu">${'▮'.repeat(Math.ceil(t.fuel))}<u>${'▮'.repeat(Math.max(0, 5 - Math.ceil(t.fuel)))}</u></i>`);
+  if (t.fire) bits.push(`<b style="color:${['', '#ffd23f', '#ff8a2a', '#ff4a3a'][t.fire]}">${T(FIRE_LV[t.fire])}</b>`);
+  if (m && !S.winter) bits.push(`<span style="color:var(--ember)">${T(m.kind === 'lightning' ? 'lightning: {p}% chance of fire' : m.kind === 'arson' ? 'arson: will burn unless a patrol is there' : 'careless with fire: {p}% chance', { p: Math.round(igniteChance(t, m.kind) * 100) })}</span>`);
+  if (t.wet > 0 && t.type === 'peat') bits.push(T('rewetted'));
+  if (S.winter && t.zombie) bits.push(`<span style="color:#ff8a2a">${T('fire under the snow')}</span>`);
+  if (t.riv) bits.push(T('on a river'));
+  if (t.crew && crewInDanger(t)) bits.push(`<b style="color:#ff6b6b">${T('crew in danger')}</b>`);
+  el.innerHTML = bits.join('<s>·</s>') + (S.year <= 1 ? `<s>·</s><span class="mute">${T('right-click for more')}</span>` : '');
 }
 function ecoMove(now) {   // where the score goes this winter if nothing else burns
   if (S.practice || S.winter || S.over || PH) return ''; const d = ecoForecast().score - now; return Math.abs(d) < 3 ? '' : `<small class="${d > 0 ? 'up' : 'down'}" title="${T('Where it is heading this winter')}">→${now + d}</small>`;
@@ -200,22 +227,23 @@ function playable(card) {   // is there anything this card can do with the budge
 // one line that says what to do now
 function renderStep(canPlay) {
   const el = $('step'), s = season(), fires = S.grid.some(t => t.fire > 0);
-  const txt = !prefs.steps || TUT.active || S.modal || S.over || S.winter || inMenu ? '' :
+  const txt = !prefs.steps || !ui.card && S.year > 2 || TUT.active || S.modal || S.over || S.winter || inMenu ? '' :
     ui.card ? (PH || ui.pending ? '' : !S.grid.some(t => validTarget(ui.card.k, t)) ? T(noTarget()) : T(ui.spots.length ? canSwap() ? 'Click a tile on the map. Gold stars mark good spots. Or press X to swap this card.' : 'Click a tile on the map. Gold stars mark good spots. Esc puts the card back.' : canSwap() ? 'Click an outlined tile on the map. Or press X to swap this card.' : 'Click an outlined tile on the map. Esc puts the card back.')) :
     !canPlay && S.hand.length && canSwap() ? T('Nothing left to play. You can still swap a card for {n} budget, or end the turn.', { n: swapCost() }) :
     !canPlay ? T(s.plan ? 'Nothing left to play. Start the fire season.' : 'Nothing left to play. End the turn.') :
+    s.plan && fires ? T('A zombie fire is awake. It only smoulders until summer, so put it out now.') :
     s.plan ? T('No fires can start in spring. Play cards to prepare, then start the fire season.') :
     fires ? T('Fires are burning. Play cards to stop them, then end the turn.') : T('New fires may start at the markers. Play cards to get ready, then end the turn.');
   el.dataset.on = txt ? 1 : ''; el.textContent = txt; el.hidden = !txt || !$('celeb').hidden || !$('hint').hidden || RENDER.busy();
 }
 // rules that do not fit on a card in the hand: first a slightly smaller font, then a fade (pointing at the card shows everything)
 function fitCards(root = '#hand') {
-  if (PH) return;
+  if (PH) { document.querySelectorAll(root + ' .card h4').forEach(h => { h.style.fontSize = ''; for (let z = 15; z >= 11 && h.scrollWidth > h.clientWidth; z--) h.style.fontSize = z + 'px'; }); return; }
   document.querySelectorAll(root + ' .card h4').forEach(h => { h.style.fontSize = ''; for (let z = 18; z >= 14 && h.scrollWidth > h.clientWidth; z -= 2) h.style.fontSize = z + 'px'; });
   if (root !== '#hand') return;
   document.querySelectorAll('#hand .card').forEach(c => {
     const p = c.querySelector('p'), z = document.documentElement.classList.contains('cjk') ? 14 : 16; c.classList.remove('clip'); p.style.fontSize = '';
-    if (p.scrollHeight > p.clientHeight + 1) p.style.fontSize = z + 'px';
+    for (let q = z + 2; q >= z && p.scrollHeight > p.clientHeight + 1; q--) p.style.fontSize = q + 'px';
     if (p.scrollHeight > p.clientHeight + 1) { c.classList.add('clip'); }
   });
 }
@@ -339,12 +367,13 @@ function showTip(t) {   // phones: what is on the tapped tile
 function hideTip() { if (!$('tip').hidden) { $('tip').hidden = true; ui.hover = null; panelRoom(); } }
 function tileDetails(t) { if (t && S && !S.modal && !S.over) { hideTip(); openModal({ kind: 'tile', x: t.x, y: t.y }); } }
 function inspect(t) {
-  if (!t) return;
+  tileLine(t); if (!t) return;
   const f = FT[t.type], m = S.markers.find(m => m.x === t.x && m.y === t.y);
   const fire = t.fire ? `<b style="color:${['', '#ffd23f', '#ff8a2a', '#ff4a3a'][t.fire]}">${T(FIRE_LV[t.fire])} (${t.fire})</b>` : T('none');
   $('insp').innerHTML = `<b>${f.name}</b>${isForest(t) && t.type !== 'grass' ? ', ' + (t.age ? T('about {n} years since fire', { n: t.age * 10 }) : T('burned in the last 10 years')) : ''}<br>${S.practice || t.type === 'water' ? '' : `<span class="zone">${T(remote(t) ? 'Remote forest: Suppress cards cost 1 more' : 'Protection zone')}</span><br>`}
     ${T('Fuel')} ${'▮'.repeat(Math.ceil(t.fuel))}${'▯'.repeat(Math.max(0, 5 - Math.ceil(t.fuel)))} · ${T('Fire')}: ${fire}<br>
     <span class="mute">${f.desc}${t.prot ? ' ' + T('FireSmart homes: rarely catches fire, and fire does half the damage.') : ''}${t.wet > 0 && t.type === 'peat' ? ' <b style="color:#8fc8ff">' + T('Rewetted: cannot burn for {n} more years.', { n: t.wet * 10 }) + '</b>' : ''}${S.winter && t.zombie ? ' <b style="color:#ff8a2a">' + T('A fire is smouldering under the snow here. It burns deeper into the ground all winter, so extra carbon is lost.') + '</b>' : ''}${t.wetS ? ' ' + T('Kept wet until winter.') : ''}${t.watch && t.fire ? ' ' + T('Left to burn under watch.') : ''}${t.retard ? ' ' + T('Covered in retardant.') : ''}${t.fuel0 && t.fuel < t.fuel0 * .7 ? ' ' + T('Partly burned: charred trees, less fuel.') : ''}${t.crew ? (crewInDanger(t) ? ' <b style="color:#ff6b6b">' + T('A ground crew is here and in danger: crown fire is close. Give them a way out: water, burned ground, or a lookout in view.') + '</b>' : ' ' + T('A ground crew is stationed here.')) : ''}${t.memorial ? ' ' + T('A cairn marks where a ground crew was lost.') : ''}${t.radioT ? ' ' + T('A radio tower stands here: crews within {n} tiles always get an escape warning.', { n: RADIO_R }) : ''}${t.tower ? ' ' + T('A fire lookout stands here: Suppress and Prevent cards within {n} tiles cost 1 less.', { n: t.tower }) : lookoutNear(t) ? ' ' + T('In view of a fire lookout: Suppress and Prevent cards here cost 1 less.') : ''}</span>
+    ${t.riv ? `<br><span class="mute">${T('On a river: a low fire cannot cross it. Embers from an intense or crown fire can.')}</span>` : ''}
     <br><span class="mute" style="font-size:.85em">${T('Right-click for details.')}</span>
     ${f.note ? `<br><button class="linkbtn" data-note="${f.note}">${T('Learn about {f}', { f: esc(lc(f.name)) })}</button>` : ''}
     ${m ? `<br><span style="color:var(--ember)">${T(m.kind === 'lightning' ? 'Lightning will strike here. Chance it sets the fuel alight: {p}%.' : m.kind === 'arson' ? 'Someone will light a fire here on purpose. Only a patrol can stop it.' : 'Someone will be careless with fire here. Chance it catches in the fuel: {p}%.', { p: Math.round(igniteChance(t, m.kind) * 100) })} ${m.kind === 'arson' ? '' : T('Less fuel (a prescribed burn, fuel break or young forest) lowers this chance.')}</span>` : ''}`;
@@ -365,6 +394,7 @@ function updateInsets() {
   }
   document.body.style.setProperty('--hdr', Math.max(60, Math.round($('hud').getBoundingClientRect().bottom + 8)) + 'px');   // six chips can take two rows: the panels start below them
   RENDER.settings.coach = RENDER.settings.room = 0;
+  document.documentElement.style.setProperty('--handh', (S && S.winter ? 20 : Math.max(20, Math.round(v.bottom - hb.top))) + 'px');
   RENDER.settings.inset = { l: 0, t: Math.max(0, h.bottom - v.top), r: a.width ? Math.max(0, v.right - a.left) : 0, b: S && S.winter ? 24 : Math.max(0, v.bottom - hb.top - 20) };   // no hand in winter, so the map gets its room
 }
 function relayout() { const was = PH; applyLayout(); if (!S) return; if (was !== PH) render(); updateInsets(); panelRoom(); }
@@ -429,7 +459,7 @@ function undoPlay() {
 }
 function renderUndo() {
   const b = $('undoBtn'), can = undo.list.length > 0;
-  b.hidden = TUT.active || !!S.winter; b.classList.toggle('off', !can); b.setAttribute('aria-disabled', !can);   // it can still be pressed, so a phone can show the reason too
+  b.hidden = TUT.active || !!S.winter || !can; b.classList.toggle('off', !can); b.setAttribute('aria-disabled', !can);   // it can still be pressed, so a phone can show the reason too
   b.title = can ? T('Take back the last card you played (U)') : undo.why ? T('You cannot undo this. {why}', { why: T(undo.why) }) : T('Nothing to undo yet.');
 }
 // ---------- swap ----------
@@ -443,7 +473,7 @@ function doSwap() {
 }
 function renderSwap() {
   const a = $('swapBtn'), b = $('swapBtn2'), ok = canSwap(), n = S ? swapCost() : 1, off = !ok || !ui.card, tip = T(ui.card ? 'Put this card on the discard pile and draw another one (X). Costs {n} budget.' : 'Pick a card first. Then you can trade it for another one for {n} budget (X).', { n });
-  a.hidden = b.hidden = TUT.active || !!S.winter || !!S.practice; if (!PH || !ui.card || ui.pending && ui.pending !== 'self') b.hidden = true;
+  b.hidden = TUT.active || !!S.winter || !!S.practice; a.hidden = b.hidden || !ui.card || !ok; if (!PH || !ui.card || ui.pending && ui.pending !== 'self') b.hidden = true;
   a.classList.toggle('off', off); a.setAttribute('aria-disabled', off); a.title = b.title = tip; b.disabled = !ok;
   a.innerHTML = b.innerHTML = `${T('Swap card')}${PH ? '' : ' (X)'}<i class="cc${n ? '' : ' free'}">${n}</i>`;
 }
@@ -471,10 +501,11 @@ function renderModal() {
     const diffs = Object.entries(DIFFS), lv = curLvl();
     el.innerHTML = `<div class="hero"><div class="langpick">${langPicker()}</div><h2>Boreal <em>Fire</em> Seasons</h2><p>${T('One hundred years of forest, fire and people. Which fires do you fight, and which do you monitor?')}</p></div>
       <div class="body"><div class="menu">
-        ${sv ? `<button class="pick cont" data-act="continue"><h4>▶ ${T('Continue your run')}</h4><p>${T('Decade {n} of {m}, {d} region. Starting a new run replaces it.', { n: sv.S.year, m: ROUNDS, d: T(DIFFS[sv.S.diff].name).toLowerCase() })}</p></button>` : ''}
+        ${sv ? `<button class="pick cont" data-act="continue"><h4>▶ ${T('Continue your run')}</h4><p>${T('Decade {n} of {m}, {d} region. Starting a new run replaces it.', { n: sv.S.year, m: sv.S.rounds || 10, d: T(DIFFS[sv.S.diff].name).toLowerCase() })}</p></button>` : ''}
         <button class="pick ${done || sv ? '' : 'rec'}" data-act="practice"><canvas data-portrait="ecolog"></canvas><h4>${T('Practice round')}</h4>${done || sv ? '' : `<span class="badge">${T('Start here')}</span>`}<p>${T('A short guided round for the basics: cards, fires and crews.')}</p></button>
         <div class="pick diffpick"><h4>${ICON('flame')}${T('New century')}</h4><p>${T('10 rounds of 10 years, from {a} to {b}. You always play to the end, and get one score for communities, ecosystem and climate together.', { a: START_YEAR, b: yearOf(ROUNDS + 1) })}</p>
           <div class="diffs three">${diffs.map(([k, d]) => `<button data-act="run" data-diff="${k}"${k === curDiff() ? ' class="cur"' : ''}><b>${T(d.name)}</b><span>${T('{w}×{h} km, {n} communities', { w: d.size[0], h: d.size[1], n: d.towns })}</span>${best[k + (lv ? ':' + lv : '')] ? `<span>${T('Best: {n}', { n: best[k + (lv ? ':' + lv : '')] })}</span>` : ''}</button>`).join('')}</div>${levelPicker(store.get('lvlOpen', 0), lv)}</div>
+        ${classCard(store.get('classCode', 0) || (store.set('classCode', newCode()), store.get('classCode')))}
         ${store.get('lvlOpen', 0) ? moreWays(store.get('daily', null)) : ''}
       </div>
       <div class="foot"><a href="wiki.html" target="_blank" rel="noopener">${T('Field notes wiki')}</a><a href="cards.html" target="_blank" rel="noopener">${T('All cards')}</a><details><summary>${T('Your progress')}</summary>${progressBox()}</details></div></div>`;
@@ -534,6 +565,7 @@ function renderModal() {
       <div class="set"><label class="toggle"><input type="checkbox" id="setSteps" ${prefs.steps ? 'checked' : ''}> ${T('Show a hint about what to do next')}</label>
       <label class="toggle"><span>${T('Show good spots for a card (gold stars)')}</span> <select id="setSpots">${[['auto', 'In the first 2 decades'], ['always', 'Always'], ['never', 'Never']].map(([k, n]) => `<option value="${k}" ${k === (prefs.spots || 'auto') ? 'selected' : ''}>${T(n)}</option>`).join('')}</select></label>
       <label class="toggle"><input type="checkbox" id="setExplain" ${prefs.explain ? 'checked' : ''}> ${T('Open one new field note per season by itself. The others wait in the book at the top.')}</label>
+      <label class="toggle"><input type="checkbox" id="setYears" ${prefs.years !== false ? 'checked' : ''}> ${T('Show the nine years between two rounds as a timelapse')}</label>
       <label class="toggle"><input type="checkbox" id="setCamera" ${prefs.camera ? 'checked' : ''}> ${T('Event camera: zoom in when something important happens')}</label>
       ${PH ? '' : `<label class="toggle"><input type="checkbox" id="setOverlay" ${prefs.overlay ? 'checked' : ''}> ${T('Full-screen map: panels and cards float over the map')}</label>`}</div>
       <div class="set sndset"><label class="toggle"><input type="checkbox" id="setSound" ${prefs.sound ? 'checked' : ''}> ${T('Sound effects')}</label><label class="toggle"><span>${T('Volume')}</span> <input type="range" id="setVol" min="0" max="1" step=".05" value="${prefs.vol}"></label>
@@ -547,7 +579,7 @@ function renderModal() {
       ${md.first ? '' : `<div class="choices"><button data-act="skip">${S.hp >= S.maxHp ? T('Skip: keep the deck small') : T('Skip: community health +{n}', { n: Math.min(SKIP_HEAL, S.maxHp - S.hp) })}</button></div>`}`;
     el.querySelectorAll('canvas[data-g]').forEach(cv => CARDART.draw(cv, cv.dataset.g));
   } else if (md.kind === 'ally') {
-    el.innerHTML = `<h2>${T('Three experts offer to join you')}</h2><p>${T('Choose one for the rest of the century. The other two will not ask again in this run, and every expert has a price.')} <span class="mute">${T('Offer {i} of {n}.', { i: ALLY_ROUNDS.indexOf(S.year) + 1, n: ALLY_ROUNDS.length })}</span></p>
+    el.innerHTML = `<h2>${T('Three experts offer to join you')}</h2><p>${T('Choose one for the rest of the run. The other two will not ask again in this run, and every expert has a price.')} <span class="mute">${T('Offer {i} of {n}.', { i: ALLY_ROUNDS.indexOf(S.year) + 1, n: ALLY_ROUNDS.length })}</span></p>
       <div class="choices">${md.opts.map(a => `<button class="pick person" data-ally="${a}"><canvas class="portrait" data-portrait="${a}"></canvas><h4>${esc(ALLIES[a].name)}</h4><div class="role">${esc(ALLIES[a].role)}</div><p>${cite(ALLIES[a].text).replace(/<a [^>]*>(.*?)<\/a>/g, '$1')}</p><p class="price"><b>${T('Price')}:</b> ${esc(ALLIES[a].price)}</p></button>`).join('')}</div>
       <div class="choices"><button data-ally="">${T('Turn all three down and pick a strong card instead')}</button></div>`;
     el.querySelectorAll('canvas[data-portrait]').forEach(drawPortrait);
@@ -565,10 +597,10 @@ function renderModal() {
     const opts = ['remove', ...(S.winterOpts || ['rest', 'train'])];
     el.innerHTML = `<div class="kick">${ICON('snow', 'lgx')}<h2>${T('Decade {n} of {m}: {y}', { n: S.year, m: ROUNDS, y: span() })}</h2></div>
       <div class="scorerow"><div class="big"><b>${h.score}</b><span>${T('this decade')}</span></div>${scoreBars(h, prev)}<div class="big run"><b>${run.total}</b><span>${T('score so far')}</span></div></div>
-      ${whyLines(h, prev)}${goalResult(h)}
+      ${whyLines(h, prev)}${goalResult(h)}${classBox(h.r)}
       <div class="stats">${stat(h.wild, T('km² wildfire'), '#ff6b4a')}${stat(h.far, T('of it remote'), '#ff9a6a')}${stat(h.peat, T('km² peat burned'), '#d8a070')}${stat(h.rx, T('km² planned burns'), '#f2a23a')}${stat(h.doused, T('fires caught early'), '#8fe0ff')}${stat(h.homes, T('home tiles hit'), '#ff6b6b')}</div>
       ${h.bonus ? `<p class="mute">${T('Your Forest Ecologist adds {n} to ecosystem health: a healthy amount of land burned.', { n: h.bonus })}</p>` : ''}
-      ${fin ? `<p>${T('The century is over. Watch how your forest and its communities changed, then see your final score.')}</p><div class="choices"><button data-act="close">${T('Back to the map')}</button><button class="primary" data-act="finish">${T('Watch the century')}</button></div>` : `
+      ${fin ? `<p>${T(classroom() ? 'The five decades are over. Watch how your forest and its communities changed, then see your final score.' : 'The century is over. Watch how your forest and its communities changed, then see your final score.')}</p><div class="choices"><button data-act="close">${T('Back to the map')}</button><button class="primary" data-act="finish">${T(classroom() ? 'Watch the five decades' : 'Watch the century')}</button></div>` : `
       <h3 style="margin-top:10px">${T('Pick one for the next decade')}</h3>
       <div class="choices">${opts.map(o => `<button class="pick" data-win="${o}"><h4>${ICON({ rest: 'heart', remove: 'axe', train: 'crew', grant: 'cards', council: 'house', fuel: 'flame' }[o])}${WIN[o][0]}</h4><p>${WIN[o][1]}</p></button>`).join('')}</div>
       <details><summary>${T('Burned area so far')}</summary>${histChart(S.hist)}</details>
@@ -580,16 +612,16 @@ function renderModal() {
     el.querySelectorAll('canvas[data-g]').forEach(cv => CARDART.draw(cv, cv.dataset.g));   // card pictures (the upgrade and remove menus showed empty frames)
   } else if (md.kind === 'over') {
     const s = runScore(), b = best[bestKey()] || 0, nxR = RANKS.slice().reverse().find(r => r[0] > s.total);
-    el.innerHTML = `<div class="final"><div class="big"><b>${s.total}</b><span>${T('out of 1000')}</span></div><div><h2>${T(rankOf(s.total))}</h2><p>${S.newBest ? T('Your best century in a {d} region so far.', { d: T(DIFFS[S.diff].name).toLowerCase() }) : T('Your best in a {d} region is {n}.', { d: T(DIFFS[S.diff].name).toLowerCase(), n: b })}</p>${nxR ? `<p class="mute">${T('{n} points to go for {r}.', { n: nxR[0] - s.total, r: T(nxR[1]) })}</p>` : ''}</div></div>
+    el.innerHTML = `<div class="final"><div class="big"><b>${s.total}</b><span>${T('out of 1000')}</span></div><div><h2>${T(rankOf(s.total))}</h2><p>${S.newBest ? T(classroom() ? 'Your best classroom run so far.' : 'Your best century in a {d} region so far.', { d: T(DIFFS[S.diff].name).toLowerCase() }) : T(classroom() ? 'Your best classroom run is {n}.' : 'Your best in a {d} region is {n}.', { d: T(DIFFS[S.diff].name).toLowerCase(), n: b })}</p>${nxR ? `<p class="mute">${T('{n} points to go for {r}.', { n: nxR[0] - s.total, r: T(nxR[1]) })}</p>` : ''}</div></div>
       ${S.opened ? `<p class="opened">${stars(1, 0)} ${T(S.opened === 1 ? 'You finished a century. Climate level 1 is open: {t}' : 'Climate level {n} is open: {t}', { n: S.opened, t: T(LEVELS[S.opened - 1][1]) })}</p>` : ''}
-      ${scoreSplit(s)}${scoreBars(s)}<p class="mute">${T('Each of the three is an average over 10 decades, and later decades count more. They are multiplied into one score, so the weakest counts most.')}</p>
+      ${scoreSplit(s)}${scoreBars(s)}<p class="mute">${T('Each of the three is an average over {n} decades, and later decades count more. They are multiplied into one score, so the weakest counts most.', { n: ROUNDS })}</p>
       <h3>${T('Your land, {a} and {b}', { a: START_YEAR, b: yearOf(ROUNDS + 1) })}</h3>${landCompare()}
       <h3>${T('What shaped your score')}</h3>${lessons()}
       ${scoreChart(S.hist)}
       <details><summary>${T('All decades in a table')}</summary>${decadeTable()}</details>
       ${S.allies.length ? `<p class="mute">${T('Your experts')}: ${S.allies.map(a => esc(ALLIES[a].name)).join(', ')}. ${T('Offered and passed on')}: ${S.passed.map(a => esc(ALLIES[a].name)).join(', ')}.</p>` : ''}
       ${codeLine()}
-      <div class="choices"><button data-act="film">${T('Watch the century again')}</button><button data-act="codex">${T('Review field notes')}</button><button data-act="menu">${T('Menu')}</button>${S.code != null ? `<button data-act="again">${T('Play this landscape again')}</button>` : ''}<button class="primary" data-act="run">${T('Play another century')}</button></div>`;
+      <div class="choices"><button data-act="film">${T('Watch the timelapse again')}</button><button data-act="codex">${T('Review field notes')}</button><button data-act="menu">${T('Menu')}</button>${S.code != null ? `<button data-act="again">${T('Play this landscape again')}</button>` : ''}<button class="primary" data-act="run">${T(classroom() ? 'Play again on new land' : 'Play another century')}</button></div>`;
     el.querySelectorAll('canvas[data-land]').forEach(cv => landMap(cv, +cv.dataset.land)); chartHover(el);
   } else if (md.kind === 'practiceDone') {
     el.innerHTML = `<h2>${T('Practice round complete')}</h2><p>${T('You know the basics. A real run lasts a century: <b>10 rounds of 10 years</b>, each with a calm spring, a fire season with a boss in late summer, and a winter in which the forest grows ten years older. A pale line marks the <b>protection zone</b> around the communities. Outside it, you choose which fires to monitor and which to fight.')}</p>
@@ -606,12 +638,14 @@ $('modal').addEventListener('click', e => {
   if (a === 'menu') { toMenu(); return; }
   if (b.dataset.goal) { setGoal(b.dataset.goal); closeModal(); return; }
   if (b.dataset.lvl) { store.set('lvl', +b.dataset.lvl); renderModal(); return; }
-  if (['run', 'daily', 'code', 'again'].includes(a)) {
+  if (['run', 'daily', 'code', 'again', 'class'].includes(a)) {
     const o = { diff: b.dataset.diff || (S.over ? S.diff : curDiff()), lvl: S.over ? S.lvl || 0 : curLvl() };
+    if (S.over && classroom() && a !== 'code') o.rounds = CLASS_ROUNDS;
+    if (a === 'class') { const c = readCode($('classCode').value); if (!c || !c.rounds) { toast(T('A class code looks like C12345. Check it and try again.')); $('classCode').focus(); return; } Object.assign(o, c); store.set('classCode', c.code); }
     if (a === 'daily') Object.assign(o, { diff: 'medium', lvl: 0, code: todayCode(), daily: 1 });
     if (a === 'again') Object.assign(o, { code: S.code, daily: S.daily });
     if (a === 'code') { const c = readCode($('codeInput').value); if (!c) { toast(T('A code looks like M12345. Check it and try again.')); $('codeInput').focus(); return; } Object.assign(o, c); }
-    if (a === 'run') store.set('diff', o.diff);
+    if (a === 'run' && !o.rounds) store.set('diff', o.diff);
     TUT.stop(); clearUndo(); inMenu = false; S.modal = null; noteQueue = []; pendingModal = null; celebs.length = 0; newRun(o); S.modal = null; phoneZoom(); $('overlay').classList.remove('on'); RENDER.invalidate();
     if (!store.get('howtoSeen', false)) { store.set('howtoSeen', true); openModal({ kind: 'howto', first: 1 }); } else render();
     return;
@@ -654,6 +688,7 @@ $('modal').addEventListener('change', e => {
   if (e.target.id === 'saveInput') { const f = e.target.files[0]; if (f) loadFile(f); return; }
   if (e.target.id === 'langSel') { try { sessionStorage.setItem('bfh-resume', JSON.stringify({ S, uid, inMenu })); } catch (err) { } inMenu = true; setLang(e.target.value); return; }
   if (e.target.id === 'setExplain' || e.target.id === 'explainToggle') { prefs.explain = e.target.checked; store.set('prefs', prefs); }
+  if (e.target.id === 'setYears') { prefs.years = e.target.checked; store.set('prefs', prefs); }
   if (e.target.id === 'setSteps') { prefs.steps = e.target.checked; store.set('prefs', prefs); }
   if (e.target.id === 'setSpots') { prefs.spots = e.target.value; store.set('prefs', prefs); }
   if (e.target.id === 'setCamera') { prefs.camera = e.target.checked; RENDER.settings.camera = prefs.camera; store.set('prefs', prefs); }
@@ -672,7 +707,7 @@ function nextPick() {   // is there another choice after this one?
   if (!bonusDue()) return false;
   openModal({ kind: 'card', opts: cardChoices(), bonus: 1 }); return true;
 }
-function endWinter() { S.winter = 0; if (zoomBack) { RENDER.user.z = zoomBack; zoomBack = 0; } closeModal(); nextYear(); RENDER.invalidate(); render(); }
+function endWinter() { S.winter = 0; if (zoomBack) { RENDER.user.z = zoomBack; zoomBack = 0; } closeModal(); nextYear(); RENDER.invalidate(); render(); if (yearsNext) { const f = yearsNext; yearsNext = null; if (prefs.years === false) f(); else { YEARS.start(() => { RENDER.invalidate(); updateInsets(); f(); render(); }); updateInsets(); } } }
 function startPractice() {
   clearUndo();
   noteQueue = []; pendingModal = null;
@@ -743,17 +778,18 @@ $('codexBtn').addEventListener('click', () => { if (S && !S.modal) openModal({ k
 $('setBtn').addEventListener('click', () => { if (S && (!S.modal || S.modal.kind === 'intro')) openModal({ kind: 'settings', back: S.modal }); });
 $('notes').addEventListener('click', e => { const b = e.target.closest('[data-note]'); if (b && !S.modal) openNote(b.dataset.note); });
 $('insp').addEventListener('click', e => { const b = e.target.closest('[data-note]'); if (b && !S.modal) openNote(b.dataset.note); });
-$('hud').addEventListener('click', e => { const c = e.target.closest('[data-how]'); if (c && c.dataset.how !== '' && S && !S.modal) openModal({ kind: 'howto', hl: +c.dataset.how }); });
+$('hud').addEventListener('click', e => { if (!PH && e.target.closest('.goalc') && S && !S.modal) { setTab('goalBox'); return; } const c = e.target.closest('[data-how]'); if (c && c.dataset.how !== '' && S && !S.modal) openModal({ kind: 'howto', hl: +c.dataset.how }); });
 for (const id of ['piles', 'sheetPiles']) $(id).addEventListener('click', e => { if (e.target.closest('[data-deck]') && S && !S.modal && !S.winter && !RENDER.busy()) openModal({ kind: 'deck' }); });
 $('howBtn').addEventListener('click', () => { if (S && !S.modal) openModal({ kind: 'howto' }); });
 function toggleFuel() { RENDER.settings.fuel = !RENDER.settings.fuel; $('fuelBtn').classList.toggle('on', RENDER.settings.fuel); }
 $('fuelBtn').addEventListener('click', toggleFuel);
 function togglePanels() { document.body.classList.toggle('hidepanels'); updateInsets(); }
-$('panBtn').addEventListener('click', togglePanels);
+$('sideTabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b && S && !S.modal) setTab(b.dataset.tab); });
+$('weather').addEventListener('click', e => { if (e.target.closest('[data-more]')) { prefs.more = !prefs.more; store.set('prefs', prefs); render(); } });
 $('infoBtn').addEventListener('click', () => toggleSheet());
 $('sheetClose').addEventListener('click', () => toggleSheet(false));
 function toggleSheet(on) { if (S && S.modal) return; hideTip(); document.body.classList.toggle('sheet', on); }
-$('hud').addEventListener('click', e => { const b = e.target.closest('[data-sheet]'); if (!b) return; if (PH) toggleSheet(); else $('goalBox').scrollIntoView({ block: 'nearest' }); });
+$('hud').addEventListener('click', e => { if (!PH && e.target.closest('.goalc') && S && !S.modal) { setTab('goalBox'); return; } const b = e.target.closest('[data-sheet]'); if (!b) return; if (PH) toggleSheet(); else $('goalBox').scrollIntoView({ block: 'nearest' }); });
 $('tipClose').addEventListener('click', hideTip);
 $('tipMore').addEventListener('click', () => tileDetails(ui.hover));
 $('tipText').addEventListener('click', e => { const b = e.target.closest('[data-note]'); if (b && !S.modal) openNote(b.dataset.note); });
@@ -800,19 +836,21 @@ view.addEventListener('pointermove', e => {
 view.addEventListener('pointerup', e => {
   const moved = drag && drag.moved; drag = null; liftFinger(e); if (moved) return;
   if (RENDER.busy()) { RENDER.skip(); return; }
+  if (YEARS.active) { YEARS.stop(); return; }
   if (!S || S.modal || FILM.active) return;
   const r = view.getBoundingClientRect(), t = RENDER.tileAtScreen(e.clientX - r.left, e.clientY - r.top);
   if (t) inspect(t);
   if (!ui.card) { const [wxp, wyp] = RENDER.toWorld(e.clientX - r.left, e.clientY - r.top); if (RENDER.poke(t, wxp, wyp)) { hideTip(); return; } if (t) showTip(t); else hideTip(); }
   if (t) clickTile(t);
 });
-view.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') ui.hover = null; });
+view.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { ui.hover = null; tileLine(null); } });
 const PANK = { w: 'u', arrowup: 'u', s: 'd', arrowdown: 'd', a: 'l', arrowleft: 'l', d: 'r', arrowright: 'r' };
 addEventListener('keyup', e => { const k = PANK[e.key.toLowerCase()]; if (k) RENDER.keys.delete(k); });
 addEventListener('blur', () => RENDER.keys.clear());
 view.addEventListener('wheel', e => { e.preventDefault(); const r = view.getBoundingClientRect(); const [x, y] = RENDER.toWorld(e.clientX - r.left, e.clientY - r.top); RENDER.zoomBy(e.deltaY < 0 ? 1.15 : 1 / 1.15, x, y); }, { passive: false });
 addEventListener('keydown', e => {
   if (!S) return;
+  if (YEARS.active) { if ([' ', 'Escape', 'Enter'].includes(e.key)) { e.preventDefault(); YEARS.stop(); } return; }
   if (FILM.active) { if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); FILM.toggle(); } if (e.key === 'Escape') FILM.stop(); return; }
   if (e.key === ' ' && RENDER.busy()) { e.preventDefault(); RENDER.skip(); return; }
   if ((e.key === 'f' || e.key === 'F') && RENDER.busy()) { RENDER.toggleFast(); return; }
@@ -856,7 +894,7 @@ const TUT = (() => {
     { focus: '#viewwrap', get text() { return T('Ground crews never go onto the flames: they set up camp <b>next to</b> a fire. You can use every tile <b>inside the yellow line</b>. Click a tile right beside the burning one: the gold star shows a good spot. When the turn ends, the crew marches onto the fire and cuts it.') }, wait: 'pending' },
     { focus: '#confirm', get text() { return T('The coloured area shows exactly what the card will hit. Press <b>Confirm</b> or Enter. (Clicking the same tile again also confirms.)') }, wait: 'play:crew' },
     { show: ['energy'], focus: '[data-tut=energy]', get text() { return T('That cost <b>1 budget</b> (the yellow number on each card). You get a fresh budget <b>every turn</b>, and whatever you do not spend is lost. So waiting is never free: deal with ignition risks before they become fires.') }, wait: 'next' },
-    { show: ['inspector'], focus: '[data-tut=inspector]', get text() { return T('Hover any tile to see it in the <b>Inspector</b>: forest type, how much fuel it holds, and how long since it last burned. The link there opens a short explainer about that forest type.') }, wait: 'next' },
+    { show: ['inspector'], focus: '[data-tut=inspector]', get text() { return PH ? T('Tap any tile: a line at the bottom tells you the forest type, its age and how much fuel it holds.') : T('Point at any tile: a line at the <b>bottom left</b> tells you the forest type, its age and how much fuel it holds. Right-click a tile to see everything about it.') }, wait: 'next', enter() { tileLine(S.grid.find(t => t.type === 'spruce')); } },
     { focus: '#viewwrap', get text() { return T('<b>Fuel load</b> is how much can burn on a tile: dead wood, needles, moss and small trees. Old, dense spruce and pine stands hold the most, young or recently burned forest the least. More fuel means fires start more easily, burn hotter and can become crown fires. Press <b>V</b> (or the ▦ button) to see the fuel load on the whole map; press V again to switch back.') }, wait: 'next' },
     { focus: '#hand', get text() { return T('Calm spring weather is perfect for a <b>Prescribed Burn</b>: a planned, controlled fire that removes fuel so future wildfires burn weaker. Select it.') }, wait: 'select:rx', enter() { S.weather.fwi = 1; ensureInHand('rx'); render(); } },
     { focus: '#viewwrap', get text() { return T('Hover an old, dense spruce or pine stand: the coloured area shows every tile that will burn. Click it, then confirm.') }, wait: 'play:rx' },
@@ -911,7 +949,7 @@ let lastUI = 0;
 function loop(now) {
   if (S) {
     RENDER.setUI(ui);
-    FILM.tick(now); RENDER.frame(now);
+    FILM.tick(now); YEARS.tick(now); RENDER.frame(now); if (YEARS.active) { requestAnimationFrame(loop); return; }
     // show queued modals only once cinematics are done
     if ($('winterBar').hidden === winterOpen()) renderWinter();
     showCeleb(now);
@@ -929,7 +967,7 @@ function loop(now) {
   }
   requestAnimationFrame(loop);
 }
-function snapshot() { try { window.claude?.hot?.snapshot?.(() => JSON.parse(JSON.stringify({ S: FILM.active ? { ...S, grid: FILM.real } : S, uid }))); } catch (e) { } }
+function snapshot() { try { window.claude?.hot?.snapshot?.(() => JSON.parse(JSON.stringify({ S: YEARS.active ? YEARS.saved() : FILM.active ? { ...S, grid: FILM.real } : S, uid }))); } catch (e) { } }
 function boot(data) {
   try { const r = sessionStorage.getItem('bfh-resume'); if (r) { sessionStorage.removeItem('bfh-resume'); const d = JSON.parse(r); if (d && d.S && d.S.grid) data = d; } } catch (e) { }
   if (data && data.S && data.S.grid) { S = data.S; inMenu = data.inMenu ?? !!(S.modal && S.modal.kind === 'intro'); uid = data.uid || 1e5; setMapSize(S.mapW || MAP_START[0], S.mapH || MAP_START[1]); upgradeSave(); if (S.filming) S.filming = 0; if (S.over && !S.modal) S.modal = { kind: 'over' }; if (S.modal) renderModal(); }
@@ -943,7 +981,7 @@ function saveSoon() { clearTimeout(saveT); if (S && !S.practice && !inMenu) save
 function saveNow() {
   clearTimeout(saveT); if (!S || S.practice || inMenu) return;
   if (S.over) { store.set('save', null); return; }
-  store.set('save', { v: SAVE_V, S, uid, pend: pendingModal, nq: noteQueue });
+  store.set('save', { v: SAVE_V, S: YEARS.active ? YEARS.saved() : S, uid, pend: pendingModal, nq: noteQueue });
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveNow(); });
 addEventListener('pagehide', saveNow);
@@ -975,7 +1013,7 @@ async function loadFile(f) {
   try { d = JSON.parse(await f.text(), (k, v) => typeof v === 'string' ? v.replace(/[<>"`]/g, '') : v); } catch (e) { }   // a file can come from anyone: no markup gets in
   if (!d || d.game !== 'boreal-fire-hexagons') { toast(T('This is not a saved game from this version.')); return; }
   inMenu = true;   // from here on the loaded progress counts, not the run on screen
-  store.set('best', Object.fromEntries(Object.keys(DIFFS).flatMap(k => [k, ...LEVELS.map((_, i) => k + ':' + (i + 1))]).filter(k => d.best && +d.best[k] > 0).map(k => [k, Math.min(1000, Math.floor(+d.best[k]))])));
+  store.set('best', Object.fromEntries(Object.keys(DIFFS).flatMap(k => [k, ...LEVELS.map((_, i) => k + ':' + (i + 1))]).concat('class').filter(k => d.best && +d.best[k] > 0).map(k => [k, Math.min(1000, Math.floor(+d.best[k]))])));
   store.set('lvlOpen', Math.max(0, Math.min(LEVELS.length, Math.floor(+d.lvlOpen || 0)))); store.set('daily', d.daily && +d.daily.code ? { code: +d.daily.code, score: +d.daily.score || 0 } : {});
   store.set('seen', Object.fromEntries(Object.keys(d.seen || {}).filter(k => NOTES[k]).map(k => [k, 1]))); store.set('tutDone', !!d.tutDone); store.set('howtoSeen', !!d.howtoSeen);
   store.set('save', goodSave(d.save)); best = store.get('best', {}); ever = store.get('seen', {});
@@ -983,5 +1021,5 @@ async function loadFile(f) {
 }
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
 document.querySelector('aside').addEventListener('click', e => { const b = e.target.closest('[data-strat],[data-goalpick]'); if (b && S && !S.modal && !S.over) openModal(b.dataset.strat ? { kind: 'strat', s: b.dataset.strat } : { kind: 'goal' }); });
-window.__bfs = { FILM, undoPlay, undo, togglePolicy, doubleCheck: () => pendingModal, get S() { return S; }, ui, openNote, selectCard, clickTile, confirmPlay, doEndTurn, TUT, RENDER, render, openModal, closeModal };
+window.__bfs = { FILM, YEARS, undoPlay, undo, togglePolicy, doubleCheck: () => pendingModal, get S() { return S; }, ui, openNote, selectCard, clickTile, confirmPlay, doEndTurn, TUT, RENDER, render, openModal, closeModal };
 }

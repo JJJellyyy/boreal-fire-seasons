@@ -57,7 +57,7 @@ const SCENE = (() => {
       for (let X = 0; X < W; X++) { const t = top(X), sl = Math.max(-1, Math.min(1, (top(X + 13) - top(X - 13)) / 9)); for (let y = Math.round(t); y < yL + 2; y++) {
         const dep = (y - t) / amp, g1 = noise2((X + (y - t) * .6) * freq * 9 + seed, y * .018), g2 = noise2((X - (y - t) * .6) * freq * 9 + seed + 20, y * .018), v = fbm(X * freq * 8, y * .05) * .3 + (g1 * (.5 + sl * .5) + g2 * (.5 - sl * .5)) * .7, d = (B4[(y & 3) * 4 + (X & 3)] / 16 - .5) * .12, lit = v - sl * .13 + d;
         let c = lit > .62 ? cols[2] : lit > .46 ? cols[1] : cols[0]; if (dep < snow * (.6 + v) && lit > .45) c = cols[3];
-        const hz = clamp01((y - base + amp * .5) / (amp * .8)) * .75; if (hz * 5 % 1 > (B4[(y & 3) * 4 + (X & 3)] + .5) / 16) c = mix(c, L.haze, Math.min(1, Math.ceil(hz * 5) / 5)); else c = mix(c, L.haze, Math.floor(hz * 5) / 5);
+        const hz = clamp01((y - base + amp * .5) / (amp * .8)) * .55; if (hz * 5 % 1 > (B4[(y & 3) * 4 + (X & 3)] + .5) / 16) c = mix(c, L.haze, Math.min(1, Math.ceil(hz * 5) / 5)); else c = mix(c, L.haze, Math.floor(hz * 5) / 5);
         P(x, X, y, 1, 1, c); } }
     };
     range(yL - 4, yL * .6, L.far, 3.3, .0145, L.aurora ? .5 : .16);
@@ -69,17 +69,29 @@ const SCENE = (() => {
       for (let X = Math.max(0, x0); X < Math.min(W, x1); X++) P(x, X, g(X), 1, yL + 1 - g(X) > 0 ? yL + 1 - g(X) : 2, pal[1]);
       for (let X = x0; X < x1; X += (h0 + e() * (h1 - h0)) * gap) { const hh = Math.round((h0 + e() * (h1 - h0)) * (.75 + .5 * noise2(X * .04, seed))), t = ART.spruce(hh, pal, Math.floor(X * 3 + seed)); x.drawImage(t, Math.round(X - t.width / 2), Math.round(g(X)) - hh + 2); }
     };
-    trees(yL - 9, 7 * u, 12 * u, .72, 21); trees(yL - 4, 10 * u, 18 * u, .5, 22);
+    trees(yL - 9, 7 * u, 12 * u, .58, 21); trees(yL - 4, 10 * u, 18 * u, .36, 22);
     // the cliff on the right with its waterfall
-    const cl = W * (H > W ? .62 : .7), ct = X => yL - yL * .4 * sm(clamp01((X - cl) / (W * .07))) - 5 * fbm(X * .06, 4) - (X > W * .88 ? (X - W * .88) * .25 : 0), fall = [Math.round(W * (H > W ? .8 : .815)), Math.round(9 * u)];
+    const cl = W * (H > W ? .62 : .7), ct0 = X => yL - yL * .4 * sm(clamp01((X - cl) / (W * .07))) - 5 * fbm(X * .06, 4) - (X > W * .88 ? (X - W * .88) * .25 : 0), fall = [Math.round(W * (H > W ? .8 : .815)), Math.round(10 * u)], mid = fall[0] + fall[1] / 2;
+    const notch = X => 1 - sm(clamp01((Math.abs(X - mid) - fall[1] * .5) / (fall[1] * .9))), ct = X => { const q = notch(X); return ct0(X) * (1 - q) + (ct0(mid) + 7 * u) * q; };   // the stream has cut a notch into the edge of the cliff
     for (let X = Math.floor(cl - 4); X < W; X++) for (let y = Math.round(ct(X)); y < yL + 3; y++) {
       const dep = y - ct(X), col = Math.floor(X / 5 + noise2(X * .2, y * .02) * 2.4), v = noise2(col * 1.7, y * .06) * .6 + fbm(X * .16, y * .05) * .5 + (B4[(y & 3) * 4 + (X & 3)] / 16 - .5) * .14;
       let c = L.cliff[v > .74 ? 3 : v > .56 ? 2 : v > .4 ? 1 : 0]; if (dep < 3 + 4 * noise2(X * .2, 8)) c = L.ground[dep < 1.5 ? 3 : 2]; else if (noise2(X * .13, y * .16) > .7) c = L.ground[noise2(X * .5, y * .5) > .5 ? 2 : 1];   // moss on the ledges
       P(x, X, y, 1, 1, c);
     }
-    { const e = srand(77), pal = L.tree.slice(); for (let X = cl + W * .05; X < W + 5; X += 4 + e() * 7) { if (Math.abs(X - fall[0]) < fall[1] + 3) continue; const hh = Math.round((13 + e() * 17) * u), t = ART.spruce(hh, pal, Math.floor(e() * 90)); x.drawImage(t, Math.round(X - t.width / 2), Math.round(ct(X)) - hh + 3); } }
-    const fy = Math.round(ct(fall[0]));
-    P(x, fall[0] - 2, fy, fall[1] + 4, yL - fy, L.cliff[0]); P(x, fall[0], fy, fall[1], yL - fy, mix(L.cliff[2], L.fall || L.glint, .7));
+    {   // the forest further back, where the stream comes from: it closes the gap in the trees above the fall
+      const e = srand(41), pal = L.tree.map((c, j) => mix(c, L.haze, j > 2 ? .2 : .3)); pal.mono = true;
+      for (let X = mid - fall[1] * 1.9; X < mid + fall[1] * 1.9; X += 3 + e() * 2.5) { const hh = Math.round((9 + e() * 8) * u), t = ART.spruce(hh, pal, Math.floor(e() * 90)), y = Math.round(Math.min(ct(X), ct(mid)) - 1); x.drawImage(t, Math.round(X - t.width / 2), y - hh + 3); }
+    }
+    { const e = srand(77), pal = L.tree.slice(); for (let X = cl + W * .05; X < W + 5; X += 4 + e() * 7) { if (Math.abs(X - mid) < fall[1] * .5 + 5 * u) continue; const hh = Math.round((13 + e() * 17) * u), t = ART.spruce(hh, pal, Math.floor(e() * 90)); x.drawImage(t, Math.round(X - t.width / 2), Math.round(ct(X)) - hh + 3); } }
+    const fy = Math.round(ct(mid)) - 1, lip = i => fy + Math.round(Math.pow((i + .5 - fall[1] / 2) / (fall[1] / 2), 2) * 2.4 * u);   // the water bends over the edge: highest in the middle
+    {
+      const wet = mix(L.cliff[2], L.fall || L.glint, .7), up = mix(L.water, L.fall || L.glint, .5), top = mix(L.water, L.fall || L.glint, .85);
+      for (let i = -3; i < fall[1] + 3; i++) P(x, fall[0] + i, lip(Math.max(0, Math.min(fall[1] - 1, i))) + 1, 1, yL - fy, L.cliff[0]);   // wet, dark rock on both sides
+      for (let i = 0; i < fall[1]; i++) P(x, fall[0] + i, lip(i), 1, yL - lip(i), wet);
+      for (let r = 0; r < 4 * u; r++) { const hw = fall[1] * .5 * (1 - r / (6 * u)); P(x, mid - hw + Math.sin(r * .9) * 1.2, fy - r, hw * 2, 1, r % 2 ? up : top); }   // the stream coming toward the edge
+      const e = srand(93), stone = (X, y, w) => { w = Math.max(3, Math.round(w)); const h = Math.max(2, Math.round(w * .62)); for (let a = 0; a < w; a++) { const hh = Math.round(h * Math.sqrt(1 - Math.pow((a + .5) / w * 2 - 1, 2))); P(x, X - w / 2 + a, y - hh, 1, hh + 2, L.cliff[a < w * .55 ? 2 : 1]); P(x, X - w / 2 + a, y - hh, 1, 1, L.ground[e() < .6 ? 3 : 2]); if (hh > 2) P(x, X - w / 2 + a, y, 1, 2, L.cliff[0]); } };
+      for (const [q, dy, w] of [[-.78, 1, 6], [-.6, 3.5, 4], [.8, 1, 7], [.6, 4, 4], [-1.25, -1.5, 5], [1.3, -2, 5]]) stone(mid + q * fall[1], ct(mid) + dy * u, w * u);   // boulders on the shoulders hold the water in
+    }
     if (L.blaze) {   // the smoke of the burning shore towers up into a storm cloud of its own
       const c = ART.pyrocb(Math.round(yL * .98), 1), [d, dx] = mk(c.width, c.height); dx.drawImage(c, 0, 0); dx.globalCompositeOperation = 'source-atop'; dx.globalAlpha = .5; dx.fillStyle = '#4a1430'; dx.fillRect(0, 0, d.width, d.height);
       dx.globalAlpha = 1; dx.fillStyle = '#d8481c';   // lit from below, in dithered steps
@@ -119,7 +131,7 @@ const SCENE = (() => {
     trunk(W * .015, 25 * u * nar, .25, 3); trunk(W * .985, 30 * u * nar, -.3, 9); if (H < W) { trunk(W * .075, 9 * u, .1, 5); trunk(W * .925, 7 * u, -.1, 12); }
     [[0, -4, .3, 1, 2], [0, 15, .2, 1, 5], [W, -6, .34, -1, 7], [W, 14, .22, -1, 4], [0, 44, .1, 1, 8], [W, 50, .1, -1, 6], [W * .3, -9, .16, 1, 11], [W * .72, -9, .14, -1, 13]].forEach(([X, y, l, d, s]) => bough(X, y * u, W * l, d, s));
     { const e = srand(63); for (let X = -4; X < W + 4; X += 3 + e() * 4) { const edge = Math.pow(Math.abs(X / W - .5) * 2, 1.6), h = (6 + edge * 26) * (.6 + e() * .6) * u, lean = (e() - .5) * 9, tone = e(); for (let j = 0; j < h; j++) { const q = j / h, px = X + lean * q * q, py = H - j, w = Math.max(0, (1 - q) * 3.4); P(g, px - w, py + w * .4, w * 2 + 1, 1, tone < .24 && q > .4 ? mix(L.front, L.rim, .55) : tone < .5 && q > .5 ? mix(L.front, L.leaf[1], .55) : L.front); } } }   // ferns and grass at our feet
-    return { bs, b, near: near && near[0], f, yL, yS, fall: [fall[0], fy, fall[1]], cab: c0, u, L, bank };
+    return { bs, b, near: near && near[0], f, yL, yS, fall: [fall[0], fy, fall[1]], lip, cab: c0, u, L, bank };
   }
   function cabin(x, X, Y, L) {   // logs, a deep roof, one lamp in the window
     const lamp = L.k === 'summer' ? .55 : 1, sh = L.k === 'fire' ? .6 : L.k === 'winter' ? .38 : L.k === 'autumn' ? .16 : .06, q = c => mix(c, L.front, sh), snow = L.k === 'winter';
@@ -145,7 +157,11 @@ const SCENE = (() => {
     c.drawImage(M.b, 0, 0);
     // the waterfall: bright strands sliding down, mist where it lands
     const [fx, fy, fw] = fall, ice = L.k === 'winter', fg = L.fall || L.glint, wc = [mix(L.water, fg, .45), mix(L.water, fg, .72), fg];
-    for (let i = 0; i < fw; i++) for (let y = fy; y < yL; y += 2) { const v = noise2(i * 1.7 + 3, (y - (ice ? 0 : now / 26)) * .11); P(c, fx + i, y, 1, 2, wc[v > .6 ? 2 : v > .36 ? 1 : 0]); }
+    for (let i = 0; i < fw; i++) {
+      const y0 = M.lip(i), rim = i < 1 || i > fw - 2;
+      for (let y = y0; y < yL; y += 2) { const v = noise2(i * 1.7 + 3, (y - (ice ? 0 : now / 26)) * .11), top = (y - y0) / (4 * u); if (rim && v < .42 && y > y0 + 3) continue; P(c, fx + i, y, 1, 2, top < 1 ? mix(wc[1], fg, 1 - top) : wc[v > .6 ? 2 : v > .36 ? 1 : 0]); }   // bright where it bends over the edge
+    }
+    if (!ice) for (let i = 0; i < 5; i++) { const q = (now / 900 + i * .37) % 1; c.globalAlpha = 1 - q; P(c, fx + fw / 2 + (i - 2) * fw * .24, fy - 3 * u * (1 - q), 2, 1, fg); } c.globalAlpha = 1;   // ripples running toward the edge
     for (let i = 0; i < 5; i++) { const g = ART.glow(Math.round((13 + i * 3) * u), Math.round(5 * u), mix(L.haze, '#ffffff', .5)); c.globalAlpha = .4 + .14 * Math.sin(now / 900 + i); c.drawImage(g, Math.round(fx + fw / 2 - g.width / 2 + Math.sin(now / 1700 + i * 2) * 5), Math.round(yL - g.height / 2 - i)); }
     // glitter on the lake, thickest under the sun and the lamp
     const sx = L.sun ? L.sun[2] * W : W * .3;

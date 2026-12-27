@@ -7,6 +7,7 @@ Play it here: https://jjjellyyy.github.io/boreal-fire-seasons/
 - Runs entirely in the browser, on computers, tablets and phones. No install, no accounts, no tracking.
 - Your run is saved automatically in your own browser. Save it to a file to continue on another device.
 - Every landscape has a code. Anyone who enters it in the menu gets the same land, weather and card offers, so a class can compare scores.
+- The classroom mode is a shorter run of five rounds, with a question to discuss after every round.
 - In English for now. Other languages will follow once the rules stop changing. The previous version, in nine languages, is in this repository's history (commit `c0641f4`).
 - Every field note cites its sources; the full list is in the in-game Field notes panel and in `wiki.html`.
 

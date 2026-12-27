@@ -45,7 +45,7 @@ function stratBox() {
   }).join('')}`;
 }
 function stratModal(hl) {
-  return `<h2>${T('Your strategies')}</h2><p>${T('Every card you play gives its strategy 1 point, or 3 if it stays on the map for good. Goals give 2 points a star. At {a}, {b} and {c} points you gain something for the rest of the run. One century is enough to finish one or two strategies.', { a: LEVEL_AT[0], b: LEVEL_AT[1], c: LEVEL_AT[2] })}</p>
+  return `<h2>${T('Your strategies')}</h2><p>${T('Every card you play gives its strategy 1 point, or 3 if it stays on the map for good. Goals give 2 points a star. At {a}, {b} and {c} points you gain something for the rest of the run. One run is enough to finish one or two strategies.', { a: LEVEL_AT[0], b: LEVEL_AT[1], c: LEVEL_AT[2] })}</p>
     <div class="tracks">${STRAT_KEYS.map(s => { const l = trackLv(s); return `<section class="${s === hl ? 'hl' : ''}"><h4>${ICON(STRAT_ICON[s])}${T(STRATS[s].name)}</h4><small>${levelLine(s)}</small><ol>${PERKS[s].map(([n, t], i) => `<li class="${i < l ? 'on' : i === l ? 'next' : ''}"><b>${T(n)}</b>${T(t)}</li>`).join('')}</ol></section>`; }).join('')}</div>
     <div class="modalfoot"><span></span><button class="primary" data-act="close">${T('Close')}</button></div>`;
 }
@@ -81,9 +81,10 @@ function whyLines(h, prev) {
 function scoreSplit(s) {
   return `<div class="split"><span>${T('Land and people')} <b>${s.land}</b>/900</span><span>+</span><span>${T('Goals')} <b>${s.goals}</b>/100</span><span class="mute">${stars(Math.min(S.stars || 0, STARS_MAX), 0)} ${T('{n} stars', { n: S.stars || 0 })}</span></div>`;
 }
-// a code holds the region, the land and the climate level: M12345, or M12345-2 at level 2
-const codeText = () => `${{ easy: 'S', medium: 'M', hard: 'L' }[S.diff]}${S.code}${S.lvl ? '-' + S.lvl : ''}`;
+// a code holds the region, the land and the climate level: M12345, or M12345-2 at level 2. C12345 is a classroom run
+const codeText = () => classroom() ? 'C' + S.code : `${{ easy: 'S', medium: 'M', hard: 'L' }[S.diff]}${S.code}${S.lvl ? '-' + S.lvl : ''}`;
 function readCode(s) {
+  const c = s.trim().toUpperCase().match(/^C\s*(\d{1,8})$/); if (c && +c[1]) return classRun(+c[1]);
   const m = s.trim().toUpperCase().match(/^([SML])?\s*(\d{1,8})(?:-(\d))?$/); if (!m || !+m[2]) return null;
   return { diff: { S: 'easy', M: 'medium', L: 'hard' }[m[1] || 'M'], code: +m[2], lvl: Math.min(LEVELS.length, +(m[3] || 0)) };
 }
@@ -100,6 +101,25 @@ function levelPicker(open, cur) {   // climate levels: only once a first century
 }
 function moreWays(daily) {
   const t = todayCode(), d = daily && daily.code === t ? daily.score : 0;
-  return `<div class="pick more"><h4>${ICON('flag')}${T('Play the same landscape as others')}</h4><p>${T('Everyone who plays it gets the same land, weather and card offers, so you can compare scores with friends or a class.')}</p>
-    <div class="codes"><button data-act="daily">${T('Landscape of today')}${d ? `<small>${T('Your best: {n}', { n: d })}</small>` : ''}</button><label><span>${T('Code')}</span><input id="codeInput" maxlength="12" autocapitalize="characters" autocomplete="off" placeholder="M12345" aria-label="${T('Landscape code')}"></label><button data-act="code">${T('Play')}</button></div></div>`;
+  return `<details class="pick more classpick"><summary><h4>${ICON('flag')}${T('Play the same landscape as others')}</h4></summary><p>${T('Everyone who plays it gets the same land, weather and card offers, so you can compare scores with friends or a class.')}</p>
+    <div class="codes"><button data-act="daily">${T('Landscape of today')}${d ? `<small>${T('Your best: {n}', { n: d })}</small>` : ''}</button><label><span>${T('Code')}</span><input id="codeInput" maxlength="12" autocapitalize="characters" autocomplete="off" placeholder="M12345" aria-label="${T('Landscape code')}"></label><button data-act="code">${T('Play')}</button></div></details>`;
+}
+
+// ---- the classroom mode ----
+// Five rounds, a small region, and after every round one question to talk about. The whole class can type the same code.
+const classRun = code => ({ diff: 'easy', lvl: 0, code, rounds: CLASS_ROUNDS });
+const CLASS_Q = [
+  ['Which fires did you fight, and which did you leave? What did that cost, and what did it bring?', 'Crews and aircraft are limited, so fire agencies decide fire by fire. A remote fire that burns under watch makes room for young forest. A fire near homes is fought at once.', 'forest'],
+  ['Some fires survive the winter under the snow. Where on your map could that happen again, and what could you do about it?', 'Peat is partly decayed plant material. When it is dry, fire smoulders in it for months, even under snow. Wet peat hardly burns, so rewetting it helps.', 'zombie'],
+  ['Compare the young, middle-aged and old forest. What would happen if every fire were put out for fifty years?', 'Almost everything would grow old at the same time and fuel would pile up. The next fire is then harder to stop. A patchwork of ages slows fire down and gives a home to more species.', 'mosaic'],
+  ['Summers are getting hotter. What changed in the fires, and what did you change in your plan?', 'Hot, dry weather dries out the fuel, so fires start more easily, spread faster and climb into the crowns. Preparing in spring becomes worth more.', 'climate'],
+  ['Compare your three scores with another group on the same land. What would you tell the people who look after it after you?', 'There is no single best plan. Safe homes, a mixed forest and stored carbon pull in different directions, and the weakest of the three counts most.', 'carbon']
+];
+function classBox(r) {
+  const q = classroom() && CLASS_Q[r - 1]; if (!q) return '';
+  return `<div class="classq"><h4>${ICON('crew')}${T('Talk about it')}</h4><p>${T(q[0])}</p><details><summary>${T('What fire science says')}</summary><p>${T(q[1])}</p></details></div>`;
+}
+function classCard(code) {   // on the start menu
+  return `<details class="pick classpick"><summary><h4>${ICON('book')}${T('Classroom')}</h4><span>${T('5 rounds, with a question to discuss after each')}</span></summary><p>${T('5 rounds on a small map, from {a} to {b}, with a question to discuss after each round. Everyone who types the same code gets the same land and weather.', { a: START_YEAR, b: START_YEAR + CLASS_ROUNDS * 10 })}</p>
+    <div class="codes"><label><span>${T('Class code')}</span><input id="classCode" maxlength="9" value="C${code}" autocapitalize="characters" autocomplete="off" aria-label="${T('Class code')}"></label><button class="primary" data-act="class">${T('Start')}</button></div></details>`;
 }

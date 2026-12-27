@@ -20,11 +20,15 @@ const isForest = t => ['spruce', 'pine', 'aspen', 'peat', 'grass'].includes(t.ty
 // ---------- the century ----------
 // A run is always ROUNDS rounds. Each round is one fire period that stands for a decade; in its winter the forest grows 10 years older.
 // t.age counts decades, S.year counts rounds. Nothing ends a run early: every decade is scored, and the run ends after the last one.
-const ROUNDS = 10, START_YEAR = 2025, ZONE_R = 2;
+// The classroom mode has 5 rounds instead of 10 (S.rounds). The climate, the crowds and the levels move along twice as fast there.
+const START_YEAR = 2025, ZONE_R = 2, CLASS_ROUNDS = 5;
+const classroom = () => !!S && S.rounds === CLASS_ROUNDS, live = (name, f) => Object.defineProperty(globalThis, name, { get: f });
+live('ROUNDS', () => S && S.rounds || 10);
+const stage = () => classroom() ? 2 * S.year - 1 : S.year;   // how far the story is, counted in the 10 rounds of a full century
 const yearOf = r => START_YEAR + (r - 1) * 10;
 const span = (r = S.year) => yearOf(r) + '\u2013' + yearOf(r + 1);
-const climate = () => S.practice ? 0 : S.year >= (lvl(4) ? 6 : 8) ? 2 : S.year >= (lvl(4) ? 3 : 4) ? 1 : 0;   // the climate warms over the century: fire danger +1 from decade 4, +2 from decade 8
-const dryness = () => S.practice ? 1 : (1 + .04 * Math.max(0, S.year - 3)) * (lvl(1) ? 1.1 : 1);        // and fire spreads a little more easily every decade from decade 4
+const climate = () => S.practice ? 0 : stage() >= (lvl(4) ? 6 : 8) ? 2 : stage() >= (lvl(4) ? 3 : 4) ? 1 : 0;   // the climate warms over the century: fire danger +1 from decade 4, +2 from decade 8
+const dryness = () => S.practice ? 1 : (1 + .04 * Math.max(0, stage() - 3)) * (lvl(1) ? 1.1 : 1);        // and fire spreads a little more easily every decade from decade 4
 const hotStart = () => false;
 const cheb = (a, b) => { const q = hexQ(a.x, a.y) - hexQ(b.x, b.y), r = a.y - b.y; return Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r)); };   // distance in steps between two hexagons
 // Fire physics on hexagons. SPREAD_K makes up for having 6 neighbours instead of 8, so a fire grows about as fast as on the square map.
@@ -79,7 +83,56 @@ function genMap(opts = {}) {
     placed++;
   }
   for (const t of g) { t.age = Math.max(0, t.age); t.fuel = fuelFor(t); }
+  if (!S.practice) genRivers();
 }
+// ---------- rivers ----------
+// A river runs along the edges between tiles, never over a tile. t.riv has one bit per side d with a river, on both tiles of that side.
+// S.rivers keeps every river as a list of corners [kx, ky] for the drawing: kx in half tile widths, ky in sixths of a tile height.
+const CORNER = [[1, -1], [2, 1], [2, 5], [1, 7], [0, 5], [0, 1]], SIDE_C = d => [CORNER[d], CORNER[(d + 1) % 6]];   // side d runs from corner d to the next one, clockwise from the top
+const riverAt = (t, d) => !!((t.riv || 0) >> d & 1);
+function genRivers() {
+  S.rivers = []; const key = (t, c) => (2 * t.x + (t.y & 1) + c[0]) + ',' + (6 * t.y + c[1]), V = new Map(), rim = new Map();
+  const vert = k => { if (!V.has(k)) V.set(k, []); return V.get(k); };
+  for (const t of S.grid) {
+    if (t.type === 'water') { CORNER.forEach(c => { const k = key(t, c); if (!rim.has(k)) rim.set(k, t); }); continue; }
+    for (let d = 0; d < 3; d++) {
+      const n = nbrAt(t, d); if (!n || n.type === 'water' || (t.type === 'town' && n.type === 'town')) continue;
+      const [a, b] = SIDE_C(d).map(c => key(t, c)), cost = 1 + rnd() * 2.2 + (t.type === 'town' || n.type === 'town' ? 1.2 : 0) + (t.type === 'peat' || n.type === 'peat' ? -.5 : 0);
+      vert(a).push([b, cost, t, d]); vert(b).push([a, cost, t, d]);
+    }
+  }
+  // the lakes, largest first
+  const lakes = [], seen = new Set();
+  for (const t of S.grid) if (t.type === 'water' && !seen.has(t)) { const L = [t]; seen.add(t); for (const o of L) for (const n of nbrs(o)) if (n.type === 'water' && !seen.has(n)) { seen.add(n); L.push(n); } lakes.push(L); }
+  lakes.sort((a, b) => b.length - a.length); if (!lakes.length) return;
+  const shore = L => L.flatMap(t => CORNER.map(c => key(t, c))).filter(k => V.has(k));
+  const path = (from, goal) => {   // the cheapest way along the edges
+    const D = new Map(from.map(k => [k, 0])), prev = new Map(), open = new Set(from);
+    while (open.size) {
+      let u = null; for (const k of open) if (u == null || D.get(k) < D.get(u)) u = k; open.delete(u);
+      if (goal(u, prev.has(u))) { const out = [u]; while (prev.has(out[0])) out.unshift(prev.get(out[0])[0]); return out; }
+      if (rim.has(u) && prev.has(u)) continue;   // a river that meets a lake ends there
+      for (const [v, c] of V.get(u)) { const nd = D.get(u) + c; if (nd < (D.get(v) ?? 1e9)) { D.set(v, nd); prev.set(v, [u]); open.add(v); } }
+    } return null;
+  };
+  const carve = P => {
+    if (!P || P.length < 3) return false; S.rivers.push(P.map(k => k.split(',').map(Number)));
+    for (let i = 1; i < P.length; i++) { const e = V.get(P[i - 1]).find(o => o[0] === P[i]); e[2].riv = (e[2].riv || 0) | 1 << e[3]; const n = nbrAt(e[2], e[3]); n.riv = (n.riv || 0) | 1 << (e[3] + 3) % 6; } return true;
+  };
+  const lakeOf = new Map(); lakes.forEach((L, i) => L.forEach(t => lakeOf.set(t, i)));
+  const joined = new Set([0]), most = W * H > 340 ? 4 : 3;
+  for (let i = 0; i < most && joined.size < lakes.length; i++) {   // from the lakes that already hang together to the nearest one that does not
+    const P = path(shore(lakes.filter((L, j) => joined.has(j)).flat()), k => rim.has(k) && !joined.has(lakeOf.get(rim.get(k)))); if (!P) break;
+    joined.add(lakeOf.get(rim.get(P[P.length - 1]))); carve(P);
+  }
+  // and one river leaves the map, on a side far from the largest lake
+  const c = lakes[0].reduce((a, t) => [a[0] + t.x / lakes[0].length, a[1] + t.y / lakes[0].length], [0, 0]), far = [[c[0] / W, ([x]) => x <= 1], [1 - c[0] / W, ([x]) => x >= 2 * W], [c[1] / H, ([, y]) => y <= 1], [1 - c[1] / H, ([, y]) => y >= 6 * H - 1]].sort((a, b) => b[0] - a[0])[rnd() < .7 ? 0 : 1][1];
+  const edge = k => far(k.split(',').map(Number)), src = shore(lakes[0]).filter(k => !edge(k));
+  if (src.length) carve(path(src, (k, moved) => moved && edge(k)));
+}
+// Fire at a river: a low fire stops at the water. Intense and crown fires throw burning embers across, with or across the wind, but less easily than they spread over land.
+const RIVER_JUMP = [0, 0, .3, .6];
+function riverK(b, d, w) { const a = Math.min((d - w.windTo + 6) % 6, (w.windTo - d + 6) % 6); return w.ws && a > 1 ? 0 : RIVER_JUMP[b.fire]; }
 
 const sizeK = () => Math.pow(W * H / (MAP_START[0] * MAP_START[1]), 0.6);
 
@@ -96,7 +149,7 @@ function genWeather(prev) {
 }
 function burnable(t) { return t.fire === 0 && flam(t) > 0 && t.fuel > 0; }
 function nearTown(t, d = 2) { return zoneMap()[t.y * W + t.x] <= d; }
-const crowd = () => S.practice ? 0 : CROWD.filter(y => S.year >= y).length;   // more people live and camp at the forest edge as the century goes on
+const crowd = () => S.practice ? 0 : CROWD.filter(y => stage() >= y).length;   // more people live and camp at the forest edge as the century goes on
 function genMarkers() {
   const s = season(), m = [];
   if (s.plan) { S.markers = []; return; }   // nothing ignites while you plan; the first summer turn is rolled now but its markers only show once summer starts
@@ -168,8 +221,8 @@ function spreadStep() {
   for (const b of burning) {
     for (let d = 0; d < 6; d++) {
       const n = nbrAt(b, d); if (!n || n.fire > 0 || !burnable(n)) continue;
-      const p = .11 * SPREAD_K * b.fire * flam(n) * Math.min(1, (n.fuel + 1) / 4) * DRY[w.fwi] * dryness() * windF(d, w);
-      if (rnd() < p) ignite(n, 1);
+      const p = .11 * SPREAD_K * b.fire * flam(n) * Math.min(1, (n.fuel + 1) / 4) * DRY[w.fwi] * dryness() * windF(d, w), river = riverAt(b, d);
+      if (rnd() < (river ? p * riverK(b, d, w) : p)) { ignite(n, 1); if (river) { S.events.push({ type: 'spot', x: n.x, y: n.y, from: [b.x, b.y], dist: 1, river: 1 }); note('spot'); S.ys.crossed = (S.ys.crossed || 0) + 1; log(T(b.fire === 3 ? 'A crown fire throws embers over the river and starts a new fire on the other side.' : 'An intense fire throws embers over the river and starts a new fire on the other side.')); } }
     }
     // spotting: embers jump downwind. Intense fires reach 2 tiles, crown fires 2-3 (3 in strong wind)
     const sp = b.fire === 3 ? .14 + .12 * w.ws : b.fire === 2 && w.ws >= 2 ? .05 + .03 * w.ws : 0;
@@ -194,7 +247,7 @@ function spreadForecast(min = .2) {
   const w = S.weather; if (!w || season().plan) return [];
   const p = new Map();
   for (const b of S.grid) if (b.fire > 0) for (let d = 0; d < 6; d++) {
-    const n = nbrAt(b, d); if (!n || n.fire > 0 || !burnable(n)) continue;
+    const n = nbrAt(b, d); if (!n || n.fire > 0 || !burnable(n) || riverAt(b, d)) continue;   // over a river only embers can go: spotForecast
     const q = .11 * SPREAD_K * b.fire * flam(n) * Math.min(1, (n.fuel + 1) / 4) * DRY[w.fwi] * dryness() * windF(d, w);
     p.set(n, 1 - (1 - (p.get(n) || 0)) * (1 - Math.min(1, q)));
   }
@@ -208,6 +261,11 @@ function spotForecast() {
   const out = new Map();
   for (const b of S.grid) {
     if (!b.fire) continue;
+    if (b.riv && b.fire >= 2) for (let d = 0; d < 6; d++) if (riverAt(b, d)) {   // embers over the river, same numbers as spreadStep
+      const n = nbrAt(b, d); if (!n || n.fire > 0 || !burnable(n)) continue;
+      const q = .11 * SPREAD_K * b.fire * flam(n) * Math.min(1, (n.fuel + 1) / 4) * DRY[w.fwi] * dryness() * windF(d, w) * riverK(b, d, w); if (q < .02) continue;
+      out.set(n, { t: n, p: 1 - (1 - ((out.get(n) || {}).p || 0)) * (1 - Math.min(1, q)), from: b });
+    }
     const fire = b.fire === 2 && w.fwi >= 2 && b.fuel >= 2 && capFor(b) === 3 ? 3 : b.fire;   // a fire about to crown throws embers like a crown fire
     const sp = fire === 3 ? .14 + .12 * w.ws : fire === 2 && w.ws >= 2 ? .05 + .03 * w.ws : 0;
     if (!sp) continue;
@@ -291,7 +349,7 @@ function newRun(opts = {}) {
   S = null; const code = opts.practice ? null : opts.code || newCode();
   S = { practice: !!opts.practice, year: opts.practice ? 0 : 1, si: 0, turn: 0, hp: 100, maxHp: 100, energy: 0, maxEnergy: 3, deck: [], draw: [], hand: [], discard: [], played: [], exhaust: [],
     grid: [], weather: null, next: null, markers: [], allies: [], humanMod: 0, wave: 1, seen: {}, notes: [], logs: [], boss: null, charge: 0, iaFree: 0,
-    diff: DIFFS[opts.diff] ? opts.diff : 'medium', stats: { burned: 0 }, ys: newYs(), allyQ: Object.keys(ALLIES), passed: [], policy: 'zone', council: 0, film: [], hist: [], events: [], ver: 1, modal: null, orient: 0, code, rs: code == null ? null : hash3(code, 0, 0), tn: 0, lvl: opts.practice ? 0 : opts.lvl || 0, daily: opts.daily || 0, tr: {}, stars: 0, goals: [], goal: null, mapW: MAP_START[0], mapH: MAP_START[1], mode: 'century' };
+    diff: DIFFS[opts.diff] ? opts.diff : 'medium', stats: { burned: 0 }, ys: newYs(), allyQ: Object.keys(ALLIES), passed: [], policy: 'zone', council: 0, film: [], hist: [], events: [], ver: 1, modal: null, orient: 0, code, rs: code == null ? null : hash3(code, 0, 0), tn: 0, lvl: opts.practice ? 0 : opts.lvl || 0, daily: opts.daily || 0, tr: {}, stars: 0, goals: [], goal: null, mapW: MAP_START[0], mapH: MAP_START[1], mode: 'century', rounds: opts.rounds === CLASS_ROUNDS ? CLASS_ROUNDS : 10 };
   shuffle(S.allyQ);
   if (!S.practice) { S.bossSeq = []; while (S.bossSeq.length < ROUNDS) S.bossSeq.push(...shuffle(BOSS_ORDER.slice())); if (S.bossSeq[0] === 'arson') [S.bossSeq[0], S.bossSeq[1]] = [S.bossSeq[1], S.bossSeq[0]]; }   // the arsonist never comes first: that is hard to face with a starting deck
   S.deck = (opts.practice ? PRACTICE_DECK : lvl(3) ? START_DECK.slice(0, -1) : START_DECK).map(k => ({ id: uid++, k }));
@@ -358,7 +416,7 @@ function startSeason() {
     bossOpening();
   }
   S.bossPlan = null; planBoss();
-  if (s.k === 'spring') for (const t of S.grid) t.zombie = 0;   // ten years have passed: the smouldering was counted in the winter
+  if (s.k === 'spring') { for (const t of S.grid) t.zombie = 0; if (S.btw && S.year > 1) wakeZombies(S.btw.wake); }
   if (s.k === 'spring' && has('keeper')) { S.grid.filter(t => isForest(t) && t.type !== 'grass' && !(t.rxd > 0) && nearTown(t, 3)).sort((a, b) => b.fuel - a.fuel).slice(0, 3).forEach(underburn); S.ys.rx += 3; log(T('A cultural burn near the communities clears the forest floor on 3 tiles.')); }
   S.weather = null; S.next = s.plan || S.practice ? null : S.preview ? S.preview.w : S.next;   // the forecast from last turn comes true
   if (s.plan) { S.preview = null; makePreview(); }
@@ -522,7 +580,7 @@ function afterReward() {
 function smoulders() { return S.grid.filter(t => t.zombie); }   // fires that live on under the snow and come up in spring
 // ---------- a decade passes ----------
 // Carbon is kept as a debt per tile, in simple game units: what burned, minus what regrowth has taken back up since.
-const CARB = { surf: 1, high: 2, crown: 3, young: 1, peat: 7, under: 2, rx: .5, clear: 1.5 }, REGROW = .4, PEAT_REGROW = .1, CLIM_K = 50;
+const CARB = { surf: 1, high: 2, crown: 3, young: 1, peat: 7, under: 2, rx: .5, clear: 1.5 }, REGROW = .4, PEAT_REGROW = .1, CLIM_K = 41;
 function emitCarbon(t, src, n) { t.debt = (t.debt || 0) + n; S.ys.carb[src] = (S.ys.carb[src] || 0) + n; const c = S.stats.carb = S.stats.carb || {}; c[src] = (c[src] || 0) + n; }
 function burnCarbon(t) { return !t.bmax ? 0 : t.type === 'peat' || t.origin === 'peat' ? CARB.peat : CARB[['', 'surf', 'high', 'crown'][t.bmax]]; }
 function climateScore(live) { const land = S.grid.filter(t => t.type !== 'water' && t.type !== 'town'); return clamp(Math.round(100 - CLIM_K * land.reduce((a, t) => a + (t.debt || 0) + (live ? burnCarbon(t) : 0), 0) / land.length), 0, 100); }
@@ -574,7 +632,7 @@ function winterTick() {
 // One score out of 1000 from three scores out of 100. They are multiplied (a geometric mean), so the weakest one counts most.
 function total3(a, b, c) { return Math.round(10 * Math.cbrt(Math.max(1, a) * Math.max(1, b) * Math.max(1, c))); }
 function runScore() {   // each of the three is a weighted average over the decades so far: the last decade counts 2.5 times as much as the first, because it is what you leave behind
-  const w = h => 5 + h.r, sum = S.hist.reduce((a, h) => a + w(h), 0) || 1, avg = k => S.hist.reduce((a, h) => a + w(h) * h[k], 0) / sum, comm = avg('comm'), eco = avg('eco'), clim = avg('clim');
+  const w = h => 5 + h.r * 10 / ROUNDS, sum = S.hist.reduce((a, h) => a + w(h), 0) || 1, avg = k => S.hist.reduce((a, h) => a + w(h) * h[k], 0) / sum, comm = avg('comm'), eco = avg('eco'), clim = avg('clim');
   const land = Math.round(total3(comm, eco, clim) * .9), goals = starPoints();   // up to 900 for the land, up to 100 for your goals
   return { comm: Math.round(comm), eco: Math.round(eco), clim: Math.round(clim), land, goals, total: land + goals };
 }
@@ -585,11 +643,12 @@ function filmTile(f, i) { const s = f.substr(i * 4, 4), b = parseInt(s[3], 36); 
 // the land as it was in frame i; burning = show it on fire, just before it turns into frame i + 1
 function filmGrid(i, burning) {
   const next = burning && S.film[i + 1];
-  return S.grid.map((t, j) => { const f = filmTile(S.film[i], j), b = next ? filmTile(next, j).burnt : 0, n = { x: t.x, y: t.y, seed: t.seed, origin: t.origin, type: f.type, age: f.age, fuel0: 0, fire: b, retard: 0, wet: 0, wetS: 0, prot: 0, zombie: 0, crew: f.crew, patrol: f.patrol, tower: f.tower, bigTower: f.bigTower, radioT: f.radioT }; n.fuel = fuelFor(n); return n; });
+  return S.grid.map((t, j) => { const f = filmTile(S.film[i], j), b = next ? filmTile(next, j).burnt : 0, n = { x: t.x, y: t.y, seed: t.seed, origin: t.origin, riv: t.riv, type: f.type, age: f.age, fuel0: 0, fire: b, retard: 0, wet: 0, wetS: 0, prot: 0, zombie: 0, crew: f.crew, patrol: f.patrol, tower: f.tower, bigTower: f.bigTower, radioT: f.radioT }; n.fuel = fuelFor(n); return n; });
 }
 const REBUILD = 10, HOME_HIT = 25, CROWD = [5, 8];   // HOME_HIT: community health lost per burning home tile and fire level
 function nextYear() {
   if (S.year >= ROUNDS) { S.over = 1; S.await = 0; emit('over'); return; }
+  S.btw = null; if (!S.practice) betweenYears();   // the nine years between two rounds (js/between.js)
   S.year++; S.si = 0;
   S.hp = Math.min(S.maxHp, S.hp + REBUILD * (perk('community', 2) ? 2 : 1));   // ten years of rebuilding
   note('climate');
@@ -602,7 +661,7 @@ function nearLake(t) { return S.grid.some(o => o.type === 'water' && cheb(o, t) 
 function crewRank(t) { return !t.crew ? 0 : Math.min(2, Math.floor(t.cxp || 0)); }   // cxp grows by a half every decade served: 1 = experienced, 2 = veteran
 function crewSteps(t) { return 1 + (perk('crew', 1) ? 1 : 0) + Math.min(2, Math.floor(t.cxp || 0)); }   // a crew marches 1 tile a turn, plus 1 per rank
 function patrolR(t) { return 1 + Math.floor((t.pyr || 0) / 2); }   // a patrol's beat grows by 1 tile every 2 years it has walked it
-function anchored(t) { return nbrs(t).some(n => n.type === 'brk' || n.type === 'water' || (n.type === 'burned' && !n.fire)); }
+function anchored(t) { return !!t.riv || nbrs(t).some(n => n.type === 'brk' || n.type === 'water' || (n.type === 'burned' && !n.fire)); }
 function radioNear(t) { return S.grid.some(o => o.radioT && cheb(o, t) <= RADIO_R); }   // a radio tower links every crew and patrol in range
 function lookoutNear(t) { return S.grid.some(o => o.tower && cheb(o, t) <= o.tower); }
 function costOf(card, t) {
@@ -673,7 +732,7 @@ function readyTowns() {
 }
 function superNear(t) { return S.grid.some(o => o.bigTower && cheb(o, t) <= o.tower); }
 function rxRisk(card) { const f = S.weather.fwi, safe = (has('keeper') ? 2 : 1) + (perk('burn', 1) ? 1 : 0) + (card && card.up ? 1 : 0) - (has('health') ? 1 : 0); return f <= safe ? 0 : f === safe + 1 ? .35 : .7; }
-function burnoutRisk(card, t) { return card.up || anchored(t) ? 0 : S.weather.ws >= 2 ? .3 : .15; }   // combo: no risk with a fuel break, lake or burned ground right beside it
+function burnoutRisk(card, t) { return card.up || anchored(t) ? 0 : S.weather.ws >= 2 ? .3 : .15; }   // combo: no risk with a fuel break, lake, river or burned ground right beside it
 function validTarget(k, t) {
   switch (CARDS[k].target) {
     case 'fire': return t.fire > 0;
@@ -840,7 +899,7 @@ function crewInDanger(t) {
 }
 function crewTrapped(t) {
   const nb = nbrs(t);
-  if (nb.some(n => n.type === 'water')) return false;               // a lake is a safety zone
+  if (t.riv || nb.some(n => n.type === 'water')) return false;      // a lake or a river is a safety zone
   const land = nb.filter(n => n.type !== 'water');
   return land.every(n => n.fire > 0) && land.filter(n => n.fire === 3).length >= 3;
 }
@@ -918,7 +977,7 @@ function gainCard(k) {
 }
 function rareChoices() { const pool = shuffle([...RARE, ...UNCOMMON]), i = pool.findIndex(k => worksWith(k).length); if (i > 0) pool.unshift(pool.splice(i, 1)[0]); return pool.slice(0, 3); }   // one of them fits your deck
 // Experts are drawn from one shuffled list and every expert is offered once per run. Whoever you pass on does not come back.
-const ALLY_ROUNDS = [1, 3, 5, 7];
+live('ALLY_ROUNDS', () => classroom() ? [1, 2, 4] : [1, 3, 5, 7]);
 function allyChoices() { return S.allyQ.splice(0, 3); }
 function addAlly(a, offered = []) {
   S.passed.push(...offered.filter(o => o !== a));

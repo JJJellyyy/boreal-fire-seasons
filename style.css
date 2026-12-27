@@ -480,6 +480,7 @@ body.hidepanels:not(.ph) #celeb{left:50%}body.ph #celeb{left:50%;top:calc(var(--
 body.film header,body.film aside,body.film #celeb,body.film .handbar,body.film .zoom,body.film .step{display:none!important}
 #filmBar{position:absolute;z-index:8;left:50%;bottom:calc(12px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(860px,calc(100% - 20px));display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;background:#0b1419f0;border:3px solid var(--edge);padding:8px 14px;font-size:21px}
 #filmBar[hidden]{display:none}#filmYear{font-size:46px;font-weight:400;line-height:.9;color:var(--ember);min-width:190px}#filmText{flex:1;min-width:200px}#filmPos{flex:1 1 100%;order:5;accent-color:var(--fire);min-height:28px}
+#yearDots{display:flex;gap:6px;align-items:center}#yearDots[hidden]{display:none}#yearDots i{width:12px;height:12px;background:#24363f;border:2px solid #3d5a66}#yearDots i.past{background:#4f8c5a;border-color:#7fc08a}#yearDots i.now{outline:3px solid var(--ember);outline-offset:1px;background:#7fc08a}#yearDots i.fire{background:#e0522a;border-color:#ffb040}body.years #filmYear{min-width:110px}body.years #filmText{min-width:min(300px,60vw)}
 body.ph .final .big b{font-size:72px}body.ph .final{gap:14px}body.ph #filmYear{font-size:32px;min-width:120px}body.ph #filmBar{font-size:18px}body.ph .pillars{font-size:19px;gap:6px 8px}body.ph .scorerow .big b{font-size:44px}body.ph .scorerow{gap:10px 18px}
 @media(max-width:560px){.diffs.three{grid-template-columns:1fr}.landcmp{gap:8px}.landcmp p{font-size:16px}}
 .final .big{flex:none}.final>div:last-child{min-width:0}body.ph .modal .final+*{clear:both}
@@ -505,3 +506,48 @@ body.title.ph .menu .diffpick>p{display:none}body.title.ph .menu .pick{padding:8
 body.title.ph .diffs.three{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}body.title.ph .diffs button{padding:5px 6px}body.title.ph .diffs button span{font-size:15px;line-height:1}
 body.title.ph .foot{margin-top:8px}
 body.title.ph.land .hero{padding:8px 0;min-height:128px}body.title.ph.land .hero h2{font-size:52px}
+
+.classq{border:2px solid var(--edge);background:#16323a;padding:8px 14px;margin:10px 0}.classq h4{display:flex;gap:8px;align-items:center;margin:0 0 4px;color:var(--ember);font-weight:400;font-size:24px}.classq p{margin:4px 0}.classq summary{cursor:pointer}
+.menu .classpick{grid-column:1/-1;cursor:default}
+
+/* ---------- the calm screen ----------
+   At the top: when it is, three scores, one goal. At the side: only what matters this turn, the rest behind small buttons.
+   Next to the hand: the budget and End turn. Other buttons show up only when they can be used. */
+.chip.season .cl{gap:12px}.chip.season .cl b{color:var(--mute);font-size:17px}
+.chip.scores{gap:0;padding:3px 4px 4px;cursor:default}.chip.scores:hover{box-shadow:inset 0 0 0 2px var(--line)}
+.sc{display:inline-flex;align-items:center;gap:8px;padding:0 10px;cursor:pointer;border-left:2px solid #24464c}.sc:first-child{border-left:0}.sc:hover .sl{color:#fff}
+.sc .sl{color:var(--mute);font-size:18px}.sc b{font-size:23px;line-height:19px;color:#fff;font-weight:400}.sc .bar{height:7px!important;padding:1px!important}
+.sc.hp{--bc:#e0a030}.sc.eco{--bc:#2fbf8a}.sc.clim{--bc:#5a9ff0}.sc.hp.warn{--bc:#ff4a3a}.sc.hp.warn b{color:#ff8a7a}
+#budget{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:20px;color:var(--mute);background:#0a2028e6;border:2px solid var(--edge);box-shadow:inset 0 0 0 2px var(--line);padding:5px 10px;cursor:default}#budget[hidden]{display:none}
+.coins{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}.coins i{width:22px;height:22px;border:2px solid #57666c;background:#070d11}.coins i.on{background:var(--ember);border-color:#8a5e10;box-shadow:inset 0 3px 0 #fff8,inset 0 -3px 0 #c8921c}
+body:not(.ph) #endBtn{min-height:56px;font-size:26px}body:not(.ph) #endBtn.long{font-size:21px}
+#piles{background:none;border:0;box-shadow:none;text-align:right;padding:0 2px}#piles .linkbtn{text-decoration:none;color:var(--mute)}#piles .linkbtn:hover{color:#fff}
+body.ov:not(.ph) .handbar{right:0}body.ov:not(.ph) .piles{width:210px}
+body.ov:not(.ph) aside{max-height:calc(100% - 330px);width:268px}
+body.ov:not(.ph) .box,#sideTabs{flex:none}
+.wxhead{font-size:19px}.wxmain{display:flex;justify-content:space-between;align-items:center;gap:8px}.wxmain>b{font-size:34px;line-height:1;font-weight:400}.wind{display:flex;align-items:center;gap:7px;font-size:20px;color:var(--ink)}
+.outlook{margin-top:6px}.outlook li.wide{border-top:0;font-size:20px;line-height:19px}.outlook li.homes b,.outlook li.bad b{display:block;font-size:22px;line-height:20px;text-align:left}.outlook li.calm{color:#8fe0a0}
+.outlook .firelv{border:0;margin:0;padding:0}
+.morebtn{background:none;border:0;box-shadow:none;min-height:30px;padding:2px 0;font-size:18px;color:var(--mute);text-decoration:underline}.morebtn:hover{color:#fff;box-shadow:none}
+#sideTabs{display:flex;gap:4px}#sideTabs[hidden]{display:none}#sideTabs button{flex:1;min-width:0;padding:5px 0 3px;min-height:48px;display:flex;flex-direction:column;align-items:center;gap:2px;background:#0a2028e6}#sideTabs button span{font-size:16px;line-height:13px;color:var(--mute)}#sideTabs button.on{background:var(--panel2);box-shadow:inset 0 0 0 2px var(--ember)}#sideTabs button.on span{color:var(--ember)}
+#logBox h3+#notes{margin-top:2px}#logBox #log{margin-bottom:10px}
+#tileLine{position:absolute;z-index:4;left:116px;bottom:calc(var(--handh,286px) + 8px);max-width:calc(100% - 320px);background:#0a2028f0;border:2px solid var(--edge);box-shadow:inset 0 0 0 2px var(--line);padding:4px 12px 5px;font-size:20px;line-height:20px;pointer-events:none;display:none}#tileLine[data-on="1"]{display:block}#tileLine b{font-weight:400;color:#fff}#tileLine s{text-decoration:none;opacity:.5;margin:0 7px}#tileLine .fu{font-style:normal;color:#ffb040;letter-spacing:1px}#tileLine .fu u{text-decoration:none;color:#2c4a50}
+body.ph #tileLine,body.film #tileLine,body.winter #tileLine:empty{display:none}
+body.ov:not(.ph) .zoom{left:12px;right:auto;top:56px;flex-direction:row}body:not(.ph) .zoom{opacity:.45;transition:opacity .2s}body:not(.ph) .zoom:hover,body:not(.ph) .zoom:focus-within,.zoom:has(.on){opacity:1}
+body.ov:not(.ph) .step,body.ov:not(.ph) .hint{left:50%!important}
+/* cards in the hand: picture, name and what it does. Pointing at a card shows its kind, its combo and the shortcut */
+body:not(.ph) #hand .card{grid-template-rows:28px 98px minmax(0,1fr)}
+body:not(.ph) #hand .card .ty,body:not(.ph) #hand .card .key,body:not(.ph) #hand .card .combo,body:not(.ph) #hand .card .art .strat,body:not(.ph) #hand .card .strat{display:none}
+body:not(.ph) #hand .card p{padding-top:6px;font-size:19px;line-height:19px}
+body:not(.ph) #hand .card:hover,body:not(.ph) #hand .card.sel,body:not(.ph) #hand .card:focus{height:auto;min-height:252px;grid-template-rows:28px 98px 21px auto!important;z-index:4}
+body:not(.ph) #hand .card:hover .ty,body:not(.ph) #hand .card.sel .ty,body:not(.ph) #hand .card:focus .ty{display:flex}
+body:not(.ph) #hand .card:hover .combo,body:not(.ph) #hand .card.sel .combo,body:not(.ph) #hand .card:focus .combo,body:not(.ph) #hand .card:hover .key,body:not(.ph) #hand .card:hover .strat,body:not(.ph) #hand .card.sel .strat{display:block}
+/* phones */
+body.ph .chip.season{flex:1 1 auto}body.ph .chip.energy{flex:0 1 auto}
+body.ph .chip.scores{flex:1 1 auto;padding:2px}body.ph .sc{flex:1;padding:0 6px;gap:5px}body.ph .sc .sl{display:none}body.ph .sc .cv{flex:1}body.ph .sc b{font-size:19px;line-height:15px}body.ph .sc .bar{margin-top:2px}
+body.ph #sideTabs button{min-height:52px}
+body.winter:not(.ph) #hand{visibility:hidden}body.winter #piles{visibility:hidden}
+
+.classpick>summary{display:flex;flex-wrap:wrap;align-items:center;gap:2px 14px;cursor:pointer;list-style:none}.classpick>summary::-webkit-details-marker{display:none}.classpick>summary h4{margin:0}.classpick>summary span{font-size:20px;line-height:20px;color:var(--mute)}
+.classpick>summary{position:relative;padding-right:24px}.classpick>summary::after{content:'▾';position:absolute;right:0;top:2px;color:var(--mute)}.classpick>p+.codes{margin-top:8px}.classpick[open]>summary::after{content:'▴'}.classpick[open]>p{margin-top:8px}
+.hud .tut-hide{display:none}

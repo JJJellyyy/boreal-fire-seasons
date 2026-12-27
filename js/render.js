@@ -93,8 +93,33 @@ const RENDER = (() => {
     const wint = k === 'winter', W2 = { peat: 'bog', water: 'ice', burned: 'ash' };
     return KINDS.map(n => { const G = wint ? GROUND[W2[n] || 'snow'] : GROUND[n]; return (G[k] || G.spring).map(rgb); });
   }
+  // ---------- rivers ----------
+  // S.rivers holds the corners a river passes. Here they become one smooth, meandering line, and a map of how far every pixel is from the water.
+  let rivKey = '', rivLines = [], rivD = null, rivSeen = [];
+  function rivers() {
+    const key = sizeKey + '|' + JSON.stringify(S.rivers || []); if (key === rivKey) return; rivKey = key; gKeys = [];
+    rivLines = []; rivSeen = []; rivD = new Float32Array(WORLD_W * H * TH).fill(99);
+    (S.rivers || []).forEach((R, ri) => {
+      let p = R.map(([x, y]) => [x * TW / 2, y * TH / 6]);
+      // into the lake at both ends, or off the map
+      const ends = [[0, 1], [p.length - 1, p.length - 2]].map(([a, b]) => { const [x, y] = p[a]; let q = null, best = 1e9; for (const t of S.grid) if (t.type === 'water') { const cx = tcx(t.x, t.y), cy = tcy(t.y) - BOARD_Y, dd = Math.hypot(cx - x, (cy - y) * 1.5); if (dd < TW * .75 && dd < best) { best = dd; q = [x + (cx - x) * .7, y + (cy - y) * .7]; } } return q || [x + (x - p[b][0]), y + (y - p[b][1])]; });
+      p = [ends[0], ...p, ends[1]];
+      const r = srand(911 + ri * 37), jog = p.map((q, i) => i < 2 || i > p.length - 3 ? q : [q[0] + (r() - .5) * 5, q[1] + (r() - .5) * 4]);
+      // the middles of the sides are fixed points; the corners only pull the line toward them
+      const line = [], mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; let from = jog[0];
+      for (let i = 1; i < jog.length; i++) { const last = i === jog.length - 1, to = last ? jog[i] : mid(jog[i], jog[i + 1]), c = jog[i]; for (let j = 0; j < 14; j++) { const q = j / 14; line.push([(1 - q) ** 2 * from[0] + 2 * q * (1 - q) * c[0] + q * q * to[0], (1 - q) ** 2 * from[1] + 2 * q * (1 - q) * c[1] + q * q * to[1]]); } from = to; }
+      line.push(from); const L = line.map(([x, y], i) => { const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)], n = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, m = Math.sin(i * .21 + ri * 2) * 1.5; return { x: x - (b[1] - a[1]) / n * m, y: y + (b[0] - a[0]) / n * m, w: 4.3 + Math.sin(i * .13 + ri) * .7 + (noise[0][(i * 5 + ri * 40) % NS] - .5) * 1.4, dx: (b[0] - a[0]) / n, dy: (b[1] - a[1]) / n }; });
+      rivLines.push(L);
+      for (const o of L) for (let y = Math.max(0, Math.floor(o.y - 12)); y <= Math.min(H * TH - 1, o.y + 12); y++) for (let x = Math.max(0, Math.floor(o.x - 12)); x <= Math.min(WORLD_W - 1, o.x + 12); x++) { const d = Math.hypot(x - o.x, (y - o.y) * 1.15) - o.w, j = y * WORLD_W + x; if (d < rivD[j]) rivD[j] = d; }
+    });
+  }
+  // the places on the water that no tree hides: light plays there
+  function seeRivers() {
+    rivSeen = []; for (const L of rivLines) L.forEach((o, i) => { if (i % 2) return; const x = Math.round(o.x), y = Math.round(o.y) + BOARD_Y; if (kindAt(x, y) !== WATER) return; rivSeen.push({ ...o, x, y, i, open: !treesNow.some(q => q.by > y && q.y + q.img.height * .25 < y && Math.abs(q.x + q.img.width / 2 - x) < q.img.width * .36) }); });
+  }
   function paintGround(k) {
     if (gSize !== sizeKey) { gSize = sizeKey; [groundC, gx2] = mk(WORLD_W, H * TH); foamC = []; foamX = []; for (let i = 0; i < 2; i++) { const [c, x] = mk(WORLD_W, H * TH); foamC.push(c); foamX.push(x); } gKeys = []; gKind = new Uint8Array(WORLD_W * H * TH); }
+    rivers();
     const keysNow = S.grid.map(t => t.type + k + (t.seed % 97)), dirty = new Set();
     for (const t of S.grid) if (keysNow[t.y * W + t.x] !== gKeys[t.y * W + t.x]) for (let dy = -1; dy <= 1; dy++) for (let dx = -2; dx <= 2; dx++) if (inb(t.x + dx, t.y + dy)) dirty.add(tile(t.x + dx, t.y + dy));
     gKeys = keysNow;
@@ -115,7 +140,9 @@ const RENDER = (() => {
         wgt.fill(0); wgt[WATER] = -.04;
         wgt[far ? kd(ix + 1, iy + 1) : kd(ix, iy)] += wa / ws; wgt[kd(ix + 1, iy)] += wb / ws; wgt[kd(ix, iy + 1)] += wc / ws;
         let a = 0, b = -1; for (let q = 1; q < 9; q++) { if (wgt[q] > wgt[a]) { b = a; a = q; } else if (b < 0 || wgt[q] > wgt[b]) b = q; }
-        const m = wgt[b] > 0 ? wgt[a] - wgt[b] : 1, dith = BAYER[(py & 3) * 4 + (px & 3)] / 16;
+        let m = wgt[b] > 0 ? wgt[a] - wgt[b] : 1; const dith = BAYER[(py & 3) * 4 + (px & 3)] / 16, rd = rivD[py * WORLD_W + px] + (nz(0, px + 31, py + 87) - .5) * 1.6;
+        if (rd < 0) { m = a === WATER ? Math.max(m, Math.min(1, -rd * .2)) : Math.min(1, .03 - rd * .2); if (a !== WATER) b = a; a = WATER; }
+        else if (rd < 2.6 && a !== WATER) { b = WATER; m = Math.min(m, rd * .09 + (dith - .5) * .06); }   // sand and stones along the banks
         gKind[py * WORLD_W + px] = a;
         const big = nz(2, px, py) * .6 + nz(1, px + 13, py + 77) * .4, sp = ((px * 73856093) ^ (py * 19349663) ^ (px * py * 83492791)) >>> 0, r = (sp % 1000) / 1000;
         let tone = big + (dith - .5) * .16 > .57 ? 2 : big + (dith - .5) * .16 < .4 ? 0 : 1, col;
@@ -233,13 +260,17 @@ const RENDER = (() => {
       for (let y = -5; y < TH + 5; y++) for (let x = 0; x < TW; x++) { const v = nz(1, ox + x + 77, oy + y + 200) - fd(x, y); if (v + (BAYER[(y & 3) * 4 + (x & 3)] / 16 - .5) * .5 > .52 && kindAt(ox + x, oy + y) === me) P(tx, ox + x, oy + y, 1, 1, c[v > .68 ? 1 : 0]); }
     }
   }
+  const nearRiver = (x, y) => { x = Math.round(x); y = Math.round(y - BOARD_Y); return !!rivD && x >= 0 && y >= 0 && x < WORLD_W && y < H * TH && rivD[y * WORLD_W + x] < 2; };
+  // Trees just in front of a river stay low and stand back from it, so the water can be seen
+  const bankTop = t => t.riv && (riverAt(t, 5) || riverAt(t, 0));
   function objectsFor(t, k) {
     // sprites [{img, x, y, by, t}] with by = base line, for painter's order
     const out = [], r = srand(t.seed * 13 + 7), r2 = srand(t.seed * 29 + 3), ox = tileX(t.x, t.y), oy = tileY(t.y);
-    const pk = k;
+    const pk = k, bank = bankTop(t), low = (h, by) => bank ? Math.min(h, Math.max(9, Math.round(by) + 1)) : h;
     const scorch = t.fire >= 2, ch = charOf(t);
     const add = (img, bx, by, keep) => { if (t.crew && !keep && bx < 22) return; if (k === 'winter' && t.zombie && by > 11) return;   // nothing hides the hole in the snow
      
+      if (t.riv && bx - TW / 2) for (let i = 0; i < 9 && (nearRiver(ox + bx, oy + by - 1) || nearRiver(ox + bx, oy + by - 4)); i++) { by += by < TH * .55 ? 2 : -1.5; bx += Math.sign(TW / 2 - bx) * 1.4; }   // the banks stay open
       while (kindAt(ox + bx, oy + by - 1) === WATER && Math.abs(bx - TW / 2) > 3) bx += bx < TW / 2 ? 2 : -2;   // no tree stands in the lake
       out.push({ img, x: Math.round(ox + bx - img.width / 2), y: Math.round(oy + by - img.height), by: oy + by, t }); };
     // a crew's tile keeps a small clearing; the tent itself is drawn with the crew (drawCrew), so it never runs ahead of a marching crew
@@ -251,9 +282,9 @@ const RENDER = (() => {
       const fs = t.rxd ? fuelFor(t) : t.fuel0 ? t.fuel0 : t.fuel;
       const n = t.type === 'peat' ? 2 : 2 + Math.min(6, Math.round(fs * 1.2)) - (t.rxd ? 2 : 0);   // an under-burned stand has no small understorey trees
       for (let i = 0; i < n; i++) {
-        const bx = 5 + r() * (TW - 10), by = 6 + r() * (TH - 6), dead = r() < ch;
+        const bx = 5 + r() * (TW - 10), by = bank ? 13 + r() * (TH - 13) : 6 + r() * (TH - 6), dead = r() < ch;
         if (t.type === 'peat') { add(dead ? ART.snag(8, t.seed + i) : ART.spruce(9 + Math.floor(r() * 6), ART.vary(scorch ? PAL.scorch : PAL.spruce[pk], tint(bx, by)), t.seed + i), bx, by); continue; }
-        const h = (t.type === 'spruce' ? 14 : 16) + Math.floor(fs * 3.6) + Math.floor(r() * 5);
+        const h = low((t.type === 'spruce' ? 14 : 16) + Math.floor(fs * 3.6) + Math.floor(r() * 5), by);
         if (dead) { add(ART.snag(Math.round(h * .75), t.seed + i), bx, by); continue; }
         const pal = ART.vary(scorch ? PAL.scorch : t.type === 'spruce' ? PAL.spruce[pk] : PAL.pine[pk], tint(bx, by));
         add(t.type === 'spruce' ? ART.spruce(h, pal, t.seed + i) : ART.pine(h, pal, t.seed + i), bx, by);
@@ -261,7 +292,7 @@ const RENDER = (() => {
     } else if (t.type === 'aspen') {
       const af = t.rxd ? fuelFor(t) : t.fuel, n = 2 + Math.min(3, Math.round(af));
       for (let i = 0; i < n; i++) {
-        const bx = 6 + r() * (TW - 12), by = 7 + r() * (TH - 7), h = 13 + af * 5 + Math.floor(r() * 4);
+        const bx = 6 + r() * (TW - 12), by = bank ? 14 + r() * (TH - 14) : 7 + r() * (TH - 7), h = low(13 + af * 5 + Math.floor(r() * 4), by);
         add(r() < ch ? ART.snag(h - 3, t.seed + i) : k === 'winter' ? ART.bare(h, t.seed + i) : ART.aspen(h, ART.vary(scorch ? PAL.scorch : PAL.aspen[pk], [0, 2, 0, k === 'autumn' ? 3 : 1][Math.floor(r2() * 4)]), t.seed + i), bx, by);
       }
     } else if (t.type === 'burned') {
@@ -326,7 +357,7 @@ const RENDER = (() => {
   // still water mirrors what stands behind it, broken up into rows
   let mirC = null, mirX, maskC, maskX;
   function drawMirror(objs, k) {
-    if (k === 'winter' || !S.grid.some(t => t.type === 'water')) return;
+    if (k === 'winter' || !S.grid.some(t => t.type === 'water' || t.riv)) return;
     if (!mirC || mirC.width !== WORLD_W || mirC.height !== WORLD_H) { [mirC, mirX] = mk(WORLD_W, WORLD_H); [maskC, maskX] = mk(WORLD_W, H * TH); }
     const m = maskX.createImageData(WORLD_W, H * TH); for (let i = 0; i < gKind.length; i++) if (gKind[i] === WATER) m.data[i * 4 + 3] = 255; maskX.putImageData(m, 0, 0);
     mirX.globalCompositeOperation = 'source-over'; mirX.clearRect(0, 0, WORLD_W, WORLD_H);
@@ -358,6 +389,11 @@ const RENDER = (() => {
       }
       return true;
     });
+  }
+  // Two of every three trees that would hide a river are left out, so its course can be followed through the forest.
+  function openRivers(objs) {
+    const P0 = rivLines.flatMap(L => L.filter((o, i) => i % 5 === 0)); if (!P0.length) return objs;
+    return objs.filter(o => o.t.type === 'town' || o.t.tower || (o.x * 7 + o.by * 3) % 3 === 0 || !P0.some(q => { const y = q.y + BOARD_Y; return o.by > y + 2 && o.y + o.img.height * .3 < y && Math.abs(o.x + o.img.width / 2 - q.x) < o.img.width * .3; }));
   }
   // Draws the trees and houses that stand in front of someone again, on top of them. a < 1: whoever walks behind still shows through.
   function cover(x0, y0, x1, by, a = 1) {
@@ -443,7 +479,7 @@ const RENDER = (() => {
     floorX.clearRect(0, 0, WORLD_W, WORLD_H); floorX.drawImage(terrain, 0, 0);
     let objs = [];
     for (const t of S.grid) objs.push(...objectsFor(t, k));
-    objs = openViews(objs).sort((a, b) => a.by - b.by); treesNow = objs;
+    objs = openRivers(openViews(objs)).sort((a, b) => a.by - b.by); treesNow = objs; seeRivers();
     drawMirror(objs, k);
     for (const o of objs) objShadow(tx, o, k);
     for (const o of objs) { o.a = k === 'winter' && o.t.type !== 'town' && zombieBehind(o.t) && o.img.height > (o.by - tileY(o.t.y)) + 4 ? .45 : 1; drawObj(tx, o); }
@@ -567,6 +603,28 @@ const RENDER = (() => {
       }
       wx.globalAlpha = 1;
     }
+    for (const o of rivSeen) if (o.open) {   // the current: short bright strokes run downstream
+      const q = (time / 1500 - o.i * .043) % 1, v = ((o.i * 7919) >>> 0) % 5; if (q < 0) continue;
+      const a = Math.max(0, Math.sin(q * Math.PI * 2 + v)); if (a < .35) continue;
+      const s = ((o.i >> 1) % 3 - 1) * o.w * .5, x = Math.round(o.x - o.dy * s), y = Math.round(o.y + o.dx * s);
+      wx.globalAlpha = a * .85; const c = v < 2 ? '#d8f8ec' : '#7ccfc8'; if (Math.abs(o.dx) > .6) P(wx, x - 1, y, 3, 1, c); else P(wx, x, y - 1, 1, 2, c);
+    }
+    wx.globalAlpha = 1;
+  }
+  // Embers blow over a river: from every intense or crown fire on the bank, downwind. Most of them hiss out in the water.
+  function drawCrossings(now) {
+    if (S.winter || S.filming || !S.weather) return;
+    for (const t of S.grid) if (t.fire >= 2 && t.riv && !veil.has(t.x + ',' + t.y)) for (let d = 0; d < 6; d++) {
+      const n = riverAt(t, d) && nbrAt(t, d); if (!n || !riverK(t, d, S.weather)) continue;
+      const x0 = tcx(t.x, t.y), y0 = tcy(t.y) - (t.fire === 3 ? 20 : 10), x1 = tcx(n.x, n.y), y1 = tcy(n.y) + 4, N = t.fire === 3 ? 9 : 4;
+      for (let i = 0; i < N; i++) {
+        const life = 1300 + i * 170, j = Math.floor((now + i * 733 + t.seed) / life), q = ((now + i * 733 + t.seed) % life) / life, r = srand(j * 131 + i * 17 + d), over = r() < (t.fire === 3 ? .45 : .2), reach = over ? .75 + r() * .3 : .42 + r() * .14, side = (r() - .5) * 18, top = 12 + r() * 16;
+        const k = Math.min(1, q / .8), at = f => [x0 + (x1 - x0) * reach * f + side * f + Math.sin(f * 9 + i) * 1.5, y0 + ((over ? y1 : (y0 + y1) / 2 + 6) - y0) * f - Math.sin(f * Math.PI) * top];
+        if (q < .8) for (let m = 4; m >= 0; m--) { const f = k - m * .035; if (f < 0) continue; const [x, y] = at(f); wx.globalAlpha = 1 - m * .17; P(wx, x, y, m ? 1 : 2, m ? 1 : 2, m === 0 ? '#fff2b0' : m < 3 ? '#ffa030' : '#c8401a'); }
+        else { const [x, y] = at(1), f = (q - .8) / .2; wx.globalAlpha = 1 - f; if (over) { P(wx, x, y - 1, 2, 2, '#ff8a2a'); P(wx, x + 1, y - 2 - f * 4, 1, 1, '#ffd23f'); } else for (let m = 0; m < 3; m++) P(wx, x - 1 + m * 2 - f * 2, y - f * (5 + m * 3), 2, 2, '#e8f4f4'); }   // over: it glows on the far bank; otherwise a puff of steam
+      }
+    }
+    wx.globalAlpha = 1;
   }
   // one flame that keeps its place and only licks and breathes
   function flameAt(x, by, h, time, i = 0) {
@@ -1014,6 +1072,17 @@ const RENDER = (() => {
       const x = tileX(t.x, t.y) + 2 + Math.floor(r() * (TW - 4)), y = tileY(t.y) + 3 + Math.floor(r() * (TH - 5)); sparkle(x, y, now, t.seed % 7, '#ffffff');
     }
   }
+  // the timelapse between two rounds: fires that climb out of the ground in spring
+  function drawPops(now) {
+    for (const o of S.pops || []) {
+      const p = clamp((now - o.t0) / o.dur, 0, 1), cx = tcx(o.x, o.y), by = tileY(o.y) + TH - 4, img = ART.zombie(Math.floor(now / 160) % 2), vis = Math.max(1, Math.round(img.height * clamp((p - .12) / .35, 0, 1)));
+      glowAt(cx, by - 4, 40, 24, '#ff4a10', .6); cracks(cx, by - 2, 6, 6 + Math.min(1, p * 4) * 14, now, o.x * 7 + o.y, true);
+      if (p > .12) wx.drawImage(img, 0, 0, img.width, vis, Math.round(cx - img.width / 2), Math.round(by - vis), img.width, vis);
+      for (let i = 0; i < 7; i++) P(wx, cx - 10 + i * 3, by - 2 + (i % 2), 3, 2, i % 3 ? '#3a2a1c' : '#5a4028');
+      if (vrnd() < .5) particles.push({ x: cx + (vrnd() - .5) * 14, y: by - 2, vx: vrnd() - .5, vy: -1 - vrnd(), life: 34, max: 34, kind: 'ember', s: 1 });
+      if (!o.sp) { o.sp = 1; floats.push({ text: 'ZOMBIE FIRE', x: cx, y: by - 34, col: '#ff5a2a', life: 100, big: 1 }); }
+    }
+  }
   // glowing cracks that fork outward from a point in the ground
   function cracks(cx, cy, n, len, now, seed, thin) {
     // dry ground splitting open: jagged, forking, dark at the rim with the fire showing in places
@@ -1124,14 +1193,15 @@ const RENDER = (() => {
         // embers arc downwind from the source fire to where the spot fire starts
         if (e.from) {
           const x0 = tcx(e.from[0], e.from[1]), y0 = tcy(e.from[1]) - 16, x1 = cx, y1 = by - 2;
-          for (let i = 0; i < 7; i++) {
-            const q = Math.min(1, p * 1.4 - i * .05); if (q <= 0) continue;
+          if (e.river) { const g = Math.min(1, p * 5) * Math.min(1, (1 - p) * 4); glowAt((x0 + x1) / 2, (y0 + y1) / 2 + 12, 34, 16, '#ff7a1a', .5 * g); }   // the water mirrors the glow
+          for (let i = 0; i < (e.river ? 16 : 7); i++) {
+            const q = Math.min(1, p * 1.4 - i * (e.river ? .028 : .05)); if (q <= 0) continue;
             const qx = x0 + (x1 - x0) * q, qy = y0 + (y1 - y0) * q - Math.sin(q * Math.PI) * 30;
             for (let j = 5; j >= 0; j--) { const k = q - j * .02; if (k < 0 || q >= 1) continue; const tx0 = x0 + (x1 - x0) * k, ty = y0 + (y1 - y0) * k - Math.sin(k * Math.PI) * (26 + i * 3); P(wx, tx0 + Math.sin(now / 90 + i * 2) + (i % 3) * 2 - 2, ty + (i % 4), j ? 1 : 2, j ? 1 : 2, j === 0 ? '#fff0a0' : j < 3 ? '#ff9a2a' : '#a83a1a'); }
           }
         }
         if (p > .68) { const g = (p - .68) / .32; glowAt(cx, by - 4, 8 + g * 16, 6 + g * 9, '#ff7a1a', .6 * (1 - g * .4)); }
-        if (p > .7) { reveal(); if (!e.sp) { e.sp = 1; sfx('spot'); for (let i = 0; i < 14; i++) particles.push({ x: cx, y: by - 3, vx: (vrnd() - .5) * 1.8, vy: -vrnd() * 1.6, life: 26, max: 26, kind: 'ember', s: 1 }); floats.push({ text: T('Spot fire: embers jumped {n} km', { n: e.dist || 2 }), x: cx, y: oy - 18, col: '#ffb040', life: 90 }); } }
+        if (p > .7) { reveal(); if (!e.sp) { e.sp = 1; sfx('spot'); for (let i = 0; i < 14; i++) particles.push({ x: cx, y: by - 3, vx: (vrnd() - .5) * 1.8, vy: -vrnd() * 1.6, life: 26, max: 26, kind: 'ember', s: 1 }); floats.push({ text: e.river ? T('Embers jumped the river') : T('Spot fire: embers jumped {n} km', { n: e.dist || 2 }), x: cx, y: oy - 18, col: '#ffb040', life: 90 }); } }
         break;
       }
       case 'town': {
@@ -1710,6 +1780,7 @@ const RENDER = (() => {
     wx.globalAlpha = .12; rim(near, '#0a1410', null, 3); wx.globalAlpha = .95; rim(near, '#dff4ff', [4, 2]); wx.globalAlpha = 1;
   }
   let buildSite = '';
+  let fadeC = null, fadeX, fadeT = -1e9;
   let ui = {}, lastT = 0, fcVer = -1, fcCache = [], homeCache = [], labels = [];
   function frame(now) {
     if (!S) return;
@@ -1727,10 +1798,12 @@ const RENDER = (() => {
     if (terrainVer !== S.ver || terrainKey !== seasonKey()) {
       const e = [cur, ...queue].find(q => q && q.type === 'cardplay' && WIPE[q.k] && !q.old);   // keep a picture of the land as it was, so the work can be seen happening
       if (e && terrainVer >= 0 && terrainKey === seasonKey()) { const [c, x] = mk(WORLD_W, WORLD_H); x.drawImage(terrain, 0, 0); e.old = c; }
+      if (S.filming === 2 && terrainVer >= 0) { if (!fadeC || fadeC.width !== WORLD_W || fadeC.height !== WORLD_H) [fadeC, fadeX] = mk(WORLD_W, WORLD_H); fadeX.clearRect(0, 0, WORLD_W, WORLD_H); fadeX.drawImage(terrain, 0, 0); fadeT = now; }
       drawTerrain();
     }
     drawBackdrop(now);
     wx.drawImage(terrain, 0, 0);
+    if (S.filming === 2 && now - fadeT < 260) { wx.globalAlpha = 1 - (now - fadeT) / 260; wx.drawImage(fadeC, 0, 0); wx.globalAlpha = 1; }   // one season melts into the next
     drawGlade(now);
     drawOld(now);
     drawWater(now);
@@ -1769,7 +1842,7 @@ const RENDER = (() => {
     acts.sort((a, b) => a.by - b.by).forEach(a => a.draw());
     LIGHT.over(wx, now);
     for (const t of S.grid) if (t.fire > 0 && !veil.has(t.x + ',' + t.y)) fireOn(t, t.fire, now, 1, true);   // flames give light: no shade or haze lies over them
-    drawSmoulders(now);
+    drawCrossings(now); drawSmoulders(now); drawPops(now);
     // fire forecast ("intents"): tiles likely to catch when the turn ends
     if (!S.winter && !busy() && !S.filming) {
       if (fcVer !== S.ver) { fcVer = S.ver; fcCache = spreadForecast(); homeCache = homesAtRisk(); }
@@ -1862,7 +1935,10 @@ const RENDER = (() => {
     const gapL = CX - cxx * s, gapR = view.width - (gapL + WORLD_W * s);
     if (gapL > 1 || gapR > 1) {
       for (const [on, x0] of [[gapL > 1, 0], [gapR > 1, WORLD_W * 2]]) if (on) { vx.save(); vx.translate(x0, 0); vx.scale(-1, 1); vx.drawImage(world, 0, 0); vx.restore(); }
-      vx.fillStyle = '#04101ad0'; if (gapL > 1) vx.fillRect(-WORLD_W, 0, WORLD_W, WORLD_H); if (gapR > 1) vx.fillRect(WORLD_W, 0, WORLD_W, WORLD_H);
+      for (const [on, x0, x1] of [[gapL > 1, 0, -WORLD_W], [gapR > 1, WORLD_W, WORLD_W * 2]]) if (on) {   // a soft edge: dusk falls within a few tiles
+        const g = vx.createLinearGradient(x0, 0, x0 + Math.sign(x1 - x0) * TW * 4, 0); g.addColorStop(0, '#04101a88'); g.addColorStop(.35, '#04101ac0'); g.addColorStop(1, '#04101aec');
+        vx.fillStyle = g; vx.fillRect(Math.min(x0, x1), 0, WORLD_W, WORLD_H);
+      }
     }
     vx.setTransform(1, 0, 0, 1, 0, 0);
     const toScreen = (x, y) => [CX + (x - cxx) * s, CY + (y - cyy) * s];

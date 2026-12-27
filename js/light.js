@@ -7,12 +7,12 @@ const LIGHT = (() => {
   const { mk, srand } = ART, B4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], N = 512;
   // all: colour over everything. shade / sun: cloud shadows and the sunlit places between them. haze: far edge. edge: frame of the picture.
   const MOODS = {
-    spring: { all: ['#fff4dc', .5], shade: ['#4a6f9a', .42], sun: ['#ffe9a0', .4], haze: ['#bfe6dc', .38], edge: ['#0a2a38', .45], beam: ['#fff0b0', .4], mist: ['#e4f4f0', .34], air: 'pollen' },
-    summer: { all: ['#fff6e0', .4], shade: ['#3a6890', .46], sun: ['#ffe48a', .46], haze: ['#9cdcd0', .28], edge: ['#062430', .48], beam: ['#fff0a0', .34], mist: null, air: 'pollen' },
-    golden: { all: ['#ffe6b4', .7], shade: ['#54549a', .44], sun: ['#ffca62', .52], haze: ['#ffd890', .32], edge: ['#1c1634', .48], beam: ['#ffd270', .44], mist: null, air: 'pollen' },
-    autumn: { all: ['#ffdcb0', .8], shade: ['#64488c', .42], sun: ['#ffb454', .52], haze: ['#ffb87c', .36], edge: ['#2a1230', .62], beam: ['#ffb450', .46], mist: ['#ffe2c4', .22], air: 'leaves' },
-    heat: { all: ['#ffc48c', .85], shade: ['#8a3c58', .44], sun: ['#ff9a48', .5], haze: ['#ff9a6a', .5], edge: ['#360e1c', .66], beam: ['#ffa860', .3], mist: null, air: 'ash' },
-    winter: { all: ['#9db4ea', .82], shade: ['#4a5cae', .5], sun: ['#ffd8c0', .36], haze: ['#e8c8dc', .4], edge: ['#0e1a48', .66], beam: null, mist: ['#dfe8ff', .22], air: null }
+    spring: { all: ['#fff4dc', .5], shade: ['#4a6f9a', .42], sun: ['#ffe9a0', .4], haze: ['#bfe6dc', .18], edge: ['#0a2a38', .45], beam: ['#fff0b0', .4], mist: ['#e4f4f0', .2], air: 'pollen' },
+    summer: { all: ['#fff6e0', .4], shade: ['#3a6890', .46], sun: ['#ffe48a', .46], haze: ['#9cdcd0', .13], edge: ['#062430', .48], beam: ['#fff0a0', .34], mist: null, air: 'pollen' },
+    golden: { all: ['#ffe6b4', .7], shade: ['#54549a', .44], sun: ['#ffca62', .52], haze: ['#ffd890', .16], edge: ['#1c1634', .48], beam: ['#ffd270', .44], mist: null, air: 'pollen' },
+    autumn: { all: ['#ffdcb0', .8], shade: ['#64488c', .42], sun: ['#ffb454', .52], haze: ['#ffb87c', .18], edge: ['#2a1230', .62], beam: ['#ffb450', .46], mist: ['#ffe2c4', .14], air: 'leaves' },
+    heat: { all: ['#ffc48c', .85], shade: ['#8a3c58', .44], sun: ['#ff9a48', .5], haze: ['#ff9a6a', .28], edge: ['#360e1c', .66], beam: ['#ffa860', .3], mist: null, air: 'ash' },
+    winter: { all: ['#9db4ea', .82], shade: ['#4a5cae', .5], sun: ['#ffd8c0', .36], haze: ['#e8c8dc', .2], edge: ['#0e1a48', .66], beam: null, mist: ['#dfe8ff', .16], air: null }
   };
   const moodKey = () => S.winter ? 'winter' : hot() || parched() ? 'heat' : season().k === 'autumn' || season().k === 'boss' ? 'autumn' : season().k === 'spring' ? 'spring' : S.si >= 2 ? 'golden' : 'summer';
   const rgb = h => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
@@ -50,10 +50,10 @@ const LIGHT = (() => {
     const u = Math.min(x, WORLD_W - x) / WORLD_W, v = (WORLD_H - y) / WORLD_H;
     return Math.max(Math.pow(1 - ramp(u, 0, .17), 2) * ramp(y, SKY * .5, BOARD_Y + 40), Math.pow(1 - ramp(v, 0, .36), 1.7));
   }, 14);
-  // sunbeams: slanted bars, brightest where they enter, each with its own slow breath
+  // sunbeams: slanted bars from the top of the sky down onto the land, brightest where they enter, each with its own slow breath
   const BEAMS = [[.06, 30, 0], [.13, 12, 2.1], [.3, 44, 4.2], [.42, 14, 1.2], [.6, 34, 3.1], [.7, 16, 5.3], [.88, 40, .7]];
   function beamTex(k, m, i) {
-    const w = BEAMS[i][1], h = Math.round(H * TH * .95), lean = .62;
+    const w = BEAMS[i][1], h = Math.round(BOARD_Y + H * TH * .82), lean = .62;
     return paint('bm' + k + i + h, Math.round(w + h * lean), h, m.beam[0], (x, y) => { const u = (x - (h - y) * lean) / w; if (u < 0 || u > 1) return 0; return Math.pow(1 - y / h, 1.15) * Math.min(1, Math.min(u, 1 - u) * 4.5) * (.75 + .25 * Math.sin(u * 9 + i)); }, 12);
   }
   const at = (wx, op, a, f) => { if (a <= 0) return; wx.globalCompositeOperation = op; wx.globalAlpha = Math.min(1, a); f(); wx.globalCompositeOperation = 'source-over'; wx.globalAlpha = 1; };
@@ -111,7 +111,7 @@ const LIGHT = (() => {
       }
     });
     at(wx, 'source-over', m.haze[1], () => { const c = hazeTex(k, m); for (let x = 0; x < WORLD_W; x += 64) wx.drawImage(c, x, 0); });
-    if (m.beam && !calm) from(BOARD_Y - 12, WORLD_H, () => at(wx, 'screen', 1, () => BEAMS.forEach(([q, w, ph], i) => { const a = m.beam[1] * (.55 + .45 * Math.sin(now / 4300 + ph)); wx.globalAlpha = a; const c = beamTex(k, m, i); wx.drawImage(c, Math.round(q * WORLD_W - c.width * .45), BOARD_Y - 12); })));
+    if (m.beam && !calm) at(wx, 'screen', 1, () => BEAMS.forEach(([q, w, ph], i) => { const a = m.beam[1] * (.55 + .45 * Math.sin(now / 4300 + ph)); wx.globalAlpha = a; const c = beamTex(k, m, i); wx.drawImage(c, Math.round(q * WORLD_W - c.width * .4), 0); }));
     at(wx, 'multiply', m.edge[1], () => wx.drawImage(edgeTex(k, m), 0, 0));
     // light that people and fires make themselves
     at(wx, 'screen', 1, () => {

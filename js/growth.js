@@ -3,7 +3,7 @@
 
 // ---- strategies level up ----
 // Every card you play gives its strategy 1 point, or 3 if it stays on the map for good. Points buy three permanent gains per strategy.
-const LEVEL_AT = [8, 24, 50];
+live('LEVEL_AT', () => classroom() ? [6, 15, 30] : [8, 24, 50]);
 const PERKS = {
   air: [['Regional air base', 'Aircraft no longer cost extra over remote forest.'],
     ['Bigger drops', 'Water Bombers cool the 6 tiles around the fire by 1 more. Helitack Buckets and Second Scoops cut 1 more.'],
@@ -67,7 +67,7 @@ function ecoForecast() {
 
 // ---- decade goals ----
 // One goal per decade: a star at the first number, a second star at the higher one. Each star is worth STAR_PTS points and 2 points for its strategy.
-const STAR_PTS = 5, STARS_MAX = 20;
+live('STAR_PTS', () => classroom() ? 10 : 5); live('STARS_MAX', () => classroom() ? 10 : 20);   // both ways 100 points at most
 const burnedTiles = f => S.grid.filter(t => (t.bmax || t.fire) && t.type !== 'town' && f(t)).length;
 const inDeck = ks => S.deck.some(c => ks.includes(c.k));
 const AIR_HIT = ['bomber', 'heli', 'retard', 'scoop2'];
