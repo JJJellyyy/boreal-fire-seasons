@@ -101,7 +101,7 @@ function levelPicker(open, cur) {   // climate levels: only once a first century
 }
 function moreWays(daily) {
   const t = todayCode(), d = daily && daily.code === t ? daily.score : 0;
-  return `<details class="pick more classpick"><summary><h4>${ICON('flag')}${T('Play the same landscape as others')}</h4></summary><p>${T('Everyone who plays it gets the same land, weather and card offers, so you can compare scores with friends or a class.')}</p>
+  return `<details class="more"><summary>${T('Play the same landscape as others')}</summary><p>${T('Everyone who plays it gets the same land, weather and card offers, so you can compare scores with friends or a class.')}</p>
     <div class="codes"><button data-act="daily">${T('Landscape of today')}${d ? `<small>${T('Your best: {n}', { n: d })}</small>` : ''}</button><label><span>${T('Code')}</span><input id="codeInput" maxlength="12" autocapitalize="characters" autocomplete="off" placeholder="M12345" aria-label="${T('Landscape code')}"></label><button data-act="code">${T('Play')}</button></div></details>`;
 }
 
@@ -118,8 +118,4 @@ const CLASS_Q = [
 function classBox(r) {
   const q = classroom() && CLASS_Q[r - 1]; if (!q) return '';
   return `<div class="classq"><h4>${ICON('crew')}${T('Talk about it')}</h4><p>${T(q[0])}</p><details><summary>${T('What fire science says')}</summary><p>${T(q[1])}</p></details></div>`;
-}
-function classCard(code) {   // on the start menu
-  return `<details class="pick classpick"><summary><h4>${ICON('book')}${T('Classroom')}</h4><span>${T('5 rounds, with a question to discuss after each')}</span></summary><p>${T('5 rounds on a small map, from {a} to {b}, with a question to discuss after each round. Everyone who types the same code gets the same land and weather.', { a: START_YEAR, b: START_YEAR + CLASS_ROUNDS * 10 })}</p>
-    <div class="codes"><label><span>${T('Class code')}</span><input id="classCode" maxlength="9" value="C${code}" autocapitalize="characters" autocomplete="off" aria-label="${T('Class code')}"></label><button class="primary" data-act="class">${T('Start')}</button></div></details>`;
 }

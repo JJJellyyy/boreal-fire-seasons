@@ -519,19 +519,7 @@ function renderModal() {
   o.classList.add('on'); el.classList.toggle('start', md.kind === 'intro'); document.body.classList.remove('sheet'); hideTip(); if (md !== renderModal.last) { renderModal.last = md; el.scrollTop = o.scrollTop = 0; }
   diagId = null;
   if (md.kind === 'intro') {
-    const done = store.get('tutDone', false) || store.get('lvlOpen', 0) > 0, sv = savedRun();
-    const diffs = Object.entries(DIFFS), lv = curLvl();
-    el.innerHTML = `<div class="hero"><div class="langpick">${langPicker()}</div><h2>Boreal <em>Fire</em> Seasons</h2><p>${T('One hundred years of forest, fire and people. Which fires do you fight, and which do you monitor?')}</p></div>
-      <div class="body"><div class="menu">
-        ${sv ? `<button class="pick cont" data-act="continue"><h4>▶ ${T('Continue your run')}</h4><p>${T('Decade {n} of {m}, {d} region. Starting a new run replaces it.', { n: sv.S.year, m: sv.S.rounds || 10, d: T(DIFFS[sv.S.diff].name).toLowerCase() })}</p></button>` : ''}
-        <button class="pick ${done || sv ? '' : 'rec'}" data-act="practice"><canvas data-portrait="ecolog"></canvas><h4>${T('Practice round')}</h4>${done || sv ? '' : `<span class="badge">${T('Start here')}</span>`}<p>${T('A short guided round for the basics: cards, fires and crews.')}</p></button>
-        <div class="pick diffpick"><h4>${ICON('flame')}${T('New century')}</h4><p>${T('10 rounds of 10 years, from {a} to {b}. You always play to the end, and get one score for communities, ecosystem and climate together.', { a: START_YEAR, b: yearOf(ROUNDS + 1) })}</p>
-          <div class="diffs three">${diffs.map(([k, d]) => `<button data-act="run" data-diff="${k}"${k === curDiff() ? ' class="cur"' : ''}><b>${T(d.name)}</b><span>${T('{w}×{h} km, {n} communities', { w: d.size[0], h: d.size[1], n: d.towns })}</span>${best[k + (lv ? ':' + lv : '')] ? `<span>${T('Best: {n}', { n: best[k + (lv ? ':' + lv : '')] })}</span>` : ''}</button>`).join('')}</div>${levelPicker(store.get('lvlOpen', 0), lv)}</div>
-        ${classCard(store.get('classCode', 0) || (store.set('classCode', newCode()), store.get('classCode')))}
-        ${store.get('lvlOpen', 0) ? moreWays(store.get('daily', null)) : ''}
-      </div>
-      <div class="foot"><a href="wiki.html" target="_blank" rel="noopener">${T('Field notes wiki')}</a><a href="cards.html" target="_blank" rel="noopener">${T('All cards')}</a><details><summary>${T('Your progress')}</summary>${progressBox()}</details></div></div>`;
-    el.querySelectorAll('canvas[data-portrait]').forEach(drawPortrait);
+    el.innerHTML = startMenu(md);
   } else if (md.kind === 'goal') {
     if (!S.goalOpts) { closeModal(); return; }
     el.innerHTML = goalModal();
@@ -654,6 +642,10 @@ function renderModal() {
   }
 }
 $('modal').addEventListener('click', e => {
+  if (S.modal && S.modal.kind === 'intro') {   // the start menu: one panel open at a time, and a click on the painting closes it
+    const t = e.target.closest('[data-tab]'); if (t) { menuTab(t.dataset.tab); return; }
+    if (!e.target.closest('.sheet,.bar4,.foot')) menuTab(null);
+  }
   const b = e.target.closest('[data-boss],[data-goal],[data-lvl],[data-act],[data-pick],[data-ally],[data-win],[data-rm],[data-up],[data-note]'); if (!b) return;
   const a = b.dataset.act;
   if (a === 'practice') { startPractice(); return; }
@@ -885,7 +877,7 @@ addEventListener('keydown', e => {
   if (FILM.active) { if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); FILM.toggle(); } if (e.key === 'Escape') FILM.stop(); return; }
   if (e.key === ' ' && RENDER.busy()) { e.preventDefault(); RENDER.skip(); return; }
   if ((e.key === 'f' || e.key === 'F') && RENDER.animOpen) { setAnim(prefs.anim === 'fast' ? 'play' : 'fast'); return; }
-  if (S.modal) { if (e.key === 'Escape' && ['note', 'tile', 'codex', 'settings', 'howto', 'deck'].includes(S.modal.kind)) closeModal(); if (e.key === 'Enter' && S.modal.kind === 'note') { if (S.modal.list && (S.modal.i || 0) < S.modal.list.length - 1) { S.modal.i++; renderModal(); } else closeModal(); } return; }
+  if (S.modal) { if (e.key === 'Escape' && S.modal.kind === 'intro') menuTab(null); if (e.key === 'Escape' && ['note', 'tile', 'codex', 'settings', 'howto', 'deck'].includes(S.modal.kind)) closeModal(); if (e.key === 'Enter' && S.modal.kind === 'note') { if (S.modal.list && (S.modal.i || 0) < S.modal.list.length - 1) { S.modal.i++; renderModal(); } else closeModal(); } return; }
   if (e.target.closest && e.target.closest('input,textarea')) return;
   if (e.key.toLowerCase() === 'u' || e.key.toLowerCase() === 'z' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); undoPlay(); return; }
   const pk = PANK[e.key.toLowerCase()]; if (pk) { e.preventDefault(); RENDER.keys.add(pk); return; }
@@ -1030,6 +1022,34 @@ function continueRun() {
   pendingModal = d.pend || null; noteQueue = (d.nq || []).filter(k => NOTES[k]); ui.card = ui.pending = ui.hover = null;
   upgradeSave(); if (S.modal && !['card', 'ally', 'winter', 'remove', 'train', 'bosspick', 'goal'].includes(S.modal.kind)) S.modal = null;   // reopen choices, not things you were reading
   inMenu = false; S.ver = (S.ver || 0) + 1e4; RENDER.invalidate(); $('overlay').classList.remove('on'); if (S.modal) renderModal(); phoneZoom(); render();
+}
+// ---- the start menu: a slim row of buttons under the painting. The details open above it, one panel at a time ----
+function startMenu(md) {
+  const sv = savedRun(), lang = langPicker(), lv = curLvl(), open = store.get('lvlOpen', 0), code = store.get('classCode', 0) || newCode(); store.set('classCode', code);
+  const tab = (k, cls, ic, name, sub) => `<button class="${cls}" data-tab="${k}" aria-expanded="${md.tab === k}">${ICON(ic)}<span><b>${T(name)}</b><small>${T(sub)}</small></span></button>`;
+  const sheet = (k, html) => `<section class="sheet" data-sheet="${k}"${md.tab === k ? '' : ' hidden'}>${html}</section>`;
+  const warn = sv ? `<p class="mute">${T('A new run replaces the one you saved.')}</p>` : '';
+  const size = ([k, d]) => { const n = best[k + (lv ? ':' + lv : '')]; return `<button data-act="run" data-diff="${k}"><b>${T(d.name)}</b><span>${T('{w}×{h} km, {n} communities', { w: d.size[0], h: d.size[1], n: d.towns })}</span>${n ? `<span>${T('Best: {n}', { n })}</span>` : ''}</button>`; };
+  return `<div class="hero">${lang ? `<div class="langpick">${lang}</div>` : ''}<h2>Boreal <em>Fire</em> Seasons</h2><p>${T('Which fires do you fight, and which do you monitor?')}</p></div>
+    <div class="dock">
+      ${sheet('class', `<h3>${T('Classroom')}</h3><p>${T('5 rounds on a small map, from {a} to {b}, with a question to discuss after each round. Everyone who types the same code gets the same land and weather.', { a: START_YEAR, b: START_YEAR + CLASS_ROUNDS * 10 })}</p>
+        <div class="codes"><label><span>${T('Class code')}</span><input id="classCode" maxlength="9" value="C${code}" autocapitalize="characters" autocomplete="off" aria-label="${T('Class code')}"></label><button class="primary" data-act="class">${T('Start')}</button></div>${warn}`)}
+      ${sheet('century', `<h3>${T('New century')}</h3><p>${T('10 rounds of 10 years, from {a} to {b}. How big is your region?', { a: START_YEAR, b: yearOf(ROUNDS + 1) })}</p>
+        <div class="diffs three">${Object.entries(DIFFS).map(size).join('')}</div>${levelPicker(open, lv)}${warn}${open ? moreWays(store.get('daily', null)) : ''}`)}
+      ${sheet('progress', `<h3>${T('Your progress')}</h3>${progressBox()}`)}
+      <nav class="bar4">
+        ${tab('class', 'primary', 'crew', 'Classroom', '5 rounds to play and discuss')}
+        ${sv ? `<button data-act="continue">${ICON('camp')}<span><b>${T('Continue')}</b><small>${T('Decade {n} of {m}', { n: sv.S.year, m: sv.S.rounds || 10 })}</small></span></button>` : ''}
+        ${tab('century', '', 'flame', 'New century', 'The full game')}
+        <button data-act="practice">${ICON('book')}<span><b>${T('Practice')}</b><small>${T('Learn the basics')}</small></span></button>
+      </nav>
+      <div class="foot"><a href="wiki.html" target="_blank" rel="noopener">${T('Field notes wiki')}</a><a href="cards.html" target="_blank" rel="noopener">${T('All cards')}</a><button class="linkbtn" data-tab="progress" aria-expanded="${md.tab === 'progress'}">${T('Your progress')}</button></div>
+    </div>`;
+}
+function menuTab(k) {   // open a panel of the start menu, or close it when it is open already
+  const md = S.modal, el = $('modal'); md.tab = k === md.tab ? null : k;
+  el.querySelectorAll('.sheet').forEach(p => { p.hidden = p.dataset.sheet !== md.tab; });
+  el.querySelectorAll('[data-tab]').forEach(p => p.setAttribute('aria-expanded', p.dataset.tab === md.tab));
 }
 function toMenu() { saveNow(); clearUndo(); TUT.stop(); inMenu = true; pendingModal = null; noteQueue = []; ui.card = ui.pending = null; newRun({ noStart: true }); S.modal = { kind: 'intro' }; RENDER.invalidate(); renderModal(); render(); }
 // one file per player: the run plus everything that outlasts it
