@@ -52,20 +52,12 @@ ol.refs{font-size:17px;color:var(--mute);margin:4px 0 0;padding-left:26px;line-h
   <h2 id="refs" data-t>References</h2>
   <ol class="allrefs" id="allrefs"></ol>
 </div>
-<script src="js/data.js"></script>
-<script src="js/i18n.js"></script>
-<script src="js/lang/es.js"></script>
-<script src="js/lang/fr.js"></script>
-<script src="js/lang/de.js"></script>
-<script src="js/lang/it.js"></script>
-<script src="js/lang/zh.js"></script>
-<script src="js/lang/sv.js"></script>
-<script src="js/lang/nb.js"></script>
-<script src="js/lang/ru.js"></script>
-<script src="js/lang/extra.js"></script>
+<script src="js/data.js?v=20261227"></script>
+<script src="js/i18n.js?v=20261227"></script>
+<script src="js/lang/extra.js?v=20261227"></script>
 <script>applyLang(); document.addEventListener('DOMContentLoaded', () => { const q = document.getElementById('q'); if (q) { q.placeholder = T('Search notes…'); q.setAttribute('aria-label', T('Search notes')); } });</script>
-<script src="js/art.js"></script>
-<script src="js/diagrams.js"></script>
+<script src="js/art.js?v=20261227"></script>
+<script src="js/diagrams.js?v=20261227"></script>
 <script>
 {
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -77,6 +69,7 @@ ol.refs{font-size:17px;color:var(--mute);margin:4px 0 0;padding-left:26px;line-h
     ['Fire weather', ['fwi', 'wind', 'heat', 'drought', 'climate']],
     ['How fires start', ['lightning', 'human', 'arson']],
     ['How fires behave', ['crown', 'spot', 'pyrocb', 'zombie', 'smoke']],
+    ['A century of fire', ['zones', 'carbon']],
     ['Forest and fuel', ['f_spruce', 'f_pine', 'f_aspen', 'f_peat', 'f_grass', 'fuel', 'regrowth', 'mosaic', 'peat', 'aspen']],
     ['Fighting and preventing fire', ['ia', 'crew', 'night', 'lces', 'bomber', 'heli', 'rxburn', 'firesmart']]
   ];

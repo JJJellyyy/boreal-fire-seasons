@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Boreal Fire Seasons</title>
-<meta name="claude:search" content="A pixel-art roguelike deckbuilder prototype about boreal forest fires. Survive season after season on an angled forest map that grows every year, playing cards like ground crews, water bombers, prescribed burns and community education, while lightning, zombie fires, heat domes and fire-made thunderstorms push fire across the landscape. A guided practice year and animated, referenced field notes explain the fire science for students.">
+<meta name="claude:search" content="A pixel-art roguelike deckbuilder on a hexagon map about boreal forest fires. Look after one region for a century in ten rounds of ten years, decide which fires to fight and which to monitor, choose experts who each ask only once, and get one score from community, ecosystem and climate. It ends with a timelapse of how the forest changed.">
 <meta name="theme-color" content="#0d1a14">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=VT323&family=PT+Sans+Narrow&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=20261227">
 </head>
 <body>
 <div id="app">
@@ -19,7 +19,7 @@
       <button id="howBtn" title="How to play" data-tt aria-label="How to play"><i class="ic ic-help"></i></button>
       <button id="codexBtn" title="Field notes and references" data-tt aria-label="Field notes"><i class="ic ic-book"></i></button>
       <button id="panBtn" title="Show or hide the side panels (H)" data-tt aria-label="Toggle panels"><i class="ic ic-panel"></i></button>
-      <button id="infoBtn" title="Forecast and allies" data-tt aria-label="Forecast and allies"><i class="ic ic-info"></i></button>
+      <button id="infoBtn" title="Forecast and experts" data-tt aria-label="Forecast and experts"><i class="ic ic-info"></i></button>
       <button id="setBtn" title="Settings" data-tt aria-label="Settings"><i class="ic ic-gear"></i></button>
     </div>
   </header>
@@ -27,20 +27,25 @@
     <section class="stage">
       <div class="viewwrap" id="viewwrap">
         <canvas id="view" aria-label="Forest map"></canvas>
-        <div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="fuelBtn" title="Fuel map: how much fuel each tile holds (years since fire). Key V" data-tt aria-label="Fuel map">▦</button></div>
+        <div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="fuelBtn" title="Fuel map: how much fuel each tile holds (decades since fire). Key V" data-tt aria-label="Fuel map">▦</button></div>
         <div class="hint" id="hint" hidden></div>
+        <div id="celeb" aria-live="polite" hidden></div>
         <div class="step" id="step" aria-live="polite" hidden></div>
         <div class="tip" id="tip" hidden><div id="tipText"></div><span class="cbtns"><button id="tipClose" data-t>Close</button><button class="primary" id="tipMore" data-t>Details</button></span></div>
         <div class="confirm winter" id="winterBar" hidden></div>
+        <div id="filmBar" hidden><b id="filmYear"></b><span id="filmText"></span><button id="filmPlay"></button><input type="range" id="filmPos" min="0" max="20" step="1" value="0" aria-label="Year"><button id="filmSkip">To the score</button></div>
         <div class="confirm" id="confirm" hidden>
           <span id="confirmText"></span>
-          <span class="cbtns"><button id="rotBtn" hidden data-t>Rotate (R)</button><button id="cancelBtn" data-t>Cancel (Esc)</button><button class="primary" id="okBtn" data-t>Confirm (Enter)</button></span>
+          <span class="cbtns"><button id="rotBtn" hidden data-t>Rotate (R)</button><button id="ordBtn" hidden data-t>Fight every fire</button><button id="swapBtn2" hidden>Swap</button><button id="cancelBtn" data-t>Cancel (Esc)</button><button class="primary" id="okBtn" data-t>Confirm (Enter)</button></span>
         </div>
       </div>
       <div class="handbar">
         <div id="hand"></div>
         <div class="piles">
           <div class="chip" id="piles"></div>
+          <button id="swapBtn">Swap (X)</button>
+          <button id="undoBtn" data-t>Undo (U)</button>
+          <button id="policyBtn" hidden></button>
           <button class="primary" id="endBtn"></button>
         </div>
       </div>
@@ -49,9 +54,12 @@
       <div class="sheethead"><span id="sheetPiles"></span><button id="sheetClose" data-t>Close</button></div>
       <div class="box" id="weather" data-tut="weather"></div>
       <div class="box boss" id="bossBox" hidden></div>
+      <div class="box" id="goalBox" hidden></div>
       <div class="box" data-tut="inspector"><h3 data-t>Inspector</h3><div id="insp" class="mute" data-t>Hover a tile to see what grows there.</div></div>
-      <div class="box" id="plansBox" hidden><h3 data-t>Plans this year</h3><div id="plans"></div></div>
-      <div class="box" data-tut="allies"><h3 data-t>Allies</h3><div class="allies" id="allies"></div></div>
+      <div class="box" id="stratBox" hidden></div>
+      <div class="box" id="forestBox" hidden></div>
+      <div class="box" id="plansBox" hidden><h3 data-t>Plans this decade</h3><div id="plans"></div></div>
+      <div class="box" data-tut="allies"><h3 data-t>Experts</h3><div class="allies" id="allies"></div></div>
       <div class="box"><h3 data-t>Recent field notes</h3><div id="notes"></div></div>
       <details class="box"><summary data-t>Log</summary><div id="log"></div></details>
     </aside>
@@ -61,26 +69,22 @@
 <div id="coach" hidden><div id="coachText"></div><div class="coachbtns"><button id="coachSkip" data-t>Skip tutorial</button><button class="primary" id="coachNext" data-t>Next</button></div></div>
 <div class="toast" id="toast"></div>
 
-<script src="js/data.js"></script>
-<script src="js/i18n.js"></script>
-<script src="js/lang/es.js"></script>
-<script src="js/lang/fr.js"></script>
-<script src="js/lang/de.js"></script>
-<script src="js/lang/it.js"></script>
-<script src="js/lang/zh.js"></script>
-<script src="js/lang/sv.js"></script>
-<script src="js/lang/nb.js"></script>
-<script src="js/lang/ru.js"></script>
-<script src="js/lang/extra.js"></script>
+<script src="js/data.js?v=20261227"></script>
+<script src="js/i18n.js?v=20261227"></script>
+<script src="js/lang/extra.js?v=20261227"></script>
 <script>applyLang();</script>
-<script src="js/art.js"></script>
-<script src="js/icons.js"></script>
-<script src="js/portraits.js"></script>
-<script src="js/cardart.js"></script>
-<script src="js/sound.js"></script>
-<script src="js/game.js"></script>
-<script src="js/render.js"></script>
-<script src="js/diagrams.js"></script>
-<script src="js/ui.js"></script>
+<script src="js/art.js?v=20261227"></script>
+<script src="js/icons.js?v=20261227"></script>
+<script src="js/portraits.js?v=20261227"></script>
+<script src="js/cardart.js?v=20261227"></script>
+<script src="js/sound.js?v=20261227"></script>
+<script src="js/game.js?v=20261227"></script>
+<script src="js/growth.js?v=20261227"></script>
+<script src="js/render.js?v=20261227"></script>
+<script src="js/diagrams.js?v=20261227"></script>
+<script src="js/century.js?v=20261227"></script>
+<script src="js/progress.js?v=20261227"></script>
+<script src="js/advice.js?v=20261227"></script>
+<script src="js/ui.js?v=20261227"></script>
 </body>
 </html>

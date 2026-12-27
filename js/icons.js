@@ -38,6 +38,7 @@ const ICONS = (() => {
     note: '.kkkkkkkk...|.keeeeeekk..|.keSSSeeeek.|.keeeeeeeek.|.keSSSSSSek.|.keeeeeeeek.|.keSSSSSSek.|.keeeeeeeek.|.keSSSSeeek.|.keeeeeeeek.|.kkkkkkkkkk.|............',
     wind: '............|......cc....|.....c..c...|........c...|cccccccc....|............|ccccccccccc.|...........c|cccccc....c.|......c..c..|...c..c.....|....cc......',
     hand: '....kk......|...kwwk.....|...kwwk.....|...kwwkkk...|...kwwkwwkk.|.kkkwwkwwkwk|kwwkwwwwwwwk|kwwwwwwwwwwk|.kwwwwwwwwwk|..kwwwwwwwk.|...kwwwwwsk.|...kkkkkkkk.',
+    plane: '............|.....kk.....|.....kyk....|kk...kyyk...|kyk..kyyyk..|kyykkkyyykk.|kyyyyyyyybwk|.kYyyyyyyyyk|..kkkkyyykk.|....kyyyk...|...kyyk.....|...kkk......',
     smoulder: '..s.....s...|.s..s..s....|..s..s..s...|.s..s..s....|............|..wwwwwwww..|.wwcwwwwcww.|wwcwooowwcww|wcwooyyoowcw|kNNNoyoNNNNk|kNNNNNNNNNNk|.kkkkkkkkkk.'
   };
   const url = {}, src = {};

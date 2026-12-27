@@ -246,6 +246,28 @@ const PORTRAITS = (() => {
       hair(A, h, crown(X => X > 37 ? 19 + (X - 37) * .6 + (X > 42 ? 10 : 0) : 17 + (37 - X) * .12 + (X < 21.5 ? 11 : 0), 13.2, 11), { dir: (X, Y) => (X - 40) * .5 - Y * 1.3 });
       for (let a = 3.5; a < 6; a += .03) A.px(32 + Math.cos(a) * 14.5, 26 + Math.sin(a) * 16.5, 1, 1, '#2c323c'); A.ball(45.5, 32, 2.6, 4, CLOTH.grey); A.line(44, 36, 37, 42, '#2c323c'); A.px(35, 41, 3, 2, '#1c2028');
       return { col: '#7ab4e0', from: 12 };
+    },
+    carbon(A) {   // a bog at dusk with a peat core; grey curls, round glasses, rain jacket
+      A.sky(['#3c5878', '#6c88a0', '#a8b8b0', '#d8d0a8'], 0, 40); firs(A, 38, 10, ['#2c4a48', '#3a5c56'], 21, 8); A.bg(0, 38, U, 26, '#6a6a3a');
+      for (let i = 0; i < 60; i++) A.bg(A.r() * U, 39 + A.r() * 24, 2, 1, i % 3 ? '#86824a' : '#4c5430'); for (const [x, y, w] of [[2, 44, 12], [50, 42, 13], [48, 54, 16]]) { A.bg(x, y, w, 3, '#7ca0b4'); A.bg(x + 1, y, w - 3, 1, '#c4d8dc'); }
+      const s = SKIN.dark, h = HAIR.grey;
+      hair(A, h, (X, Y) => ((X - 32) / 17) ** 2 + ((Y - 22) / 15) ** 2 < 1 + Math.sin(X * 1.1) * Math.cos(Y * .9) * .07, { dir: (X, Y) => Math.sin(X * .9) * 3 + Y * 1.4 });
+      neck(A, s); body(A, CLOTH.orange, { w: 25 }); collar(A, CLOTH.orange); A.px(31, 54, 2, 10, CLOTH.orange[1]);
+      A.px(50, 40, 6, 24, '#c8ccd4'); A.px(51, 41, 4, 23, '#4a3022'); for (let y = 43; y < 63; y += 4) A.px(51, y, 4, 1, y % 8 ? '#6e4a30' : '#2c1a14'); A.px(50, 40, 6, 1, '#f4f4f4');
+      head(A, s, { jaw: .3, w: 11.2, noEars: 1 }); eyes(A, s, { iris: '#2a1812', brow: h[1], lash: 1, age: 1 }); nose(A, s, { wide: 1 }); mouth(A, s, { grin: 1, lip: '#8a4038' });
+      hair(A, h, crown(X => 19.5 + Math.abs(X - 32) * .22 + (Math.abs(X - 32) > 11 ? 7 : 0), 13.4, 9), { dir: (X, Y) => Math.sin(X * .9) * 3 + Y * 1.4 }); glasses(A, '#e8c860');
+      return { col: '#ffe0a0', from: 10 };
+    },
+    health(A) {   // a town street in orange smoke; short dark hair, navy blazer, a clean-air mask at the chin
+      A.sky(['#8a4a2c', '#b8683a', '#d88c50', '#e8ac70'], 0, 52); A.ball(12, 14, 6, 6, ['#ffb060', '#ffd890', '#fff0c0'], { back: true });
+      for (const [x, y, w] of [[0, 34, 15], [46, 32, 18]]) { A.bg(x, y, w, 24, '#5a3a34'); A.bg(x, y - 3, w, 3, '#442a2a'); for (let i = 2; i < w - 3; i += 5) { A.bg(x + i, y + 5, 3, 4, '#ffd88a'); A.bg(x + i, y + 13, 3, 4, '#ffd88a'); } } A.bg(0, 52, U, 12, '#6a4434'); puffs(A, [[50, 18, 12], [30, 8, 14]], ['#a86844', '#bc7c50', '#cc9060']);
+      const s = SKIN.olive, h = HAIR.black;
+      hair(A, h, (X, Y) => Y > 18 && Y < 44 && Math.abs(X - 32) < 14.4 && Math.abs(X - 32) > 7, { ry: 34, dir: X => X * 1.3 });
+      neck(A, s); body(A, CLOTH.navy); lapels(A, CLOTH.teal); A.px(41, 55, 7, 5, '#f4f4f4'); A.px(44, 56, 1, 3, '#d04038'); A.px(43, 57, 3, 1, '#d04038');
+      head(A, s, { jaw: .3, w: 11.2, noEars: 1 }); eyes(A, s, { iris: '#3a2418', brow: '#140c12', lash: 1 }); nose(A, s); mouth(A, s, { lip: '#b0544c' });
+      A.shape((X, Y) => Math.abs(X - 32) < 8 - Math.abs(Y - 46) * .5 && Y > 42.5 && Y < 49 ? [(X - 32) / 10, (Y - 46) / 6] : null, CLOTH.white); for (const sd of [-1, 1]) A.line(32 + sd * 7, 44, 32 + sd * 11.5, 33, '#e8eef2');
+      hair(A, h, crown(X => 18 + Math.max(0, 40 - X) * .16 + (Math.abs(X - 32) > 11 ? 9 : 0)), { dir: (X, Y) => (X - 41) * .8 + Y * .5 });
+      return { col: '#ffc080', from: 10 };
     }
   };
   function get(k) { return cache[k] || (cache[k] = make(WHO[k] || WHO.ecolog)); }

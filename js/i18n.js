@@ -2,14 +2,10 @@
 // English is written directly in the code. Every other language lives in js/lang/<code>.js and fills I18N[code].
 // T('English text', { n: 3 }) returns the translation (or the English) with {n} filled in.
 // applyLang() copies translated names and texts over the game data (cards, field notes, allies, ...).
-const LANGS = { en: 'English', es: 'Español', fr: 'Français', de: 'Deutsch', it: 'Italiano', zh: '中文', sv: 'Svenska', nb: 'Norsk', da: 'Dansk', ru: 'Русский' };
+const LANGS = { en: 'English' };   // English only for now: the rules and texts still change
 const I18N = {};
 let touchSwap = null;   // set by js/lang/extra.js on touch screens
-let LANG = (() => {
-  try { const v = JSON.parse(localStorage.getItem('bfs-lang')); if (v && LANGS[v]) return v; } catch (e) { }
-  const nav = (navigator.language || 'en').toLowerCase().slice(0, 2);
-  return { no: 'nb', nn: 'nb' }[nav] || (LANGS[nav] ? nav : 'en');
-})();
+let LANG = 'en';
 function T(s, vars) {
   const d = I18N[LANG];
   let r = (d && d.ui && d.ui[s]) || (touchSwap ? touchSwap(s) : s);
@@ -17,7 +13,7 @@ function T(s, vars) {
   return r;
 }
 function setLang(code) {
-  try { localStorage.setItem('bfs-lang', JSON.stringify(code)); } catch (e) { }
+  try { localStorage.setItem('bfc-lang', JSON.stringify(code)); } catch (e) { }
   location.reload();
 }
 function applyLang() {

@@ -3,7 +3,7 @@
 // only the parts that name keys, hovering or right-clicking. Load it after the languages and before applyLang().
 // full: whole texts, by their English original. part: [old, new] pieces replaced inside longer texts.
 const TOUCH = matchMedia('(pointer: coarse)').matches;
-const TOUCH_KEYS = ['End turn (E)', 'Winter review (E)', 'Start fire season (E)', 'Rotate (R)', 'Cancel (Esc)', 'Confirm (Enter)', 'Fuel map (V): low → high'];   // the "(key)" is dropped
+const TOUCH_KEYS = ['Undo (U)', 'End turn (E)', 'Winter review (E)', 'Start fire season (E)', 'Rotate (R)', 'Cancel (Esc)', 'Confirm (Enter)', 'Fuel map (V): low → high'];   // the "(key)" is dropped
 const TOUCH_FULL = {   // order: English, then the languages in TOUCH_L
   'Prototype. Move with WASD or the arrow keys, scroll to zoom.': ['Drag to move the map, pinch to zoom.', 'Ziehe, um die Karte zu bewegen, und zoome mit zwei Fingern.', 'Arrastra para mover el mapa y pellizca para hacer zoom.', 'Faites glisser pour déplacer la carte, pincez pour zoomer.', 'Trascina per spostare la mappa, pizzica per lo zoom.', 'Dra for å flytte kartet, knip for å zoome.', 'Dra för att flytta kartan, nyp för att zooma.', 'Перетаскивайте карту пальцем, масштаб — двумя пальцами.', '拖动可移动地图，双指缩放。'],
   'press V on the map for the fuel map': ['tap ▦ on the map for the fuel map', 'tippe auf der Karte auf ▦ für die Brennstoffkarte', 'toca ▦ en el mapa para ver el mapa de combustible', 'touchez ▦ sur la carte pour la carte du combustible', 'tocca ▦ sulla mappa per la mappa del combustibile', 'trykk ▦ på kartet for brenselkartet', 'tryck ▦ på kartan för bränslekartan', 'нажмите ▦ на карте, чтобы увидеть карту горючего', '在地图上点按 ▦ 查看可燃物地图'],
