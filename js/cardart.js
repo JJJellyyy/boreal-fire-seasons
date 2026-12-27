@@ -718,6 +718,17 @@ const CARDART = (() => {
     frame(C.frame);
   };
 
+  // One light for all pictures: deep teal in the shade, gold where the sun falls in from the upper left, darker corners.
+  const B4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  function light(d) {
+    for (let y = 1; y < CH - 1; y++) for (let k = 1; k < CW - 1; k++) {
+      const o = (y * CW + k) * 4, l = (d[o] * .3 + d[o + 1] * .59 + d[o + 2] * .11) / 255, dz = B4[(y & 3) * 4 + (k & 3)] / 16 - .5, shade = Math.pow(1 - l, 2) * .42;
+      const u = (k + y * .62) / 26, ray = Math.max(0, Math.round((Math.max(0, Math.sin(u * 3.1 + .5)) * (1 - y / CH) * (1 - k / CW * .5) + dz * .3) * 4) / 4) * .2, corner = Math.max(0, Math.round((Math.pow(Math.hypot((k - CW / 2) / CW, (y - CH / 2) / CH) * 1.5, 3) + dz * .3) * 4) / 4) * .36;
+      [[6, 255], [42, 226], [62, 150]].forEach(([dark, gold], j) => {
+        let v = l * 255 + (d[o + j] - l * 255) * 1.16; v = (v - 118) * 1.1 + 118; v += (dark - v) * shade; v += (gold - v) * (ray + Math.max(0, l - .6) * .25); d[o + j] = Math.max(0, Math.min(255, v * (1 - corner)));
+      });
+    }
+  }
   function render(g) {
     const key = S[g] && g !== '_fallback' ? g : '_fallback';
     if (cache[key]) return cache[key];
@@ -729,6 +740,7 @@ const CARDART = (() => {
     // some scenes leave a see-through strip between the tree line and the ground: let the ground below grow up into it
     const im = cx.getImageData(0, 0, CW, CH), d = im.data;
     for (let k = 0; k < CW; k++) for (let y = CH - 2; y >= 0; y--) { const o = (y * CW + k) * 4, b = o + CW * 4; if (d[o + 3] < 255 && d[b + 3] === 255) for (let i = 0; i < 4; i++) d[o + i] = d[b + i]; }
+    light(d);
     cx.putImageData(im, 0, 0);
     return cache[key] = c;
   }

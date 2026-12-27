@@ -64,14 +64,14 @@ const RENDER = (() => {
   // Ground is painted per pixel. Every pixel looks at the three nearest hexagons, weighs them, and takes the strongest kind of
   // ground. That rounds off corners and lets shores, bogs and burn scars run in natural curves instead of tile edges.
   const GROUND = {   // [dark, mid, light, highlight] per kind of ground and season
-    spruce: { spring: ['#2f6330', '#3b7538', '#478542', '#5f9c50'], summer: ['#28592c', '#326833', '#3d773b', '#548d48'], autumn: ['#4a5a2c', '#5a6a32', '#6a783a', '#848c48'] },
-    pine: { spring: ['#4c7a38', '#5c8b40', '#6c9a48', '#8aac58'], summer: ['#44702f', '#527f38', '#628c40', '#86a050'], autumn: ['#6a6c30', '#7c7a38', '#8e8842', '#a89c52'] },
-    aspen: { spring: ['#4a8a3a', '#589c44', '#6aac4e', '#88c464'], summer: ['#3f7d34', '#4b8e3c', '#5a9c46', '#78b45a'], autumn: ['#80742e', '#968236', '#ac9240', '#ccac4e'] },
-    grass: { spring: ['#5a9a40', '#6aac4a', '#7cbc56', '#9ad06c'], summer: ['#5c9040', '#6ca048', '#80ae52', '#a4c468'], autumn: ['#8e8038', '#a49142', '#b8a250', '#d0ba68'] },
-    peat: { spring: ['#4c5c34', '#5e6e3c', '#708046', '#8e9656'], summer: ['#4a5630', '#5a663a', '#6c7842', '#8c8c50'], autumn: ['#5c4c30', '#705a36', '#866a3e', '#a4844c'] },
-    town: { spring: ['#5c9040', '#6a9e48', '#7aac52', '#94c066'], summer: ['#58843c', '#669244', '#76a04e', '#90b460'], autumn: ['#74783a', '#848642', '#96944c', '#b0a85e'] },
-    burned: { spring: ['#1c1917', '#292522', '#37322e', '#57504a'] }, brk: { spring: ['#6e5232', '#86683f', '#9a7a4c', '#b8966a'] },
-    water: { spring: ['#1d4c7a', '#255d92', '#2f70a8', '#4a90c4'] },
+    spruce: { spring: ['#1f5a44', '#357c44', '#5a9c46', '#a4c45a'], summer: ['#1a4e40', '#2d6e40', '#4f8c40', '#98b44c'], autumn: ['#3a4a3c', '#6a6234', '#94783a', '#d0a048'] },
+    pine: { spring: ['#3c7644', '#62944a', '#8cb050', '#ccd068'], summer: ['#36683e', '#5c8640', '#88a046', '#c8bc5a'], autumn: ['#66583a', '#947238', '#b88e42', '#e4b858'] },
+    aspen: { spring: ['#2f8048', '#54a24a', '#86c252', '#c8e070'], summer: ['#28704a', '#489446', '#78b24a', '#bcd264'], autumn: ['#8a5434', '#b87838', '#d89a42', '#f8c860'] },
+    grass: { spring: ['#4a9a4c', '#72b64e', '#a0cc58', '#dcea7c'], summer: ['#4c8e46', '#78a848', '#a8c052', '#e0dc74'], autumn: ['#a06c38', '#c88e40', '#e4ac50', '#fcd474'] },
+    peat: { spring: ['#35584a', '#5a7244', '#7e8c48', '#b4aa5c'], summer: ['#345048', '#586a42', '#828446', '#b8a050'], autumn: ['#52443c', '#7e6038', '#a67e3e', '#d8aa50'] },
+    town: { spring: ['#4a9a4c', '#70b050', '#98c65a', '#d0e078'], summer: ['#4a8c46', '#74a44a', '#9cb852', '#d4d470'], autumn: ['#8a6c3a', '#b08a42', '#cca24e', '#ecc868'] },
+    burned: { spring: ['#17151f', '#262230', '#38303a', '#645660'] }, brk: { spring: ['#6a4436', '#8e6440', '#ac8250', '#d8ac6c'] },
+    water: { spring: ['#0c3854', '#12546e', '#1f7486', '#62bcb8'] },
     snow: { spring: ['#c4d2dc', '#d8e3ea', '#e8f0f4', '#ffffff'] }, ice: { spring: ['#8fb4cc', '#a4c6da', '#b8d6e6', '#dceef6'] }, bog: { spring: ['#b8c6c8', '#ccd8d8', '#dee8e8', '#f6fafa'] }, ash: { spring: ['#6a6e72', '#90989e', '#bcc8d0', '#e8f0f4'] }
   };
   const KINDS = ['spruce', 'pine', 'aspen', 'grass', 'peat', 'town', 'burned', 'brk', 'water'], WATER = 8;
@@ -100,7 +100,7 @@ const RENDER = (() => {
     gKeys = keysNow;
     if (!dirty.size) return;
     const pal = groundPalette(k), wint = k === 'winter', kinds = S.grid.map(kindOf), sm = q => q * q * (3 - 2 * q), wgt = new Float32Array(KINDS.length);
-    const sand = (wint ? ['#c8d4dc', '#e4ecf0'] : ['#a8905e', '#cdb983']).map(rgb), singe = rgb(wint ? '#b4bcc2' : '#4e3e28'), foam = rgb(wint ? '#ffffff' : '#a4dcf0'), shoal = rgb(wint ? '#c4deea' : '#3f8cb8');
+    const sand = (wint ? ['#c8d4dc', '#e4ecf0'] : ['#a8905e', '#cdb983']).map(rgb), singe = rgb(wint ? '#b4bcc2' : '#4e3e28'), foam = rgb(wint ? '#ffffff' : '#c8f0e4'), shoal = rgb(wint ? '#c4deea' : '#3f9c9a');
     const berm = (wint ? ['#ffffff', '#b8c4cc'] : ['#b8986a', '#5a4026']).map(rgb);
     for (const t of dirty) {
       // the first or last tile of a row also paints the half tile between it and the edge of the map
@@ -235,7 +235,7 @@ const RENDER = (() => {
   }
   function objectsFor(t, k) {
     // sprites [{img, x, y, by, t}] with by = base line, for painter's order
-    const out = [], r = srand(t.seed * 13 + 7), ox = tileX(t.x, t.y), oy = tileY(t.y);
+    const out = [], r = srand(t.seed * 13 + 7), r2 = srand(t.seed * 29 + 3), ox = tileX(t.x, t.y), oy = tileY(t.y);
     const pk = k;
     const scorch = t.fire >= 2, ch = charOf(t);
     const add = (img, bx, by, keep) => { if (t.crew && !keep && bx < 22) return; if (k === 'winter' && t.zombie && by > 11) return;   // nothing hides the hole in the snow
@@ -247,21 +247,22 @@ const RENDER = (() => {
     if (t.tower) { add(ART.tower(), TW / 2, TH - 4); return out; }
     if (t.radioT) return out;   // the radio tower stands in a small clearing (drawn on top, with its animation)   // the lookout stands in a small clearing
     if (t.type === 'spruce' || t.type === 'pine' || t.type === 'peat') {
+      const tint = (bx, by) => { const q = nz(1, ox + Math.round(bx) + 60, oy + Math.round(by) + 30) + (r2() - .5) * .5; return q < .4 ? 1 : q > .62 ? 2 : 0; };
       const fs = t.rxd ? fuelFor(t) : t.fuel0 ? t.fuel0 : t.fuel;
       const n = t.type === 'peat' ? 2 : 2 + Math.min(6, Math.round(fs * 1.2)) - (t.rxd ? 2 : 0);   // an under-burned stand has no small understorey trees
       for (let i = 0; i < n; i++) {
         const bx = 5 + r() * (TW - 10), by = 6 + r() * (TH - 6), dead = r() < ch;
-        if (t.type === 'peat') { add(dead ? ART.snag(8, t.seed + i) : ART.spruce(9 + Math.floor(r() * 6), scorch ? PAL.scorch : PAL.spruce[pk], t.seed + i), bx, by); continue; }
+        if (t.type === 'peat') { add(dead ? ART.snag(8, t.seed + i) : ART.spruce(9 + Math.floor(r() * 6), ART.vary(scorch ? PAL.scorch : PAL.spruce[pk], tint(bx, by)), t.seed + i), bx, by); continue; }
         const h = (t.type === 'spruce' ? 14 : 16) + Math.floor(fs * 3.6) + Math.floor(r() * 5);
         if (dead) { add(ART.snag(Math.round(h * .75), t.seed + i), bx, by); continue; }
-        const pal = scorch ? PAL.scorch : t.type === 'spruce' ? PAL.spruce[pk] : PAL.pine[pk];
+        const pal = ART.vary(scorch ? PAL.scorch : t.type === 'spruce' ? PAL.spruce[pk] : PAL.pine[pk], tint(bx, by));
         add(t.type === 'spruce' ? ART.spruce(h, pal, t.seed + i) : ART.pine(h, pal, t.seed + i), bx, by);
       }
     } else if (t.type === 'aspen') {
       const af = t.rxd ? fuelFor(t) : t.fuel, n = 2 + Math.min(3, Math.round(af));
       for (let i = 0; i < n; i++) {
         const bx = 6 + r() * (TW - 12), by = 7 + r() * (TH - 7), h = 13 + af * 5 + Math.floor(r() * 4);
-        add(r() < ch ? ART.snag(h - 3, t.seed + i) : k === 'winter' ? ART.bare(h, t.seed + i) : ART.aspen(h, scorch ? PAL.scorch : PAL.aspen[pk], t.seed + i), bx, by);
+        add(r() < ch ? ART.snag(h - 3, t.seed + i) : k === 'winter' ? ART.bare(h, t.seed + i) : ART.aspen(h, ART.vary(scorch ? PAL.scorch : PAL.aspen[pk], [0, 2, 0, k === 'autumn' ? 3 : 1][Math.floor(r2() * 4)]), t.seed + i), bx, by);
       }
     } else if (t.type === 'burned') {
       for (let i = 0; i < 4; i++) add(ART.snag(7 + Math.floor(r() * 12), t.seed + i), 5 + r() * (TW - 10), 7 + r() * (TH - 7));
@@ -317,9 +318,24 @@ const RENDER = (() => {
   // treesNow holds every tree and house on the map, sorted by base line, so people and tents can be tucked in between them.
   let treesNow = [], floorC, floorX;
   const zombieBehind = t => [nbrAt(t, 5), nbrAt(t, 0), inb(t.x, t.y - 2) && tile(t.x, t.y - 2)].some(n => n && n.zombie);
-  function objShadow(c, o, k) {   // shadows fall to the lower right, as soft ellipses at the foot of each object
-    c.globalAlpha = k === 'winter' ? .2 : .3; const w = Math.max(4, Math.round(o.img.width * .8)), x0 = o.x + Math.round(o.img.width * .4);
-    for (let j = -1; j <= 1; j++) P(c, x0 + Math.abs(j) + j, o.by - 1 + j, w - Math.abs(j) * 2, 1, k === 'winter' ? '#4a6a86' : '#06140c'); c.globalAlpha = 1;
+  function objShadow(c, o, k) {   // the low sun throws every shape to the lower right, over a darker spot right at the foot
+    const sh = ART.castShadow(o.img); c.globalAlpha = k === 'winter' ? .26 : .4; c.drawImage(sh, o.x, o.by - 1);
+    const w = Math.max(4, Math.round(o.img.width * .7)), x0 = o.x + Math.round(o.img.width * .2);
+    for (let j = -1; j <= 1; j++) P(c, x0 + Math.abs(j), o.by - 1 + j, w - Math.abs(j) * 2, 1, k === 'winter' ? '#24407a' : '#041a2a'); c.globalAlpha = 1;
+  }
+  // still water mirrors what stands behind it, broken up into rows
+  let mirC = null, mirX, maskC, maskX;
+  function drawMirror(objs, k) {
+    if (k === 'winter' || !S.grid.some(t => t.type === 'water')) return;
+    if (!mirC || mirC.width !== WORLD_W || mirC.height !== WORLD_H) { [mirC, mirX] = mk(WORLD_W, WORLD_H); [maskC, maskX] = mk(WORLD_W, H * TH); }
+    const m = maskX.createImageData(WORLD_W, H * TH); for (let i = 0; i < gKind.length; i++) if (gKind[i] === WATER) m.data[i * 4 + 3] = 255; maskX.putImageData(m, 0, 0);
+    mirX.globalCompositeOperation = 'source-over'; mirX.clearRect(0, 0, WORLD_W, WORLD_H);
+    for (const o of objs) {
+      const w = o.img.width, h = o.img.height, cx = o.x + (w >> 1); let gap = 0; while (gap < 13 && kindAt(cx, o.by + gap) !== WATER) gap++; if (gap >= 13) continue;
+      for (let y = 0; y < h * .8; y++) if ((o.by + y) % 5 !== 4) mirX.drawImage(o.img, 0, h - 1 - y, w, 1, o.x + ((o.by + y) % 3 === 0 ? 1 : 0), o.by + y + 1, w, 1);
+    }
+    mirX.globalCompositeOperation = 'destination-in'; mirX.drawImage(maskC, 0, BOARD_Y);
+    tx.globalAlpha = .5; tx.drawImage(mirC, 0, 0); tx.globalAlpha = 1;
   }
   function drawObj(c, o, a = 1) {
     c.globalAlpha = o.a * a; c.drawImage(o.img, o.x, o.y);
@@ -428,6 +444,7 @@ const RENDER = (() => {
     let objs = [];
     for (const t of S.grid) objs.push(...objectsFor(t, k));
     objs = openViews(objs).sort((a, b) => a.by - b.by); treesNow = objs;
+    drawMirror(objs, k);
     for (const o of objs) objShadow(tx, o, k);
     for (const o of objs) { o.a = k === 'winter' && o.t.type !== 'town' && zombieBehind(o.t) && o.img.height > (o.by - tileY(o.t.y)) + 4 ? .45 : 1; drawObj(tx, o); }
     if (k === 'winter') {
@@ -443,10 +460,10 @@ const RENDER = (() => {
   let bgKey = '', skyC, foreC;
   const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
   function skyCols(k) {
-    if (hot()) return ['#b85a3a', '#c86a40', '#d8804a', '#e8a060', '#f0b870', '#f4cc84'];
-    if (parched()) return ['#6a5a5a', '#7a6660', '#8e7466', '#a8866e', '#c09a78', '#d4b088'];
-    return { spring: ['#5a9cc8', '#6eaad2', '#86badc', '#a0cae4', '#bcdaea', '#d6e8ec'], summer: ['#3a86c4', '#4c94cc', '#64a6d6', '#80b8e0', '#a2cce6', '#c4e0ec'],
-      autumn: ['#6a86a4', '#7e94ac', '#96a4b0', '#b0b4b0', '#ccbea6', '#e2c69c'], winter: ['#86a2b8', '#98b0c4', '#acc0d0', '#c2d2de', '#d6e2ea', '#eaf0f4'] }[k];
+    if (hot()) return ['#4a1e3c', '#842c40', '#c4483a', '#ec7a3c', '#ffae58', '#ffd884'];
+    if (parched()) return ['#5a4a6a', '#8a6070', '#b87c6c', '#dca06c', '#f4c480', '#ffe4a4'];
+    return { spring: ['#2f86a4', '#5aa8b4', '#8cc8bc', '#bce0c0', '#e4f0c8', '#fff0bc'], summer: ['#1c6e9e', '#3890b4', '#64b2c0', '#98d0c4', '#ccE8c8', '#f8f0bc'],
+      autumn: ['#5a4478', '#965a78', '#cc7464', '#f09a5c', '#ffc474', '#ffe6a4'], winter: ['#1c2c62', '#2c4480', '#486aa0', '#7490bc', '#b0a8cc', '#f0c4c8'] }[k].map(c => c.toLowerCase());
   }
   function buildBackdrop(k) {
     const SH = SKY + 12;
@@ -470,8 +487,8 @@ const RENDER = (() => {
     [foreC] = mk(WORLD_W, BOARD_Y + 2); const fx = foreC.getContext('2d');
     const r = srand(1234 + WORLD_W);
     const ranges = [
-      { base: SKY - 14, amp: 30, f: [.011, .037, .09], cols: k === 'winter' ? ['#9ab0c0', '#b4c6d4', '#86a0b2'] : ['#7f98a8', '#98b0bc', '#6a8494'], snow: 26 },
-      { base: SKY - 6, amp: 20, f: [.017, .051, .13], cols: k === 'winter' ? ['#7c96a8', '#9ab0c0', '#6a8496'] : ['#5f7f88', '#7896a0', '#4e6c76'], snow: 99 }
+      { base: SKY - 14, amp: 30, f: [.011, .037, .09], cols: k === 'winter' ? ['#7c94c4', '#b4c4e8', '#5c78ac'] : k === 'autumn' || S.boss ? ['#a8688c', '#d88c84', '#80507c'] : ['#6ca4ac', '#a4ccb8', '#4c8498'], snow: 26 },
+      { base: SKY - 6, amp: 20, f: [.017, .051, .13], cols: k === 'winter' ? ['#5c78ac', '#90a8d4', '#445e94'] : k === 'autumn' || S.boss ? ['#7c4c70', '#a86470', '#5c3860'] : ['#44808c', '#74aca4', '#306878'], snow: 99 }
     ];
     ranges.forEach((R, ri) => {
       const ph = r() * 10, hgt = x => R.amp * (.55 + .3 * Math.sin(x * R.f[0] + ph) + .12 * Math.sin(x * R.f[1] + ph * 2) + .05 * Math.sin(x * R.f[2] + ri));
@@ -480,14 +497,14 @@ const RENDER = (() => {
         // faces rising toward the light (upper left) are lit, the others are in shade
         P(fx, x, top, 1, BOARD_Y - top, slope < 0 ? R.cols[2] : R.cols[0]);
         P(fx, x, top, 1, 2, slope < 0 ? R.cols[0] : R.cols[1]);
-        if (h > R.snow || k === 'winter') { const sd = Math.max(2, Math.round((h - R.snow) * .5) + (k === 'winter' ? 4 : 0)); P(fx, x, top, 1, sd, slope < 0 ? '#c8d6e0' : '#f0f6fa'); }
+        if (h > R.snow || k === 'winter') { const sd = Math.max(2, Math.round((h - R.snow) * .5) + (k === 'winter' ? 4 : 0)); P(fx, x, top, 1, sd, slope < 0 ? (k === 'winter' ? '#90a4d4' : '#c4d8dc') : (k === 'autumn' ? '#ffd8a8' : '#f8fae8')); }
       }
       fx.globalAlpha = .25; P(fx, 0, R.base - 6, WORLD_W, BOARD_Y, skyCols(k)[4]); fx.globalAlpha = 1;   // haze at the foot
     });
     const layers = [
-      { base: SKY - 16, pal: PAL.haze1, h: [10, 17], gap: [3, 9], jit: 3 },
-      { base: SKY - 4, pal: k === 'winter' ? PAL.haze2w : PAL.haze2, h: [13, 22], gap: [4, 10], jit: 3 },
-      { base: SKY + 9, pal: k === 'winter' ? PAL.haze3w : PAL.haze3, h: [16, 27], gap: [4, 11], jit: 2 }
+      { base: SKY - 16, pal: k === 'autumn' || S.boss ? PAL.haze1a : k === 'winter' ? PAL.haze1w : PAL.haze1, h: [10, 17], gap: [3, 9], jit: 3 },
+      { base: SKY - 4, pal: k === 'winter' ? PAL.haze2w : k === 'autumn' || S.boss ? PAL.haze2a : PAL.haze2, h: [13, 22], gap: [4, 10], jit: 3 },
+      { base: SKY + 9, pal: k === 'winter' ? PAL.haze3w : k === 'autumn' || S.boss ? PAL.haze3a : PAL.haze3, h: [16, 27], gap: [4, 11], jit: 2 }
     ];
     layers.forEach((L, li) => {
       const ground = x => L.base + Math.round(Math.sin(x * .021 + li * 2) * 3 + Math.sin(x * .07 + li) * 1.5);
@@ -515,7 +532,7 @@ const RENDER = (() => {
     const tr = turning(), old = tr && tr.bg, oa = !old ? 0 : tr === cur ? 1 - clamp((time - tr.t0) / tr.dur * 1.6 - .15, 0, 1) : 1;   // the sky and the hills fade into the new season
     wx.drawImage(skyC, 0, 0);
     if (oa) { wx.globalAlpha = oa; wx.drawImage(old[0], 0, 0); wx.globalAlpha = 1; }
-    const cpal = hot() ? ['#d89a7a', '#f0c8a8', '#fff0e0'] : k === 'autumn' || S.boss ? ['#a8a8b0', '#d8d8dc', '#f4f4f4'] : ['#b8cce0', '#e8f2f8', '#ffffff'];
+    const cpal = hot() ? ['#d89a7a', '#f0c8a8', '#fff0e0'] : k === 'winter' ? ['#5a70a4', '#8c9cc8', '#dcc8dc'] : k === 'autumn' || S.boss ? ['#a8607c', '#e89474', '#ffe0a8'] : ['#84b4c4', '#d4ecd8', '#fffce4'];
     for (const [ox, oy, w, sp] of CLOUDS) {
       const img = ART.cloud(w, ox, cpal), span = WORLD_W + 120, x = ((time / 260 * sp + ox) % span) - 60;
       wx.drawImage(img, Math.round(x), oy);
@@ -546,7 +563,7 @@ const RENDER = (() => {
         const life = 2600 + i * 370, q = ((time + t.seed * 7 + i * 977) % life) / life, r = srand(t.seed + i * 31 + Math.floor((time + t.seed * 7 + i * 977) / life)), a = Math.sin(q * Math.PI);
         const px = Math.round(ox + 3 + r() * (TW - 10) + q * 4), py = Math.round(oy + 3 + r() * (TH - 7)), w = 2 + Math.round(a * 4);
         if (kindAt(px - 1, py) !== WATER || kindAt(px + w, py) !== WATER) continue;
-        wx.globalAlpha = a * .8; P(wx, px, py, w, 1, i % 2 ? '#6ab0dc' : '#8fd0f0'); if (w > 4) P(wx, px + 1, py - 1, w - 3, 1, '#c4ecff');
+        wx.globalAlpha = a * .8; P(wx, px, py, w, 1, i % 2 ? '#5cb4b4' : '#9ce0d4'); if (w > 4) P(wx, px + 1, py - 1, w - 3, 1, '#f4ffe4');
       }
       wx.globalAlpha = 1;
     }
@@ -1719,7 +1736,6 @@ const RENDER = (() => {
     drawWater(now);
     drawTurning(now);
     drawWinter(now);
-    drawSmoulders(now);
     drawZone();
     labels = []; if (!S.winter) for (const m of S.markers) drawMarker(m, now);
     // fires, crews, rangers, masts and animals, from the back of the map to the front
@@ -1751,6 +1767,9 @@ const RENDER = (() => {
     }
     updWild(now, dt); for (const w of wild) act(w.y, () => { drawWild(w, now); if (w.k === 'moose') cover(w.x - 12, w.y - 19, w.x + 12, w.y, .6); });
     acts.sort((a, b) => a.by - b.by).forEach(a => a.draw());
+    LIGHT.over(wx, now);
+    for (const t of S.grid) if (t.fire > 0 && !veil.has(t.x + ',' + t.y)) fireOn(t, t.fire, now, 1, true);   // flames give light: no shade or haze lies over them
+    drawSmoulders(now);
     // fire forecast ("intents"): tiles likely to catch when the turn ends
     if (!S.winter && !busy() && !S.filming) {
       if (fcVer !== S.ver) { fcVer = S.ver; fcCache = spreadForecast(); homeCache = homesAtRisk(); }
@@ -1836,9 +1855,15 @@ const RENDER = (() => {
     if (!busy()) { user.x = lim(user.x, hw, WORLD_W); user.y = limY(user.y); }
     let sx = 0, sy = 0; if (shake > 0) { sx = (vrnd() - .5) * shake; sy = (vrnd() - .5) * shake; shake *= .86; if (shake < .5) shake = 0; }
     vx.imageSmoothingEnabled = false;
-    vx.setTransform(1, 0, 0, 1, 0, 0); vx.fillStyle = '#0d1a14'; vx.fillRect(0, 0, view.width, view.height);
+    vx.setTransform(1, 0, 0, 1, 0, 0); vx.fillStyle = '#060d14'; vx.fillRect(0, 0, view.width, view.height);
     vx.setTransform(s, 0, 0, s, Math.round(CX - cxx * s + sx * s), Math.round(CY - cyy * s + sy * s));
     vx.drawImage(world, 0, 0);
+    // the forest goes on beyond the map: mirrored, and sunk in shadow so nobody takes it for ground to play on
+    const gapL = CX - cxx * s, gapR = view.width - (gapL + WORLD_W * s);
+    if (gapL > 1 || gapR > 1) {
+      for (const [on, x0] of [[gapL > 1, 0], [gapR > 1, WORLD_W * 2]]) if (on) { vx.save(); vx.translate(x0, 0); vx.scale(-1, 1); vx.drawImage(world, 0, 0); vx.restore(); }
+      vx.fillStyle = '#04101ad0'; if (gapL > 1) vx.fillRect(-WORLD_W, 0, WORLD_W, WORLD_H); if (gapR > 1) vx.fillRect(WORLD_W, 0, WORLD_W, WORLD_H);
+    }
     vx.setTransform(1, 0, 0, 1, 0, 0);
     const toScreen = (x, y) => [CX + (x - cxx) * s, CY + (y - cyy) * s];
     RENDER.toWorld = (px, py) => [cxx + (px * dpr - CX) / s, cyy + (py * dpr - CY) / s];

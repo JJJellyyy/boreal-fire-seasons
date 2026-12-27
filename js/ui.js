@@ -458,17 +458,18 @@ function openModal(m) {
 }
 function closeModal() {
   if (S.over && S.modal && S.modal.kind !== 'over' && !pendingModal && !FILM.active) { openModal({ kind: 'over' }); return; }   // notes read after a lost run lead back to its summary
-  S.modal = null; $('overlay').classList.remove('on'); render();
+  S.modal = null; SCENE.show(false); $('overlay').classList.remove('on'); render();
 }
 function renderModal() {
   const o = $('overlay'), el = $('modal'), md = S.modal;
+  SCENE.show(!!md && md.kind === 'intro');
   if (!md) { o.classList.remove('on'); return; }
   o.classList.add('on'); el.classList.toggle('start', md.kind === 'intro'); document.body.classList.remove('sheet'); hideTip(); if (md !== renderModal.last) { renderModal.last = md; el.scrollTop = o.scrollTop = 0; }
   diagId = null;
   if (md.kind === 'intro') {
     const done = store.get('tutDone', false) || store.get('lvlOpen', 0) > 0, sv = savedRun();
     const diffs = Object.entries(DIFFS), lv = curLvl();
-    el.innerHTML = `<div class="hero"><canvas id="hero"></canvas><div class="langpick">${langPicker()}</div><h2>Boreal <em>Fire</em> Seasons</h2><p>${T('One hundred years of forest, fire and people. Which fires do you fight, and which do you monitor?')}</p></div>
+    el.innerHTML = `<div class="hero"><div class="langpick">${langPicker()}</div><h2>Boreal <em>Fire</em> Seasons</h2><p>${T('One hundred years of forest, fire and people. Which fires do you fight, and which do you monitor?')}</p></div>
       <div class="body"><div class="menu">
         ${sv ? `<button class="pick cont" data-act="continue"><h4>▶ ${T('Continue your run')}</h4><p>${T('Decade {n} of {m}, {d} region. Starting a new run replaces it.', { n: sv.S.year, m: ROUNDS, d: T(DIFFS[sv.S.diff].name).toLowerCase() })}</p></button>` : ''}
         <button class="pick ${done || sv ? '' : 'rec'}" data-act="practice"><canvas data-portrait="ecolog"></canvas><h4>${T('Practice round')}</h4>${done || sv ? '' : `<span class="badge">${T('Start here')}</span>`}<p>${T('A short guided round for the basics: cards, fires and crews.')}</p></button>
@@ -477,7 +478,7 @@ function renderModal() {
         ${store.get('lvlOpen', 0) ? moreWays(store.get('daily', null)) : ''}
       </div>
       <div class="foot"><a href="wiki.html" target="_blank" rel="noopener">${T('Field notes wiki')}</a><a href="cards.html" target="_blank" rel="noopener">${T('All cards')}</a><details><summary>${T('Your progress')}</summary>${progressBox()}</details></div></div>`;
-    heroArt($('hero')); el.querySelectorAll('canvas[data-portrait]').forEach(drawPortrait);
+    el.querySelectorAll('canvas[data-portrait]').forEach(drawPortrait);
   } else if (md.kind === 'goal') {
     if (!S.goalOpts) { closeModal(); return; }
     el.innerHTML = goalModal();

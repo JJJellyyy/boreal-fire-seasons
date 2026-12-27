@@ -9,18 +9,28 @@ const ART = (() => {
 
   // palettes: [outline, shadow, mid, light, highlight]
   const PAL = {
-    spruce: { spring: ['#0b2416', '#143a22', '#1f5230', '#2f6e3e', '#4f8f55'], summer: ['#0b2416', '#123620', '#1b4c2c', '#2a663a', '#47864e'], autumn: ['#0b2416', '#173620', '#22492c', '#2f6138', '#4f7d4c'], winter: ['#1c3834', '#27483f', '#4a6c66', '#c2d4de', '#f6fafc'] },
-    pine: { spring: ['#10261a', '#1c4a2a', '#2d6a38', '#3f8a46', '#6aac5e'], summer: ['#10261a', '#1a4428', '#2a6234', '#3b8042', '#5fa058'], autumn: ['#10261a', '#22442a', '#335e34', '#46783e', '#6e9656'], winter: ['#1e3a32', '#2c5040', '#52746a', '#c8d8e0', '#f6fafc'] },
-    aspen: { spring: ['#2a4a1a', '#4f8a32', '#6fae45', '#8ccf5a', '#b6e57c'], summer: ['#1f3a16', '#3f7a2e', '#5a9e3e', '#78bd52', '#9ad46a'], autumn: ['#6a3a0a', '#b0741a', '#d39a22', '#ecc23a', '#f8e070'] },
+    // shadows lean to deep teal, lit sides to warm yellow-green: the light in the game is always a little golden
+    spruce: { spring: ['#06242c', '#0e4040', '#1d6248', '#3f8a4c', '#a4c860'], summer: ['#05202a', '#0b3a3e', '#175844', '#357f46', '#94ba50'], autumn: ['#0c1f30', '#14383e', '#275440', '#57763e', '#c0a848'], winter: ['#16304c', '#24506a', '#4a7c90', '#c4d8ee', '#ffffff'] },
+    pine: { spring: ['#0c2c30', '#175040', '#2f7a44', '#63a24a', '#c0d468'], summer: ['#0a2830', '#14483e', '#2a6e40', '#579644', '#b2c858'], autumn: ['#142634', '#244640', '#456a3c', '#84903c', '#dcb850'], winter: ['#1a344e', '#2c5870', '#528294', '#ccdef0', '#ffffff'] },
+    aspen: { spring: ['#1c5a48', '#3f8e48', '#74b850', '#a8d85c', '#e4f490'], summer: ['#144c48', '#2f7e46', '#5ca84a', '#94c84e', '#d8ea78'], autumn: ['#7a2c2c', '#c2542a', '#ec8a2c', '#fcbc3c', '#ffec8c'] },
     scorch: ['#0a0806', '#1c1410', '#2e1e14', '#4a2a18', '#6a3a1c'],
-    haze1: ['#5d7f88', '#5d7f88', '#6a8d95', '#7a9ca3', '#86a8ae'],
-    haze2: ['#2f5a48', '#2f5a48', '#3a6a52', '#46785c', '#54866a'],
-    haze2w: ['#6c868e', '#6c868e', '#7e98a0', '#a8bec8', '#c4d6de'], haze3w: ['#3c5c5c', '#48686a', '#587a7c', '#a4bcc6', '#dfeaf0'],   // the same tree lines in snow
-    haze3: ['#163a28', '#163a28', '#1d4a32', '#26583a', '#2f6644']
+    haze1: ['#4c848c', '#4c848c', '#5c9698', '#74aca4', '#8cc0ac'], haze1a: ['#8c5870', '#8c5870', '#a0687a', '#b87c78', '#d0947c'], haze1w: ['#6c88b8', '#6c88b8', '#809cc8', '#a4bce0', '#c4d4f0'],
+    haze2: ['#1c5254', '#1c5254', '#286458', '#3c7c5c', '#589460'], haze2a: ['#4c3454', '#4c3454', '#644458', '#885c54', '#b07c50'],
+    haze2w: ['#48649c', '#48649c', '#5c78ac', '#90a8d4', '#c0d0f0'], haze3w: ['#243c74', '#2c4680', '#40609c', '#90a8d8', '#dce8ff'],   // the same tree lines in snow
+    haze3: ['#0a3038', '#0a3038', '#144440', '#286048', '#488050'], haze3a: ['#241c38', '#241c38', '#38303c', '#5c4c3c', '#94743c']
   };
 
   // distant trees are flat silhouettes: their trunks take the haze colour too, never bark brown or birch white
-  for (const k of ['haze1', 'haze2', 'haze3', 'haze2w', 'haze3w']) PAL[k].mono = true;
+  for (const k of ['haze1', 'haze2', 'haze3', 'haze1a', 'haze2a', 'haze3a', 'haze1w', 'haze2w', 'haze3w']) PAL[k].mono = true;
+
+  // one stand is never one green: v 0 as painted, 1 cooler and deeper, 2 warmer and sunnier, 3 (aspen in autumn) red
+  const varied = new Map();
+  function vary(pal, v) {
+    if (!v || !pal || pal.mono || pal === PAL.scorch) return pal;
+    let m = varied.get(pal); if (!m) varied.set(pal, m = {}); if (m[v]) return m[v];
+    const [to, amt] = [0, ['#0a3a5c', .2], ['#c89a30', .17], ['#d8301c', .42]][v], T = to.match(/\w\w/g).map(h => parseInt(h, 16));
+    return m[v] = pal.map((c, i) => '#' + c.slice(1).match(/\w\w/g).map((h, j) => Math.round(parseInt(h, 16) * (1 - amt) + T[j] * amt).toString(16).padStart(2, '0')).join(''));
+  }
 
   // ---- black spruce: narrow spire with drooping branch tiers and a club top ----
   function spruce(h, pal, seed) {
@@ -48,6 +58,7 @@ const ART = (() => {
         else if (t === tier - 1) tone = Math.max(1, tone - 1);
         if (Math.abs(dx) === side && side > 0) tone = rel < 0 ? (t === tier - 1 ? 3 : 2) : 0;   // lit tips left, dark edge right
         if (r() < 0.07) tone = Math.max(0, tone - 1);
+        if (depth > .72 && !pal.mono && h > 12 && tone > 0 && (depth > .88 || (dx + y) % 2)) tone--;   // the foot of the tree stands in the shade of the stand
         P(x, cx + dx, y, 1, 1, pal[tone]);
       }
     }
@@ -62,7 +73,7 @@ const ART = (() => {
     const w = Math.max(8, Math.round(h * 0.55)), [c, x] = mk(w + 4, h + 3), cx = (w + 4) >> 1, r = srand(seed * 7 + h);
     // trunk: 2-3 px wide with a lit left edge, bark flecks and a few bare branch stubs (jack pine self-prunes)
     const ty0 = Math.floor(h * 0.3), th = h - ty0 + 2, tw = h >= 24 ? 3 : 2, tl = cx - (tw >> 1);
-    P(x, tl, ty0, tw, th, '#8a4a2a'); P(x, tl, ty0, 1, th, '#c0784a'); P(x, tl + tw - 1, ty0, 1, th, '#5e3018');
+    P(x, tl, ty0, tw, th, '#8e4430'); P(x, tl, ty0, 1, th, '#e08a4c'); P(x, tl + tw - 1, ty0, 1, th, '#4e2434');
     for (let y = ty0 + 2; y < h; y += 3 + Math.floor(r() * 3)) P(x, tl + Math.floor(r() * tw), y, 1, 1, '#4a2814');
     for (let y = ty0 + 3; y < h * 0.7; y += 4 + Math.floor(r() * 4)) { const s = r() < .5 ? -1 : 1; P(x, s < 0 ? tl - 1 : tl + tw, y, 1, 1, '#5e3018'); }
     // crown: several blobs
@@ -286,6 +297,16 @@ const ART = (() => {
     return cache[key] = c;
   }
 
+  // ---- the shadow a sprite throws on the ground, falling away to the lower right ----
+  const shadows = new WeakMap();
+  function castShadow(img) {
+    if (shadows.has(img)) return shadows.get(img);
+    const w = img.width, h = img.height, sh = Math.max(3, Math.round(h * .42)), lean = Math.round(h * .5), [c, x] = mk(w + lean, sh);
+    for (let y = 0; y < sh; y++) x.drawImage(img, 0, h - 1 - Math.floor(y / sh * h), w, 1, Math.round(y / sh * lean), y, w, 1);   // row 0 is the foot
+    x.globalCompositeOperation = 'source-in'; x.fillStyle = '#041a2a'; x.fillRect(0, 0, w + lean, sh);
+    shadows.set(img, c); return c;
+  }
+
   // ---- soft light on the ground and in the air around a fire: dithered rings that fade out, no hard box ----
   function glow(rx, ry, col, strength = 1) {
     const key = 'gw' + rx + '_' + ry + col + strength; if (cache[key]) return cache[key];
@@ -340,5 +361,5 @@ const ART = (() => {
     g.forEach((row, y) => [...row].forEach((ch, i) => { if (ch !== '.') { x.fillStyle = GP[ch]; x.fillRect(i, y, 1, 1); } }));
   }
 
-  return { mk, srand, P, PAL, spruce, pine, aspen, bare, snag, cabin, cloud, pyrocb, tower, tent, person, flame, puff, glow, zombie, glyph, shade };
+  return { mk, srand, P, PAL, vary, castShadow, spruce, pine, aspen, bare, snag, cabin, cloud, pyrocb, tower, tent, person, flame, puff, glow, zombie, glyph, shade };
 })();
