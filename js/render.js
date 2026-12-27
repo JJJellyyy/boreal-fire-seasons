@@ -748,7 +748,7 @@ const RENDER = (() => {
   function line(kind) { const L = LINES[kind], n = pokes[kind] = (pokes[kind] || 0) + 1; return kind === 'moose' ? L[Math.min(L.length - 1, n - 1)] : L[Math.floor(vrnd() * L.length)]; }
   let spVer = -1, spCache = [], crCache = [], pyCache = [], cpCache = [];
   // While years or seasons pass, people and animals hurry: their clock runs faster than the one of the flames and the water.
-  let lifeT = performance.now();
+  let lifeT = performance.now(), lifeOff = 0;
   const rush = () => S.filming === 2 ? 5 : isTurn(cur) && !S.winter ? 3.5 : 1;
   let wild = [], wildKey = '', lastChat = 0, nextChat = 60000 + Math.random() * 120000;
   const mapKey = () => sizeKey + S.grid[0].seed + '.' + S.grid[S.grid.length - 1].seed;   // a new run on a map of the same size is a new map
@@ -759,7 +759,7 @@ const RENDER = (() => {
     if (lake.length) { const t = lake[Math.floor(vrnd() * lake.length)]; wild.push({ k: 'loon', x: tcx(t.x, t.y), y: tcy(t.y) + 4, dive: 0 }); }
   }
   function updWild(now, dt) {
-    const hurry = rush(); lifeT += dt * Math.min(hurry, 3);
+    const hurry = rush(); lifeT += dt * Math.min(hurry, 3); lifeOff = lifeT - now;
     if (wildKey !== mapKey()) initWild();
     for (const a of wild) {
       if (a.k === 'moose') {
@@ -805,7 +805,7 @@ const RENDER = (() => {
     }
   }
   // clicking the map with no card selected: people, animals and places answer back
-  const rangerAt = (t, now) => { const a = lifeT / 2600 + t.seed, r = patrolR(t); return [tcx(t.x, t.y) + Math.cos(a) * TW * .95 * r, tcy(t.y) + Math.sin(a) * TH * .8 * r + 6, a]; };
+  const rangerAt = (t, now, clock) => { const a = (typeof clock === 'number' ? clock : lifeT) / 2600 + t.seed, r = patrolR(t); return [tcx(t.x, t.y) + Math.cos(a) * TW * .95 * r, tcy(t.y) + Math.sin(a) * TH * .8 * r + 6, a]; };
   // who is under the pointer: the figures themselves, not the tile they belong to
   function who(x, y) {
     const now = performance.now(), z = Math.max(0, 7 / (RENDER.scale || 1) - 3);   // zoomed out, a little more room to click
@@ -2078,6 +2078,15 @@ const RENDER = (() => {
     if (!RENDER.toWorld) return null;
     return tileAt(...RENDER.toWorld(px, py));
   }
+  // a view of js/pov.js covers the map: its clock, animals, events and sounds go on as always, but nothing is painted
+  let mute = null;
+  function undrawn(now) {
+    ensureSize(); const dt = Math.min(50, now - (lastT || now)), e = turning(), was = wx; lastT = now; if (e && !e.taken) takeOld(e);
+    if (terrainVer !== S.ver || terrainKey !== seasonKey()) drawTerrain();
+    updWild(now, dt); if (window.SFX) SFX.ambient(S.grid.reduce((n, t) => n + (t.fire > 0 ? 1 : 0), 0), now);
+    wx = mute || (mute = mk(1, 1)[1]); try { drawEvent(now); } finally { wx = was; } particles.length = floats.length = 0; flash = shake = 0;
+  }
   function invalidate() { terrainVer = -1; }
-  return { frame, play, busy, skip, canSkip, toggleFast, setUI, zoomBy, lookAt, drift, get rush() { return rush(); }, clearHands() { hands = new Map(); floats = []; }, scale: 1, pan, tileAtScreen, settings, invalidate, keys, toWorld: null, cam, user, floats: f => floats.push(f), poke, who, say, get animOpen() { return animOpen(); }, get cur() { return cur; }, get wild() { return wild; } };
+  return { frame, play, busy, skip, canSkip, toggleFast, setUI, zoomBy, lookAt, drift, get rush() { return rush(); }, clearHands() { hands = new Map(); floats = []; }, scale: 1, pan, tileAtScreen, settings, invalidate, keys, toWorld: null, cam, user, floats: f => floats.push(f), poke, who, say, get animOpen() { return animOpen(); }, get cur() { return cur; }, get wild() { return wild; },
+    pov: { tick: undrawn, get queue() { return queue; }, get veil() { return veil; }, nearLake, tankerX, get floor() { return floorC; }, get kinds() { return gKind; }, rangerAt: (t, now) => rangerAt(t, now, now + lifeOff), charOf, GROUND, KINDS, ready() { ensureSize(); if (terrainVer !== S.ver || terrainKey !== seasonKey()) drawTerrain(); if (wildKey !== mapKey()) initWild(); return seasonKey(); } } };   // what js/pov.js needs: the land without trees, who walks where
 })();

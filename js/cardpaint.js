@@ -5,7 +5,7 @@
 
 const PAINT = (() => {
   const W = 128, H = 80, B4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-  let D = new Uint8ClampedArray(W * H * 4), LX = -.66, LY = -.75, L = null, mask = null;
+  let D = new Uint8ClampedArray(W * H * 4), LX = -.66, LY = -.75, L = null, mask = null, calm = false, still = new Uint8Array(W * H);
 
   // ---------- colour ----------
   const memo = new Map();
@@ -29,7 +29,7 @@ const PAINT = (() => {
   const get = (x, y) => { const o = (Math.max(0, Math.min(H - 1, Math.round(y))) * W + Math.max(0, Math.min(W - 1, Math.round(x)))) * 4; return [D[o], D[o + 1], D[o + 2]]; };
   function rect(x, y, w, h, c, a = 1) { x = Math.round(x); y = Math.round(y); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) set(x + i, y + j, c, a); }
   function line(x0, y0, x1, y1, c, w = 1, a = 1) { const n = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)))); for (let i = 0; i <= n; i++) { const x = Math.round(x0 + (x1 - x0) * i / n), y = Math.round(y0 + (y1 - y0) * i / n); for (let k = 0; k < w; k++) Math.abs(x1 - x0) > Math.abs(y1 - y0) ? set(x, y + k, c, a) : set(x + k, y, c, a); } }
-  const tone = (p, v, x, y, k = .8) => p[Math.max(0, Math.min(p.length - 1, Math.floor(v * p.length + (bay(x, y) - .5) * k)))];
+  const tone = (p, v, x, y, k = .8) => p[Math.max(0, Math.min(p.length - 1, Math.floor(v * p.length + (bay(x, y) - .5) * (calm ? k * .3 : k))))];   // calm: hardly any dithering, so the tones lie in larger clusters
   // a filled polygon; col(x, y, u, v) gives the colour, u and v run 0..1 over its box
   function poly(pts, col) {
     const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
@@ -155,10 +155,10 @@ const PAINT = (() => {
   // open ground: patches of light and shade, thicker shade toward us, blades of grass along the way
   function ground(yy, o = {}) {
     const p = (o.pal || L.ground).map(c3), g = typeof yy === 'function' ? yy : () => yy, s = o.seed || 1, y1 = o.y1 || H, dark = o.dark == null ? .3 : o.dark, x0 = o.x0 || 0, x1 = o.x1 || W;
-    for (let x = x0; x < x1; x++) { const t = g(x) + (noise(x * .35 + s, s) - .5) * 2.2; for (let y = Math.max(0, Math.round(t)); y < y1; y++) { const d = y - t, per = 1 / (1 + d * .05), v = (o.lift || 0) + .56 + (fbm(x * .07 * per + s * 3.7, y * .16 * per + s) - .5) * 1.25 + (bay(x, y) - .5) * .2 - d / (H - t + 1) * dark; set(x, y, d < 1 ? p[noise(x * .13 + s, 4) > .5 ? 3 : 2] : p[v > .68 ? 3 : v > .5 ? 2 : v > .33 ? 1 : 0]); } }
+    for (let x = x0; x < x1; x++) { const t = g(x) + (noise(x * .35 + s, s) - .5) * 2.2; for (let y = Math.max(0, Math.round(t)); y < y1; y++) { const d = y - t, per = 1 / (1 + d * .05), v = (o.lift || 0) + .56 + (fbm(x * .07 * per + s * 3.7, y * .16 * per + s) - .5) * 1.25 + (bay(x, y) - .5) * (calm ? .04 : .2) - d / (H - t + 1) * dark; set(x, y, d < 1 ? p[noise(x * .13 + s, 4) > .5 ? 3 : 2] : p[v > .68 ? 3 : v > .5 ? 2 : v > .33 ? 1 : 0]); } }
     if (o.grass !== 0) tufts(g, y1, o.grass || 90, s, p, x0, x1);
   }
-  function tufts(g, y1, n, seed, p, x0 = 0, x1 = W) { const r = rnd(seed + 40); for (let i = 0; i < n; i++) { const x = x0 + r() * (x1 - x0), t = g(x), y = t + 2 + r() * (y1 - t); if (t > y1 - 5) continue; const h = 1 + (y - t) / (H - t + 1) * 4 * r() + r() * 1.5, q = r(); for (let k = 0; k < h; k++) set(x + (k > 2 ? 1 : 0), y - k, p[q < .3 ? 3 : q < .6 ? 2 : q < .8 ? 1 : 0]); } }
+  function tufts(g, y1, n, seed, p, x0 = 0, x1 = W) { const r = rnd(seed + 40); if (calm) n *= .55; for (let i = 0; i < n; i++) { const x = x0 + r() * (x1 - x0), t = g(x), y = t + 2 + r() * (y1 - t); if (t > y1 - 5) continue; const h = 1 + (y - t) / (H - t + 1) * 4 * r() + r() * 1.5, q = r(); for (let k = 0; k < h; k++) set(x + (k > 2 ? 1 : 0), y - k, p[q < .3 ? 3 : q < .6 ? 2 : q < .8 ? 1 : 0]); } }
   function flowers(g, y1, n, seed, cols, x0 = 0, x1 = W) { const r = rnd(seed); for (let i = 0; i < n; i++) { const x = x0 + r() * (x1 - x0), t = typeof g === 'function' ? g(x) : g, y = t + 2 + r() * (y1 - t), c = cols[Math.floor(r() * cols.length)]; set(x, y, c); if (y > t + (H - t) * .4) { set(x, y - 1, c); set(x + 1, y - 1, mix(c, '#ffffff', .3)); set(x, y + 1, L.ground[1]); } } }
   function rock(x, by, w, h, seed = 1, cols) {   // a boulder with a lit crown and moss
     cols = (cols || L.rock).map(c3); for (let i = 0; i < w; i++) { const u = (i + .5) / w * 2 - 1, hh = h * Math.pow(1 - Math.pow(Math.abs(u), 2.4), .6) * (.82 + .3 * noise(i * .25 + seed, seed)); for (let j = 0; j < hh; j++) { const q = 1 - j / h, v = .66 + u * LX * .45 - q * .42 + (noise(i * .3 + seed, j * .4) - .5) * .5; set(x + i, by - j, j > hh - 1.3 && noise(i * .2 + seed, 5) > .42 ? L.ground[u * LX > 0 ? 3 : 2] : tone(cols, v, x + i, by - j, .6)); } } rect(x - 1, by, w + 3, 1, L.ground[0]);
@@ -201,39 +201,38 @@ const PAINT = (() => {
     dig: { hip: [-1.6, -10.8], sh: [2.6, -16], feet: [[3.8, -.6], [-3.8, -.6]], hands: [[6.4, -9.2], [3.4, -11.8]] },
     swing: { hip: [-.4, -11.2], sh: [-.4, -17.8], feet: [[3.6, -.6], [-3.2, -.6]], hands: [[.4, -24.6], [2.6, -23]] },
     kneel: { hip: [-1.6, -7], sh: [.8, -13.2], feet: [[3.6, -.6], [-5.4, -.6]], hands: [[5.6, -8], [3.4, -6.8]], kneel: 1 },
+    away: { hip: [0, -11.6], sh: [.2, -18.4], feet: [[1.7, -.4], [-1.5, -2.2]], hands: [[3.4, -10.8], [-3.2, -11.4]] },
     sit: { hip: [-1.4, -6.4], sh: [-.6, -12.8], feet: [[5.6, -.6], [4.4, -.6]], hands: [[4, -8.6], [2.4, -8]], sit: 1 }
   };
+  // small, plain figures: a silhouette with a pose, two tones to a garment, no face, a warm edge where the light catches them. h = height in the
+  // old drawing units; on the card a grown person is 13 to 19 pixels tall. o.sil: how deep they stand in the shade, o.cast: how the shadow falls
   function fig(x, by, h, o = {}) {
-    if (o.edge !== 0) { const old = D; D = new Uint8ClampedArray(old); mask = new Uint8Array(W * H); const res = figure(x, by, h, o), m = mask; mask = null; const nu = D; D = old; for (let i = 0; i < W * H; i++) if (!m[i]) { const X = i % W; if ((X && m[i - 1]) || (X < W - 1 && m[i + 1]) || m[i - W] || m[i + W]) set(X, i / W | 0, L.front, .72); } for (let i = 0; i < W * H; i++) if (m[i]) for (let j = 0; j < 3; j++) D[i * 4 + j] = nu[i * 4 + j]; return res; }
-    return figure(x, by, h, o);
+    const old = D, om = mask; D = new Uint8ClampedArray(old); mask = new Uint8Array(W * H); const res = figure(Math.round(x), Math.round(by), Math.max(8, Math.round(h * .66)), o), m = mask, nu = D; mask = om; D = old;
+    const [kx, ky] = o.cast || [Math.sign(LX || -1) * -.8, .1]; if (o.shadow !== 0) { const sh = new Set(); for (let i = 0; i < W * H; i++) if (m[i]) { const up = by - (i / W | 0); if (up < 0) continue; for (const q of [0, .5]) { const X = Math.round(i % W + (up + q) * kx), Y = Math.round(by + 1 + (up + q) * ky); if (X >= 0 && X < W && Y < H) sh.add(Y * W + X); } } for (const i of sh) set(i % W, i / W | 0, L.front, o.dim || .45); }
+    if (o.edge !== 0) for (let i = 0; i < W * H; i++) if (!m[i]) { const X = i % W; if ((X && m[i - 1]) || (X < W - 1 && m[i + 1]) || m[i + W] || m[i - W]) set(X, i / W | 0, L.front, o.edge || .5); }
+    for (let i = 0; i < W * H; i++) if (m[i]) { still[i] = 1; for (let k = 0; k < 3; k++) D[i * 4 + k] = nu[i * 4 + k]; } return res;
   }
   function figure(x, by, h, o) {
-    const u = h / 24, d = o.dir || 1, P = POSE[o.pose || 'stand'], T = p => [x + p[0] * u * d, by + p[1] * u], hip = T(o.hip || P.hip), sh = T(o.sh || P.sh), feet = (o.feet || P.feet).map(T), hands = (o.hands || P.hands).map((p, i) => T(p || P.hands[i]));
-    const skin = o.skin == null ? SK[0] : SK[o.skin], shirt = CL[o.shirt || 'yellow'], pants = CL[o.pants || 'green'], boots = CL[o.boots || 'boot'], hat = CL[o.hat || 'red'], bk = o.bias || 0;
-    const joint = (a, b, bend) => { const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, need = Math.sqrt(Math.max(0, Math.pow(bend[1] * u, 2) - l * l / 4)); return [mx + dy / l * need * bend[0] * d, my - dx / l * need * bend[0] * d]; };
-    const leg = (f, b) => { const k = joint(hip, f, [1, 5.9]); limb(hip[0], hip[1], 1.9 * u, k[0], k[1], 1.55 * u, pants, b); limb(k[0], k[1], 1.55 * u, f[0], f[1] - 1.2 * u, 1.25 * u, pants, b); limb(f[0] - .3 * u * d, f[1] - .6 * u, 1.15 * u, f[0] + 1.3 * u * d, f[1] - .1 * u, .85 * u, boots, b); };
-    const arm = (t, b) => { const s = [sh[0], sh[1] + .9 * u], k = joint(s, t, [-1, 4.3]); limb(s[0], s[1], 1.45 * u, k[0], k[1], 1.2 * u, shirt, b); limb(k[0], k[1], 1.2 * u, t[0], t[1], .95 * u, o.bare ? skin : shirt, b); limb(t[0], t[1], .95 * u, t[0], t[1], .95 * u, o.gloves ? CL.khaki : skin, b); };
-    if (o.shadow !== 0 && !mask) for (let i = -6 * u; i < 9 * u; i++) for (let j = 0; j < 2; j++) if (Math.abs(i - u) < 7 * u - j * 2 * u) set(x + i * -Math.sign(LX || -1), by + j, L.front, .5);
-    arm(hands[1], bk - .28); leg(feet[1], bk - .26);
-    if (o.pack) { const c = CL[o.pack], px = sh[0] - 3.1 * u * d, py = (sh[1] + hip[1]) / 2; limb(px, sh[1] + 1.4 * u, 1.9 * u, px - .2 * u * d, py + 1.6 * u, 2.1 * u, c, bk); }
-    leg(feet[0], bk);
-    limb(sh[0], sh[1] + 1.1 * u, 2.55 * u, hip[0], hip[1] - .6 * u, 2.1 * u, shirt, bk);
-    if (o.vest) { limb(sh[0], sh[1] + 1.6 * u, 2.3 * u, hip[0], hip[1] - 1.8 * u, 2 * u, CL[o.vest], bk); }
-    if (o.skirt) limb(hip[0], hip[1], 2.2 * u, hip[0], hip[1] + 4 * u, 3 * u, pants, bk);
-    if (h > 17 && !o.skirt) for (let i = -2; i <= 2; i++) set(hip[0] + i * u * .9, hip[1] - .7 * u, pants[0]);
-    if (o.strap !== 0 && o.pack && h > 17) line(sh[0] - .6 * u * d, sh[1], sh[0] + .8 * u * d, hip[1] - 2 * u, CL[o.pack][0]);
-    const nx = o.nod || 0, hd = [sh[0] + ((o.sh || P.sh)[0] - (o.hip || P.hip)[0]) * .16 * u * d + (.5 + nx * .8) * u * d, sh[1] - (3.1 - nx * .9) * u];
-    limb(sh[0], sh[1], 1.1 * u, hd[0], hd[1], 1 * u, skin, bk - .2); ball(hd[0], hd[1], 2.05 * u, skin, bk + .06);
-    if (o.back) ball(hd[0], hd[1], 2.1 * u, CL[o.hair || 'brown'], bk - .1); else if (h > 19) { set(hd[0] + 1.1 * u * d, hd[1] + .1 * u, '#1c1418'); }
-    if (o.beard) limb(hd[0] + .7 * u * d, hd[1] + 1.4 * u, .9 * u, hd[0] + 1 * u * d, hd[1] + 1.2 * u, .8 * u, CL[o.hair || 'brown'], bk);
-    if (o.hat !== 0) {   // helmet or hat: a dome and a brim that reaches over the face
-      const top = hd[1] - .7 * u; for (let y = -2.3 * u; y <= 0; y += .5) for (let i = -2.5 * u; i <= 2.5 * u; i += .5) { const q = Math.pow(i / (2.5 * u), 2) + Math.pow(y / (2.3 * u), 2); if (q <= 1) { const v = .55 + (i / 2.5 / u * LX + (y / 2.3 / u + .4) * LY) * .5 + bk; set(hd[0] - .1 * u * d + i, top + y, hat[Math.max(0, Math.min(3, Math.floor(v * 4)))]); } }
-      const b0 = o.brim ? -3.6 : -2.6, b1 = o.brim ? 3.8 : 3.4; for (let i = b0 * u; i <= b1 * u; i += .5) set(hd[0] + i * d, top + .5, hat[(i * d * LX > 0 ? 2 : 1)]);
-      if (o.lamp) { set(hd[0] + 2.4 * u * d, top - .6 * u, '#ffffff'); set(hd[0] + 2.4 * u * d, top - .6 * u + 1, '#fff2b0'); }
-    } else if (!o.back) { const hc = CL[o.hair || 'brown']; for (let y = -2.5 * u; y <= (o.long ? 2.6 : .4) * u; y += .5) for (let i = -2.4 * u; i <= 2.2 * u; i += .5) { const q = Math.hypot(i / 2.4 / u, y / (o.long ? 2.9 : 2.5) / u); if (q <= 1 && (y < -.7 * u || i * 1 < -.5 * u)) { const v = .5 + (i * d / 2.4 / u * LX + y / 2.5 / u * LY) * .5 + bk; set(hd[0] + i * d, hd[1] + y, hc[Math.max(0, Math.min(3, Math.floor(v * 4)))]); } } }
+    const u = h / 24, d = o.dir || 1, P = POSE[o.pose || 'stand'], ls = LX < 0 ? -1 : 1, T = p => [Math.round(x + p[0] * u * d), Math.round(by + p[1] * u)], hip = T(o.hip || P.hip), sh = T(o.sh || P.sh), feet = (o.feet || P.feet).map(T), hands = (o.hands || P.hands).map((p, i) => T(p || P.hands[i]));
+    const sil = (o.sil == null ? .14 : o.sil) * .72, flat = p => { const dk = mix(p[0], L.front, sil > .6 ? .9 : .35); return [mix(mix(p[1], p[0], .25), dk, sil), mix(mix(p[2], p[1], .2), dk, sil), mix(mix(p[3], p[2], .4), dk, sil * .7)]; };   // shade, body, lit edge
+    const skin = flat(o.skin == null ? SK[0] : SK[o.skin]), shirt = flat(CL[o.shirt || 'yellow']), pants = flat(CL[o.pants || 'green']), boot = mix(CL.boot[1], L.front, sil), rim = o.rim && c3(o.rim), big = h > 14, tw = h > 21 ? 5 : h > 15 ? 4 : 3;
+    const bend = (a, b, s, len) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, n = Math.sqrt(Math.max(0, len * len - l * l / 4)); return [Math.round((a[0] + b[0]) / 2 + dy / l * n * s * d), Math.round((a[1] + b[1]) / 2 - dx / l * n * s * d)]; };
+    const leg = (f, c, off) => { const a = [hip[0] + off, hip[1]], k = bend(a, f, 1, 5.7 * u); line(a[0], a[1], k[0], k[1], c, big ? 2 : 1); line(k[0], k[1], f[0], f[1] - 1, c, big ? 2 : 1); rect(d > 0 ? f[0] : f[0] - 1, f[1], h > 11 ? 2 : 1, 1, boot); };
+    const arm = (t, c, hand) => { const s = [sh[0], sh[1] + 1], k = bend(s, t, -1, 4.2 * u); line(s[0], s[1], k[0], k[1], c); line(k[0], k[1], t[0], t[1], c); set(t[0], t[1], hand); };
+    arm(hands[1], shirt[0], skin[0]); leg(feet[1], pants[0], d > 0 ? 0 : (big ? -1 : 0));
+    if (o.pack) { const c = flat(CL[o.pack]), ph = Math.max(3, Math.round(6 * u)), pw = h > 13 ? 2 : 1, X = o.back ? sh[0] - (tw >> 1) + 1 : d > 0 ? sh[0] - 1 - pw : sh[0] + 2; if (!o.back) for (let k = 0; k < ph; k++) rect(X + Math.round((hip[0] - sh[0]) * k / (hip[1] - sh[1] || 1)), sh[1] + 1 + k, pw, 1, k ? c[0] : c[1]); }
+    leg(feet[0], mix(pants[1], pants[2], .45), d > 0 ? 0 : (big ? -1 : 0));
+    const n = Math.max(1, hip[1] - sh[1]); for (let k = 0; k <= n; k++) { const X = Math.round(sh[0] + (hip[0] - sh[0]) * k / n) - (tw >> 1) + (d < 0 && tw % 2 === 0 ? 1 : 0), w = k === 0 || k > n * .6 ? tw - (tw > 3 || k === 0 ? 1 : 0) : tw; for (let i = 0; i < w; i++) set(X + i, sh[1] + k, k === n ? pants[0] : (ls < 0 ? i === 0 : i === w - 1) && k < n - 1 ? shirt[2] : (ls < 0 ? i === w - 1 : i === 0) ? shirt[0] : shirt[1]); if (o.vest && k && k < n) rect(X + 1, sh[1] + k, Math.max(1, w - 2), 1, flat(CL[o.vest])[1]); if (o.skirt && k === n) for (let q = 1; q < 4 * u; q++) rect(X - (q > 1 ? 1 : 0), hip[1] + q, w + (q > 1 ? 2 : 0), 1, pants[1]); }
+    if (o.pack && o.back) { const c = flat(CL[o.pack]), ph = Math.max(3, Math.round(6 * u)); rect(sh[0] - (tw >> 1) + (tw > 3 ? 1 : 0), sh[1] + 1, tw - 1, ph, c[0]); rect(sh[0] - (tw >> 1) + (tw > 3 ? 1 : 0), sh[1] + 1, tw - 1, 1, c[1]); }
+    // the head: two or three flat pixels wide, hidden under a helmet, a hat or hair
+    const wide = h > 23; const lean = Math.round(((o.sh || P.sh)[0] - (o.hip || P.hip)[0]) * .2 * u * d + (o.nod || 0) * d), hw = wide ? 4 : h > 15 ? 3 : 2, hh = wide ? 4 : h > 12 ? 3 : 2, hx = sh[0] - 1 + lean + (d > 0 && hw === 2 ? 1 : 0), hy = sh[1] - hh, hair = flat(CL[o.hair || 'brown']), hat = o.hat === 0 ? null : flat(CL[o.hat || 'red']);
+    rect(hx, hy, hw, hh, o.back ? hair[0] : skin[1]); if (!o.back) rect(d > 0 ? hx : hx + hw - 1, hy, 1, hh, hat ? skin[0] : hair[0]);
+    if (hat) { rect(hx, hy - 1, hw, 1, hat[1]); set(ls < 0 ? hx : hx + hw - 1, hy - 1, hat[2]); rect(d > 0 ? hx - (o.brim ? 1 : 0) : hx - 1, hy, hw + 1 + (o.brim ? 1 : 0), 1, hat[0]); if (h > 14) rect(hx + (d > 0 ? 0 : 1), hy - 2, hw - 1, 1, hat[1]); } else { rect(hx, hy - 1, hw, 1, hair[1]); set(ls < 0 ? hx : hx + hw - 1, hy - 1, hair[2]); if (o.long) rect(d > 0 ? hx - 1 : hx + hw, hy, 1, hh + 1, hair[0]); }
+    if (o.lamp) set(d > 0 ? hx + hw : hx - 1, hy, '#fff8d0');
     if (o.tool) o.tool(hands, u, d);
-    arm(hands[0], bk + .1);
-    return { hands, hd, sh, hip, u };
+    arm(hands[0], shirt[1], skin[1]);
+    if (rim) { const m = mask; for (let i = 0; i < W * H; i++) if (m[i]) { const X = i % W, Y = i / W | 0; if (!m[i + ls] && m[i - ls] && m[i - 2 * ls] && Y < hip[1] + 2) set(X, Y, mix(get(X, Y), rim, .7)); else if (Y && !m[i - W] && Y <= sh[1] + 1 && m[i + W]) set(X, Y, mix(get(X, Y), rim, .55)); } }
+    return { hands, hd: [hx + hw / 2, hy], sh, hip, u };
   }
   const WOOD = ['#5a3424', '#a8703c', '#e0ac64'];
   function handle(a, b, back, fwd) { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, p = [a[0] - dx / l * back, a[1] - dy / l * back], q = [b[0] + dx / l * fwd, b[1] + dy / l * fwd]; line(p[0], p[1], q[0], q[1], WOOD[1]); if (Math.abs(dx) > Math.abs(dy)) line(p[0], p[1] - 1, q[0], q[1] - 1, WOOD[2], 1, .55); else line(p[0] + 1, p[1], q[0] + 1, q[1], WOOD[0], 1, .6); return q; }
@@ -241,12 +240,25 @@ const PAINT = (() => {
   // ---------- finish ----------
   function finish(o = {}) {   // one last glaze: shade leans to the shade colour of the hour, light to its gold, corners sink back
     const dk = c3(L.shade), gd = c3(L.gold), vg = o.vig == null ? .34 : o.vig; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4, l = (D[i] * .3 + D[i + 1] * .59 + D[i + 2] * .11) / 255, s = Math.pow(1 - l, 2.4) * .3, g = Math.max(0, l - .55) * .22, e = Math.pow(Math.hypot((x - 64) / 82, (y - 38) / 56), 3) * vg; for (let j = 0; j < 3; j++) { let v = D[i + j]; v = l * 255 + (v - l * 255) * 1.1; v += (dk[j] - v) * s; v += (gd[j] - v) * g; D[i + j] = v * (1 - e) + dk[j] * .35 * e; } D[i + 3] = 255; }
+    if (calm) reduce(o.colours || 84);
   }
-  function begin(look, lx = -.66, ly = -.75) { L = look; D.fill(0); LX = lx; LY = ly; }
-  const image = () => new ImageData(new Uint8ClampedArray(D), W, H);
+  // a thing that has stood outside for years: worn patches in clusters, grime toward the ground, the shade of the trees over it
+  function worn(fn, o = {}) {
+    const old = D, om = mask; D = new Uint8ClampedArray(old); mask = new Uint8Array(W * H); fn(); const m = mask, nu = D; mask = om; D = old; let y0 = H, y1 = 0; for (let i = 0; i < W * H; i++) if (m[i]) { y0 = Math.min(y0, i / W | 0); y1 = Math.max(y1, i / W | 0); }
+    const k = o.k == null ? .3 : o.k, s = o.seed || 3, sh = o.shade || 0, col = c3(o.col || L.front); for (let i = 0; i < W * H; i++) if (m[i]) { const x = i % W, y = i / W | 0, n = noise(x * .3 + s, y * .42 + s) * .7 + noise(x * .8 + s, y * .9) * .3, dapple = noise(x * .09 + s * 2, y * .13 + s) > .52 ? .15 : 0, q = clamp((n > .6 ? k : n > .5 ? k * .45 : 0) + Math.pow((y - y0) / (y1 - y0 + 1), 2) * k * .6 + sh + (o.dapple ? dapple : 0)); let c = [nu[i * 4], nu[i * 4 + 1], nu[i * 4 + 2]]; const g = c[0] * .3 + c[1] * .59 + c[2] * .11; c = mix(c, [g, g, g], o.grey == null ? .18 : o.grey); set(x, y, mix(c, col, q)); }
+  }
+  // the whole picture in few colours, as if mixed from one small palette (median cut)
+  function reduce(n = 60) {
+    const px = []; for (let i = 0; i < W * H; i++) if (!still[i]) px.push(i); const boxes = [px], span = b => { const lo = [255, 255, 255], hi = [0, 0, 0]; for (const i of b) for (let j = 0; j < 3; j++) { const v = D[i * 4 + j]; if (v < lo[j]) lo[j] = v; if (v > hi[j]) hi[j] = v; } const w = [(hi[0] - lo[0]) * .8, hi[1] - lo[1], (hi[2] - lo[2]) * .7], ch = w.indexOf(Math.max(...w)); return [w[ch] * Math.pow(b.length, .32), ch, lo[ch], hi[ch]]; }, info = [span(px)];
+    while (boxes.length < n) { let k = 0; for (let i = 1; i < info.length; i++) if (info[i][0] > info[k][0]) k = i; const [w, ch, lo, hi] = info[k]; if (w < 6) break; let sum = 0; for (const i of boxes[k]) sum += D[i * 4 + ch]; const cut = (sum / boxes[k].length + (lo + hi) / 2) / 2, a = [], b = []; for (const i of boxes[k]) (D[i * 4 + ch] <= cut ? a : b).push(i); if (!a.length || !b.length) { info[k][0] = 0; continue; } boxes[k] = a; info[k] = span(a); boxes.push(b); info.push(span(b)); }
+    for (const b of boxes) { const c = [0, 0, 0]; for (const i of b) for (let j = 0; j < 3; j++) c[j] += D[i * 4 + j]; for (const i of b) for (let j = 0; j < 3; j++) D[i * 4 + j] = c[j] / b.length; }
+  }
+  const quiet = v => { calm = v; };
+  function begin(look, lx = -.66, ly = -.75) { L = look; D.fill(0); still.fill(0); LX = lx; LY = ly; }
+  const now = () => L, image = () => new ImageData(new Uint8ClampedArray(D), W, H);
   const light = (x, y) => { LX = x; LY = y; };
   // take a sprite canvas of the game into the picture, enlarged k times if asked
   function stamp(cv, x, y, flip) { const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; for (let j = 0; j < cv.height; j++) for (let i = 0; i < cv.width; i++) { const o = (j * cv.width + i) * 4; if (d[o + 3] > 127) set(x + (flip ? cv.width - 1 - i : i), y + j, [d[o], d[o + 1], d[o + 2]]); } }
 
-  return { W, H, c3, mix, mixAll, clamp, bay, rnd, noise, fbm, set, get, rect, line, tone, poly, hull, limb, ball, disc, moon, glow, beams, mist, sky, cloud, streaks, smoke, range, spruce, stand, crown, aspen, pine, snag, ground, tufts, flowers, rock, log, water, fire, embers, flameLight, F, bough, trunk, nearGrass, nearSpruce, fig, handle, CL, SK, WOOD, FIRE, finish, begin, image, light, stamp };
+  return { W, H, c3, mix, mixAll, clamp, bay, rnd, noise, fbm, set, get, rect, line, tone, poly, hull, limb, ball, disc, moon, glow, beams, mist, sky, cloud, streaks, smoke, range, spruce, stand, crown, aspen, pine, snag, ground, tufts, flowers, rock, log, water, fire, embers, flameLight, F, bough, trunk, nearGrass, nearSpruce, fig, handle, CL, SK, WOOD, FIRE, now, finish, worn, quiet, begin, image, light, stamp };
 })();
