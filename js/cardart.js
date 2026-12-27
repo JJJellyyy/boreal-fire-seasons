@@ -302,6 +302,22 @@ const CARDART = (() => {
     
     A.mist(30, 44, '#f4fce4', .7, 6); A.nearGrass(5, 12, 12); A.finish();
   };
+  S.beaver = () => {   // morning on a beaver pond: the lodge in still water, the dam, and the builder on its way home with a branch
+    back(DAY, { h: 34, sun: [94, 11, 5], light: [.6, -.75], clouds: [[-8, 28, 62, 20, 5], [70, 26, 74, 16, 9]], mts: [[16, 5, .028, 0, .2]], rows: [[34, 7, 13, .7, 3], [38, 10, 18, .4, 8]] });
+    for (const [x, h, s] of [[18, 24, 3], [30, 17, 5], [106, 26, 7], [117, 20, 2]]) A.snag(x, 48, h, s);
+    A.water(39, 80, { sun: 94, glints: 90, k: .12 });
+    const bark = ['#2c1c18', '#5c3a26', '#8c5e38', '#bc8c54', '#ecc48c'];
+    for (let y = 26; y < 50; y++) { const h = 25 * Math.sqrt(1 - Math.pow((51 - y) / 26, 2)); for (let i = -h; i <= h; i++) set(66 + i, y, A.tone(bark, .42 + i / h * .3 - (y - 26) * .012 + (noise(i * .22 + y * .3, y * .5) - .5) * .8, 66 + i, y)); }
+    { const r = rand(9); for (let n = 0; n < 46; n++) { const a = r() * 6.283, q = Math.sqrt(r()), x = 66 + Math.cos(a) * q * 21, y = 49 - Math.abs(Math.sin(a)) * q * 20, l = 5 + r() * 8, d = r() < .5 ? 1 : -1; line(x, y, x + l * d, y + l * .45, r() < .5 ? bark[3] : r() < .5 ? bark[4] : bark[1]); } for (const [a, b, c2, d] of [[60, 22, 66, 31], [73, 21, 68, 30], [53, 27, 60, 34]]) line(a, b, c2, d, bark[3]); }
+    rect(40, 50, 53, 1, '#123c48'); for (let y = 51; y < 61; y++) for (let x = 42; x < 91; x++) if (noise(x * .2, y * .9) > .38 + (y - 51) * .04) set(x, y, y % 3 ? '#3c4438' : '#5c5a40', .55);
+    const bv = [[35, 68, 9, 3.4], [41, 67, 8, 4], [27, 69, 7, 2.4]]; for (const [x, y, w, h] of bv) for (let j = -h; j < 2; j++) for (let i = -w; i <= w; i++) if ((i / w) ** 2 + (j / h) ** 2 < 1) set(x + i, y + j, A.tone(['#2c1814', '#5c3620', '#8c5830', '#c08a4c'], .5 + i / w * .12 - j / h * .42 + (noise(i * .7, j * .9) - .5) * .5, x + i, y + j));
+    for (let j = -5; j < 3; j++) for (let i = -6; i <= 6; i++) if ((i / 6) ** 2 + (j / 5) ** 2 < 1) set(51 + i, 65 + j, A.tone(['#3c2018', '#6c4024', '#9c6434', '#d09a58'], .55 - j * .09 + i * .02 + (noise(i, j) - .5) * .3, 51 + i, 65 + j)); rect(47, 59, 2, 2, '#6c4024'); set(47, 59, '#c08a4c'); rect(53, 62, 2, 2, '#0c0808'); set(54, 62, '#fff4d0'); rect(56, 64, 2, 2, '#1c1010'); set(56, 64, '#8c6c5c');
+    for (let x = 10; x < 22; x++) for (let y = 67; y < 70; y++) if (Math.abs(x - 15) < 6 - Math.abs(y - 68)) set(x, y, (x + y) % 2 ? '#3c3030' : '#5c4c44');
+    line(46, 68, 72, 65, '#b88c54'); line(46, 67, 72, 64, '#e8c890'); for (const [x, y] of [[68, 62], [71, 60], [74, 63], [72, 66], [77, 61]]) { ball(x, y, 2.2, ['#1c5438', '#3c8a40', '#7cc04c', '#d0e878']); }
+    for (let i = 0; i < 5; i++) { rect(4 - i * 2, 71 + i, 14, 1, '#d8f4e4', .7 - i * .1); rect(52 + i * 4, 70 + i, 16, 1, '#d8f4e4', .8 - i * .12); } rect(20, 70, 38, 1, '#c4ece0'); rect(24, 72, 30, 1, '#0c4454', .7);
+    for (let x = 84; x < 128; x++) { const b = 60 + Math.sin((x - 84) * .06) * 3 - (x - 84) * .06; for (let y = Math.round(b); y < b + 13; y++) set(x, y, y - b < 1 ? '#f0cc90' : A.tone(bark, .5 - (y - b) * .03 + (noise(x * .18, y * .8) - .5) * .9, x, y)); } { const r = rand(5); for (let n = 0; n < 24; n++) { const x = 84 + r() * 42, y = 61 + r() * 9; line(x, y, x + 6 + r() * 6, y + r() * 5 - 2, r() < .6 ? bark[3] : bark[4]); } }
+    A.mist(38, 47, '#f4fce0', .5, 6); A.nearGrass(5, 10, 12); A.beams([[52, 12], [80, 10]], DAY.beam, .22); A.finish();
+  };
   S.edu = () => {   // a ranger and a few children by the fire danger dial at the edge of the forest
     back(DAY, { h: 44, sun: [16, 10, 4], clouds: [[40, 34, 84, 30, 7]], mts: [[16, 3, .03, 0, .15]], rows: [[44, 8, 14, .5, 3], [50, 12, 22, .2, 6]] }); A.stand(54, 20, 34, .04, 9, { x1: 34 });
     A.ground(x => 53 + Math.sin(x * .05), { seed: 2, grass: 90, lift: .2, dark: .5 }); A.flowers(58, 78, 30, 6, ['#fff4c0', '#f49cc8', '#ffd040']); A.aspen(8, 70, 66, DAY.leaf, 3); path(55, 80, 92, 66, 5, 26, DUST, 4, 2);
@@ -576,7 +592,7 @@ const CARDART = (() => {
   };
   // ---------- one painting, made once ----------
   const ALIAS = { plane: 'bomber', shovel: 'crew', drop: 'retard', drop2: 'sprink', flame: 'rx', stripes: 'brk', leaf: 'aspen', wave: 'peat', people: 'edu', house: 'smart', shield: 'evac', eye: 'look', cards: 'aid', bolt: 'brief' };   // the old shared pictures
-  const KEEP = new Set(['airboss', 'shuttle', 'peat', 'monitor', 'look']);   // painted with finer dithering; everything else in larger clusters of fewer colours
+  const KEEP = new Set(['airboss', 'shuttle', 'peat', 'monitor', 'look', 'beaver']);   // painted with finer dithering; everything else in larger clusters of fewer colours
   const pick = g => S[g] ? g : S[ALIAS[g]] ? ALIAS[g] : 'patrol';
   // every card has its own picture now: point each card at the one with its name
   if (typeof CARDS !== 'undefined') for (const k in CARDS) if (S[k]) CARDS[k].g = k;

@@ -231,6 +231,34 @@ const ART = (() => {
     return cache[key] = c;
   }
 
+  // ---- beavers: a lodge of sticks and mud, the dam, and the builder itself ----
+  function lodge(snow) {
+    const key = 'lodge' + !!snow; if (cache[key]) return cache[key];
+    const [c, x] = mk(20, 13), r = srand(41), W2 = ['#4a3020', '#6e4a2c', '#96683c', '#c49458', '#e2bc80'];
+    for (let y = 2; y < 12; y++) { const h = Math.round(9.4 * Math.sqrt(1 - Math.pow((12 - y) / 11, 2))); for (let i = -h; i < h; i++) { const l = .55 - i / h * .32 - (y - 2) * .028 + (r() - .5) * .3; P(x, 10 + i, y, 1, 1, W2[l > .82 ? 3 : l > .55 ? 2 : l > .28 ? 1 : 0]); } }
+    for (let i = 0; i < 15; i++) { const a = 3 + r() * 13, b = 4 + r() * 7, d = r() < .5 ? 1 : -1, n = 3 + r() * 3; if (Math.pow((a - 10) / 9, 2) + Math.pow((12 - b) / 11, 2) > .8) continue; for (let j = 0; j < n; j++) P(x, a + j, b + d * Math.floor(j / 2), 1, 1, i % 3 ? W2[3] : W2[4]); }   // peeled branches, bright where the bark is gone
+    for (const [a, b, d] of [[9, 0, 1], [12, 1, 1], [6, 2, -1]]) for (let j = 0; j < 4; j++) P(x, a + d * (j >> 1), b + j, 1, 1, W2[2]);
+    if (snow) for (let i = -7; i < 8; i++) P(x, 10 + i, 2 + Math.round(i * i * .07), 1, 2, i > 3 ? '#c4d8e6' : '#f4fafc');
+    P(x, 1, 12, 18, 1, '#24180f'); return cache[key] = c;
+  }
+  function dam(snow) {   // a low wall of branches with mud between them, bent toward the water it holds back
+    const key = 'dam' + !!snow; if (cache[key]) return cache[key];
+    const [c, x] = mk(32, 11), r = srand(17), top = i => 1 + Math.round(3 * Math.sin(i / 31 * Math.PI));
+    for (let i = 0; i < 32; i++) for (let y = 0; y < 6; y++) P(x, i, top(i) + y, 1, 1, y < 1 ? '#b98a54' : ['#3e2818', '#5c3e26', '#7e5834'][Math.min(2, Math.floor(r() * 2 + (y < 3 ? 1 : 0)))]);
+    for (let n = 0; n < 16; n++) { const a = r() * 27, l = 4 + r() * 4, q = r(); for (let j = 0; j < l; j++) P(x, a + j, top(Math.min(31, a + j)) + 1 + q * 4 + (n % 2 ? j * .3 : -j * .2), 1, 1, n % 4 ? '#a4744a' : '#e0b67a'); }
+    for (const i of [9, 16, 17, 23]) for (let y = 2; y < 6; y++) P(x, i, top(i) + y, 1, 1, y % 2 ? '#bfe8f4' : '#7cc0dc');   // it always leaks a little
+    if (snow) for (let i = 0; i < 32; i++) P(x, i, top(i) - 1 + (i % 7 === 0 ? 1 : 0), 1, 2, '#f0f7fb');
+    return cache[key] = c;
+  }
+  const BVR = { swim: ['..........hh...', '........hbbbk..', '.dd.hbbbbbbbbn.', 'ddddbbbbbbbbs..'], sit: ['...hh....', '..hbbk...', '..bbbbn..', '.hbbsso..', '.bbbsss..', 'hbbbbso..', 'bbbbbbb..', 'dbbbbbdd.', '.kk.kk...'] };
+  const BVC = { h: '#b0784a', b: '#7e4e2c', d: '#3a2a24', k: '#140c0a', n: '#2a1a14', s: '#a87850', o: '#5a3420' };
+  function beaver(pose, stick) {   // facing right; stick: a fresh branch in the teeth
+    const key = 'bv' + pose + !!stick; if (cache[key]) return cache[key]; const rows = BVR[pose], [c, x] = mk(20, 10), y0 = 10 - rows.length;
+    rows.forEach((r, j) => [...r].forEach((ch, i) => { if (BVC[ch]) P(x, i, y0 + j, 1, 1, BVC[ch]); }));
+    if (stick) { P(x, 11, y0 + 3, 9, 1, '#c8a064'); P(x, 17, y0 + 1, 2, 2, '#6cae48'); P(x, 19, y0 + 2, 1, 2, '#93cf62'); }
+    return cache[key] = c;
+  }
+
   // ---- crew tent: a classic triangular A-frame, lit from the left, with an open door flap ----
   function tent() {
     const key = 'tent'; if (cache[key]) return cache[key];
@@ -361,5 +389,5 @@ const ART = (() => {
     g.forEach((row, y) => [...row].forEach((ch, i) => { if (ch !== '.') { x.fillStyle = GP[ch]; x.fillRect(i, y, 1, 1); } }));
   }
 
-  return { mk, srand, P, PAL, vary, castShadow, spruce, pine, aspen, bare, snag, cabin, cloud, pyrocb, tower, tent, person, flame, puff, glow, zombie, glyph, shade };
+  return { mk, srand, P, PAL, vary, castShadow, spruce, pine, aspen, bare, snag, cabin, cloud, pyrocb, tower, lodge, dam, beaver, tent, person, flame, puff, glow, zombie, glyph, shade };
 })();

@@ -530,6 +530,25 @@ const DIAGRAMS = (() => {
     grades(c, 'gold', 'haze', fire * .6, t, { py: sy }); panel(c, 174, 2, 16, 37); txt(c, 'C', 181, 5, INK.text); bar(c, 177, 12, 10, 24, 1 - .35 * burn, '#7c848c', true);
   });
 
+  // ---------- 21b. Beavers: a fire runs into the wet ground around a pond ----------
+  const beaver = loop(7600, (c, t, p) => {
+    const gy = 95, hz = 42, run = seg(p, .12, .5), die = ease(seg(p, .56, .74)), fx = lerp(-26, 60, run), smoke = 1 - seg(p, .84, .97), A = y => 84 - (y - 74) * .55 + Math.sin(y * .4) * 2.5, B = y => 164 + (y - 74) * .5 + Math.sin(y * .34 + 2) * 3;
+    c.drawImage(backdrop('gold', hz, { k: 'bvr', sun: [150, 20, 5], clouds: [[84, 36, 90, 24, 8]] }), 0, 0); c.drawImage(land('gold', hz, gy, { k: 'bvr' }), 0, 0);
+    plume(c, fx - 6, 56, t, { n: 20, h: 54, dx: 62, r0: 4, r1: 13, a: 'soot', b: 'mid', warm: 1.4 * (1 - die), al: .9 * seg(p, .1, .2) * smoke * (1 - .5 * die), bend: 1 });
+    const G = grove('bvr', -2, 196, [[50, 9, 14, 5, 's'], [60, 14, 20, 9, 'sssp'], [74, 20, 27, 13, 'ssa'], [91, 25, 33, 20, 'ssa']]);
+    const wetZ = (x, y) => x > 66 && x < 184 && y > 55 && y < 98;
+    for (let y = 56; y < 100; y += 2) for (let x = 64; x < 186; x += 3) if (noise(x * .2, y * .3) > .58) R(c, x, y, 2, 1, (x + y) % 2 ? '#8cc850' : '#4c9a48');   // green, wet ground
+    front(c, t, { rows: G, mood: 'gold', ash: land('gold', hz, gy, { k: 'bvrash', ramp: ASH }), x: j => fx + [4, 0, -2, -6][j], h: j => p < .12 ? 0 : (9 + j * 5) * (1 - die), lean: .5, deep: 15, state: z => (z.y > 56 && z.y < 94 && z.x > A(z.y) - 5 && z.x < B(z.y) + 5 ? -1 : undefined) });
+    mirror(c, A, B, 66, 89, t, { mood: 'gold', deep: '#0e6678', glint: '#fff0b4', n: 26, k: 1.1 });
+    for (const [x, h, s] of [[100, 21, 3], [154, 24, 7], [145, 15, 5]]) c.drawImage(ART.snag(h, s), x, 72 - h);
+    c.drawImage(ART.lodge(), 0, 0, 20, 13, 108, 58, 30, 19); for (let i = 0; i < 6; i++) R(c, 110 + i, 78 + i, 26 - i * 2, 1, i % 2 ? '#3c5c50' : '#1c4c54');
+    for (let i = 0; i < 3; i++) c.drawImage(ART.dam(), 72 + i * 31, 85 + (i === 1 ? 1 : 0));
+    const q = (t / 7600 * 2) % 1, bx = 152 - q * 62, by = 81 + Math.sin(q * 12) * .8; if (q < .96) { c.save(); c.translate(Math.round(bx) + 20, Math.round(by) - 9); c.scale(-1, 1); c.drawImage(ART.beaver('swim', true), 0, 0); c.restore(); for (let i = 1; i < 4; i++) { R(c, bx + 16 + i * 5, by + 1 + i * .6, 4, 1, '#d0f0e4'); R(c, bx + 16 + i * 5, by - i * .6, 4, 1, '#90ccc8'); } }
+    if (p > .1 && die < 1) embers(c, fx - 14, fx + 2, 72, 40, t, Math.round(16 * (1 - die)), 30);
+    grades(c, 'gold', 'haze', .45 * seg(p, .2, .5) * smoke, t, { beams: [[120, 16], [160, 20]] }); motes(c, t, 'pollen', 12, 46, 90);
+    tag(c, 'WET GROUND', 104, 4); if (die >= 1 && smoke > 0) check(c, 70, 40);
+  });
+
   // ---------- 22. Fuel close-up: black spruce (ladder fuels -> crown fire) ----------
   const f_spruce = loop(6400, (c, t, p) => {
     const gy = 95, tx = 78, th = 86, arrive = seg(p, 0, .24), climb = seg(p, .26, .56), crownK = seg(p, .56, .68), burning = p >= .56 && p < .88, after = p >= .84, fade = 1 - seg(p, .78, .88), hot = cl(climb * .3 + (p >= .56 ? .7 * seg(p, .56, .62) : 0)) * (1 - seg(p, .86, .98) * .7);
@@ -664,7 +683,7 @@ const DIAGRAMS = (() => {
   });
   return {
     fwi, wind, spot, lightning, human, crown, rxburn, regrowth, fuel, zombie, pyrocb, heat, drought,
-    arson, aspen: aspenD, crew: crewD, heli: heliD, smoke, firesmart, bomber, ia, climate, mosaic, peat,
+    arson, aspen: aspenD, crew: crewD, heli: heliD, smoke, firesmart, bomber, ia, climate, mosaic, peat, beaver,
     f_spruce, f_pine, f_aspen, f_peat, f_grass
   };
 })();

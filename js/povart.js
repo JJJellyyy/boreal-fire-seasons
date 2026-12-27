@@ -274,6 +274,16 @@ const POVART = (() => {
     shape(s, [[cx - 9, cy - 4], [cx, cy - 10], [cx + 9, cy - 4], [cx + 8, cy + 8], [cx, cy + 14], [cx - 8, cy + 8]], (x, y, u, v) => v > .6 ? 0xfff0f4f4 : tone(B, .7 - u * .5, x, y)); box(s, cx - 2, cy - 19, 5, 12, K); box(s, cx - 3, cy - 23, 7, 6, K); box(s, cx - 3, cy - 20, 2, 2, 0xfff0f4f4); box(s, cx - 6, cy + 11, 12, 3, K);
     return finish(s, .95);
   });
+  const lodge = snow => memo('ld' + snow, () => {   // a beaver lodge: branches and mud in the water
+    const s = spr(140, 76), B = ramp(['#2a1a14', '#5e3e28', '#94683e', '#cca068', '#f0d29c'], 9); shape(s, [[4, 74], [18, 46], [42, 20], [68, 8], [94, 18], [120, 44], [136, 74]], (x, y, u, v) => tone(B, .72 - v * .3 - u * .28 + ((x * 7 + y * 13) % 11 < 4 ? .12 : 0), x, y), 4);
+    let q = 77; const r = () => (q = (q * 16807) % 2147483647) / 2147483647, C = ['#e8c890', '#b88a54', '#4a2e1e', '#8a6038'].map(col);
+    for (let n = 0; n < 90; n++) { const x = 12 + r() * 104, y = 22 + r() * 50, l = 10 + r() * 22, a = (r() - .5) * 1.4; if (((x - 70) / 62) ** 2 + ((76 - y) / 66) ** 2 > .86) continue; for (let j = 0; j < l; j++) { const X = Math.round(x + Math.cos(a) * j), Y = Math.round(y + Math.sin(a) * j); if (X > 0 && Y > 0 && X < 139 && Y < 75 && ((X - 70) / 66) ** 2 + ((76 - Y) / 70) ** 2 < 1.05) box(s, X, Y, 1, 2, C[n % 4]); } }
+    if (snow) shape(s, [[26, 40], [48, 16], [68, 6], [92, 15], [112, 38], [90, 32], [68, 24], [46, 32]], (x, y, u) => col(u > .6 ? '#c4d6e4' : '#f4fafc'), 4); return finish(s, 2.6);
+  });
+  const beaver = f => memo('bv' + f, () => {   // swimming to the left, only the back and the head above the water
+    const s = spr(84, 26), B = ramp(['#2c1a12', '#6a4226', '#9c6a3c', '#caa068'], 7); shape(s, [[26, 24], [34, 13], [50, 9], [66, 14], [76, 24]], (x, y, u, v) => tone(B, .8 - v * .5 + ((x + y * 3) % 5 < 2 ? .1 : 0), x, y)); shape(s, [[6, 22], [8, 12], [16, 6], [26, 8], [32, 18], [28, 24]], (x, y, u, v) => tone(B, .85 - v * .45, x, y));
+    box(s, 22, 4, 4, 4, col('#7a4c2c')); box(s, 12, 11, 3, 3, col('#0c0808')); dot(s, 12, 11, 0xffffffff); box(s, 5, 15, 4, 3, col('#1c100c')); if (f) { box(s, 0, 20, 26, 2, col('#c8a064')); box(s, 0, 15, 7, 5, col('#6cae48')); } return finish(s, .5);
+  });
   const tent = snow => memo('te' + snow, () => { const s = spr(90, 56), A = ramp(['#a8401c', '#f0843a', '#ffc078'], 7), D = ramp(['#5c2020', '#a84824', '#d87434'], 6); shape(s, [[30, 2], [70, 6], [88, 54], [54, 55]], (x, y, u, v) => tone(D, .75 - v * .5, x, y), 0); shape(s, [[30, 2], [54, 55], [4, 55]], (x, y, u, v) => tone(A, .95 - v * .4 - u * .2, x, y), 0); shape(s, [[31, 16], [42, 55], [20, 55]], () => col('#34161c'), 0); shape(s, [[31, 16], [20, 55], [13, 55]], () => col('#ffd8a0'), 0); return finish(s, 2); });
   const fish = f => memo('fi' + f, () => { const s = spr(44, 18), R = ramp(['#1c4c54', '#3f8c84', '#8cccac', '#ecf8d0'], 7); shape(s, [[1, 9], [10, 3], [24, 3], [34, 8], [24, 14], [10, 14]], (x, y, u, v) => tone(R, .3 + v * .5 + (x % 4 === 0 ? -.2 : 0), x, y)); shape(s, [[32, 8], [42, 2 + f * 2], [39, 9], [42, 15 - f * 2]], (x, y) => R[2], 0); box(s, 6, 6, 2, 2, 0xff101010); dot(s, 6, 6, 0xffffffff); return finish(s, .25); });
 
@@ -352,5 +362,5 @@ const POVART = (() => {
     { const s = spr(20, 9), L = ramp(aut ? ['#7c2c1c', '#d86c24', '#ffd058'] : wint ? ['#8ca0c8', '#ffffff'] : ['#1c4030', '#4c8444', '#b8d468'], 7); for (let b = 0; b < 9; b++) { const x = 2 + r() * 15, y = 3 + r() * 5, v = .3 + r() * .7; dab(s, x, y, L, v); dab(s, x + 1, y, L, v - .1); dab(s, x + 1, y - 1, L, v + .1); if (b % 2) dab(s, x + 2, y, L, v - .3); } return finish(s, .13); }
   });
   function toCanvas(s) { const [c, x] = ART.mk(s.w, s.h), img = x.createImageData(s.w, s.h), d = new Uint32Array(img.data.buffer); for (let i = 0; i < d.length; i++) if (s.d[i]) d[i] = (s.d[i] | 0xff000000) >>> 0; x.putImageData(img, 0, 0); return c; }
-  return { col, mixC, ramp, spr, dot, dab, box, shape, line, tone, finish, trees, strips, NV, under, flames, smoke, cabin, lookout, mast, person, moose, loon, goose, tent, fish, ranger, model, pyro, litter, toCanvas, LEAF, GRASS, B4 };
+  return { col, mixC, ramp, spr, dot, dab, box, shape, line, tone, finish, trees, strips, NV, under, flames, smoke, cabin, lookout, mast, person, moose, loon, goose, tent, lodge, beaver, fish, ranger, model, pyro, litter, toCanvas, LEAF, GRASS, B4 };
 })();

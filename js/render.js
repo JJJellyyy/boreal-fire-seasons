@@ -120,11 +120,11 @@ const RENDER = (() => {
   function paintGround(k) {
     if (gSize !== sizeKey) { gSize = sizeKey; [groundC, gx2] = mk(WORLD_W, H * TH); foamC = []; foamX = []; for (let i = 0; i < 2; i++) { const [c, x] = mk(WORLD_W, H * TH); foamC.push(c); foamX.push(x); } gKeys = []; gKind = new Uint8Array(WORLD_W * H * TH); }
     rivers();
-    const keysNow = S.grid.map(t => t.type + k + (t.seed % 97)), dirty = new Set();
+    const keysNow = S.grid.map(t => t.type + (t.beav ? 'b' : '') + k + (t.seed % 97)), dirty = new Set();
     for (const t of S.grid) if (keysNow[t.y * W + t.x] !== gKeys[t.y * W + t.x]) for (let dy = -1; dy <= 1; dy++) for (let dx = -2; dx <= 2; dx++) if (inb(t.x + dx, t.y + dy)) dirty.add(tile(t.x + dx, t.y + dy));
     gKeys = keysNow;
     if (!dirty.size) return;
-    const pal = groundPalette(k), wint = k === 'winter', kinds = S.grid.map(kindOf), sm = q => q * q * (3 - 2 * q), wgt = new Float32Array(KINDS.length);
+    const pal = groundPalette(k), wint = k === 'winter', kinds = S.grid.map(t => t.beav ? 9 : kindOf(t)), put = (n, w) => { if (n === 9) wgt[WATER] += w * 1.75; else wgt[n] += w; }, sm = q => q * q * (3 - 2 * q), wgt = new Float32Array(KINDS.length);
     const sand = (wint ? ['#c8d4dc', '#e4ecf0'] : ['#a8905e', '#cdb983']).map(rgb), singe = rgb(wint ? '#b4bcc2' : '#4e3e28'), foam = rgb(wint ? '#ffffff' : '#c8f0e4'), shoal = rgb(wint ? '#c4deea' : '#3f9c9a');
     const berm = (wint ? ['#ffffff', '#b8c4cc'] : ['#b8986a', '#5a4026']).map(rgb);
     for (const t of dirty) {
@@ -138,7 +138,7 @@ const RENDER = (() => {
         const kd = (q, r) => { const c = q + (r - (r & 1)) / 2; return kinds[clamp(r, 0, H - 1) * W + clamp(c, 0, W - 1)]; };
         const wa = sm(far ? fx + fy - 1 : 1 - fx - fy), wb = sm(far ? 1 - fy : fx), wc = sm(far ? 1 - fx : fy), ws = wa + wb + wc;
         wgt.fill(0); wgt[WATER] = -.04;
-        wgt[far ? kd(ix + 1, iy + 1) : kd(ix, iy)] += wa / ws; wgt[kd(ix + 1, iy)] += wb / ws; wgt[kd(ix, iy + 1)] += wc / ws;
+        put(far ? kd(ix + 1, iy + 1) : kd(ix, iy), wa / ws); put(kd(ix + 1, iy), wb / ws); put(kd(ix, iy + 1), wc / ws);   // a beaver pond floods a little more than its own tile
         let a = 0, b = -1; for (let q = 1; q < 9; q++) { if (wgt[q] > wgt[a]) { b = a; a = q; } else if (b < 0 || wgt[q] > wgt[b]) b = q; }
         let m = wgt[b] > 0 ? wgt[a] - wgt[b] : 1; const dith = BAYER[(py & 3) * 4 + (px & 3)] / 16, rd = rivD[py * WORLD_W + px] + (nz(0, px + 31, py + 87) - .5) * 1.6;
         if (rd < 0) { m = a === WATER ? Math.max(m, Math.min(1, -rd * .2)) : Math.min(1, .03 - rd * .2); if (a !== WATER) b = a; a = WATER; }
@@ -246,6 +246,7 @@ const RENDER = (() => {
         }
         if (wint) { for (let i = 0; i < 2; i++) { let x = ox + 6 + r() * 26, y = oy + 6 + r() * 12; for (let j = 0; j < 9; j++) { if (kindAt(x, y) === WATER) P(tx, x, y, 1, 1, '#eef8fc'); x += 1; y += r() < .4 ? (r() < .5 ? 1 : -1) : 0; } } break; }   // cracks in the ice
         if (!near.length) break;
+        if (t.beav) break;   // the pond has its own drowned trees and lodge (objectsFor)
         const lily = 2 + Math.floor(r() * 3), lx = ox + 10 + Math.floor(r() * 18), ly = oy + 8 + Math.floor(r() * 9);
         if (r() < .7) for (let i = 0; i < lily; i++) { const x = lx + i * 4 - 4, y = ly + (i * 5) % 4; if (kindAt(x, y) !== WATER || kindAt(x + 2, y) !== WATER) continue; P(tx, x, y, 3, 1, '#5aa04a'); P(tx, x, y - 1, 2, 1, '#7cc05e'); P(tx, x, y + 1, 3, 1, '#1a4470'); if (i === 1) P(tx, x + 1, y - 2, 1, 1, '#f8e8f0'); }
         for (let i = 0; i < 26; i++) {   // reeds wherever shallow water meets the beach
@@ -262,7 +263,7 @@ const RENDER = (() => {
   }
   const nearRiver = (x, y) => { x = Math.round(x); y = Math.round(y - BOARD_Y); return !!rivD && x >= 0 && y >= 0 && x < WORLD_W && y < H * TH && rivD[y * WORLD_W + x] < 2; };
   // Trees just in front of a river stay low and stand back from it, so the water can be seen
-  const bankTop = t => t.riv && (riverAt(t, 5) || riverAt(t, 0));
+  const bankTop = t => t.riv && (riverAt(t, 5) || riverAt(t, 0)) || [5, 0].some(d => { const n = nbrAt(t, d); return n && n.beav; });
   function objectsFor(t, k) {
     // sprites [{img, x, y, by, t}] with by = base line, for painter's order
     const out = [], r = srand(t.seed * 13 + 7), r2 = srand(t.seed * 29 + 3), ox = tileX(t.x, t.y), oy = tileY(t.y);
@@ -274,6 +275,11 @@ const RENDER = (() => {
       while (kindAt(ox + bx, oy + by - 1) === WATER && Math.abs(bx - TW / 2) > 3) bx += bx < TW / 2 ? 2 : -2;   // no tree stands in the lake
       out.push({ img, x: Math.round(ox + bx - img.width / 2), y: Math.round(oy + by - img.height), by: oy + by, t }); };
     // a crew's tile keeps a small clearing; the tent itself is drawn with the crew (drawCrew), so it never runs ahead of a marching crew
+    if (t.beav) {   // a beaver pond: trees that drowned when the water rose, the lodge, and the dam in front
+      const put = (img, bx, by) => out.push({ img, x: Math.round(ox + bx - img.width / 2), y: Math.round(oy + by - img.height), by: oy + by, t });
+      for (const [bx, by, h] of [[7, 9, 15], [15, 6, 11], [34, 11, 13]]) put(ART.snag(h + Math.floor(r() * 4), t.seed + bx), bx, by);
+      put(ART.lodge(k === 'winter'), 26, 13); put(ART.dam(k === 'winter'), 19, t.y < H - 1 ? TH + 5 : TH); return out;
+    }
     if (t.tower && buildSite === t.x + ',' + t.y) return out;
     if (t.tower) { add(ART.tower(), TW / 2, TH - 4); return out; }
     if (t.radioT) return out;   // the radio tower stands in a small clearing (drawn on top, with its animation)   // the lookout stands in a small clearing
@@ -742,6 +748,7 @@ const RENDER = (() => {
     crown: ['Crown fire. Everyone stay back.'],
     moose: ['Moose: *chews*', 'Moose: ...', 'Moose: MRRRUH.', 'Moose: (stares at you)', 'Moose: (walks away, offended)'],
     geese: ['Honk!', 'Honk honk! (they close the V)', 'Goose: next stop, James Bay!', 'Goose: your turn to lead.', 'Goose: smoke ahead, we go around.'],
+    beaver: ['*SLAP!* (the tail means danger)', 'Beaver: dam good work.', 'Beaver: fire? Not on my pond.', 'Beaver: (carries a branch, very busy)', 'Beaver: my dam, my rules.'],
     loon: ['Hoo-hoo-hoooo!', '(the loon dives)', 'Loon: this lake also fills water bombers.']
   };
   const pokes = {};
@@ -761,6 +768,7 @@ const RENDER = (() => {
   function updWild(now, dt) {
     const hurry = rush(); lifeT += dt * Math.min(hurry, 3); lifeOff = lifeT - now;
     if (wildKey !== mapKey()) initWild();
+    const ponds = S.grid.filter(t => t.beav); wild = wild.filter(a => a.k !== 'beaver' || ponds.includes(a.t)); for (const t of ponds) if (!wild.some(a => a.t === t)) wild.push({ k: 'beaver', t, q: t.seed % 7, x: tcx(t.x, t.y), y: tcy(t.y), dive: 0, flip: 1 });
     for (const a of wild) {
       if (a.k === 'moose') {
         const tl = tileAt(a.x, a.y);
@@ -769,6 +777,8 @@ const RENDER = (() => {
         const dx = a.tx - a.x, dy = a.ty - a.y, d = Math.hypot(dx, dy), sp = (tl && tl.fire > 0 ? .08 : .015 * hurry) * dt;
         if (d < 1) { const c = S.grid.filter(t => cheb(t, tl || t) <= 2 && t.type !== 'water' && t.type !== 'town' && t.fire === 0 && !t.tower && !t.radioT); const n = c[Math.floor(vrnd() * c.length)]; if (n) { a.tx = tcx(n.x, n.y) + (vrnd() - .5) * 20; a.ty = tcy(n.y) + 6; } a.wait = 2000 + vrnd() * 6000; }
         else { a.x += dx / d * Math.min(d, sp); a.y += dy / d * Math.min(d, sp); a.flip = dx > 0 ? 1 : -1; }
+      } else if (a.k === 'beaver') {   // laps around the lodge, on some of them with a branch
+        a.q += dt * .00022 * hurry; const X = tcx(a.t.x, a.t.y), Y = tcy(a.t.y) - 1, nx = X + Math.cos(a.q) * 12, ny = Y + 2 + Math.sin(a.q) * 4; a.flip = nx > a.x ? 1 : -1; a.x = nx; a.y = ny; if (a.dive <= 0 && vrnd() < .00006 * dt) a.dive = 2200;
       } else if (a.k === 'loon' && a.dive <= 0 && vrnd() < .0008 * dt) a.dive = 1500;
       if (a.dive > 0) a.dive -= dt;
     }
@@ -797,6 +807,9 @@ const RENDER = (() => {
       if (a.k === 'moose') {
         const step = a.wait > 0 ? 0 : 1 + Math.floor(now / 180) % 2, graze = a.wait > 0 && Math.floor(now / 1700) % 3 === 0;
         shadowAt(x, y, 14); blitDir(mooseImg(step, graze), x - 11, y - 18, a.flip);
+      } else if (a.k === 'beaver' && !S.winter) {
+        if (a.dive > 0) { const q = 1 - Math.min(1, a.dive / 2200), s = 3 + q * 9; wx.globalAlpha = 1 - q; for (let i = 0; i < 6.28; i += .35) P(wx, x + Math.cos(i) * s, y + Math.sin(i) * s * .4, 1, 1, '#d4f0fa'); wx.globalAlpha = 1; return; }
+        const w = Math.floor(now / 260) % 2; blitDir(ART.beaver('swim', Math.floor(a.q / 6.283) % 2), x - 10, y - 9, a.flip); P(wx, x - 9, y + 1, 18, 1, '#8fd0f0'); for (let i = 1; i < 4; i++) { P(wx, x - a.flip * (8 + i * 3 + w), y + 1 + (i >> 1), 2, 1, '#bfe6f6'); P(wx, x - a.flip * (8 + i * 3 + w), y - (i >> 1), 2, 1, '#7cbfe0'); }
       } else if (a.k === 'loon' && !S.winter && a.dive <= 0) {
         const bob = Math.floor(now / 500) % 2;
         LOON.forEach((r, j) => [...r].forEach((ch, i) => { if (LP[ch]) P(wx, x - 6 + i, y - 7 + j + bob, 1, 1, LP[ch]); }));
@@ -810,7 +823,7 @@ const RENDER = (() => {
   function who(x, y) {
     const now = performance.now(), z = Math.max(0, 7 / (RENDER.scale || 1) - 3);   // zoomed out, a little more room to click
     const g = LIGHT.gooseAt(x, y, now, z); if (g) return { k: 'geese', x: g[0], y: g[1] };
-    for (const a of wild) if (Math.hypot(a.x - x, a.y - 7 - y) < (a.k === 'moose' ? 12 : 9) + z && !(a.k === 'loon' && (S.winter || a.dive > 0))) return { k: a.k, a, x: a.x, y: a.y };
+    for (const a of wild) if (Math.hypot(a.x - x, a.y - 7 - y) < (a.k === 'moose' ? 12 : 9) + z && !(a.k !== 'moose' && (S.winter || a.dive > 0))) return { k: a.k, a, x: a.x, y: a.y };
     if (!S.winter) for (const t of S.grid) if (t.patrol) { const [px, py] = rangerAt(t, now); if (Math.abs(x - px) < 8 + z && y > py - 19 - z && y < py + 3 + z) return { k: 'patrol', t, x: px, y: py }; }
     return null;
   }
@@ -820,6 +833,7 @@ const RENDER = (() => {
     if (w && w.k === 'patrol') { say(w.x, w.y - 20, line('patrol')); return true; }
     if (w && w.a) { const a = w.a;
       if (a.k === 'moose') { say(a.x, a.y - 16, line('moose')); sfx('moose'); if ((pokes.moose || 0) >= 5) { pokes.moose = 0; a.wait = 0; a.tx = a.x + 80 * -a.flip; } }
+      else if (a.k === 'beaver') { say(a.x, a.y - 9, line('beaver')); sfx('splash'); a.dive = 2200; if (!S.seen.beaver && !S.practice) note('beaver'); }
       else { say(a.x, a.y - 8, line('loon')); sfx('loon'); a.dive = 1600; }
       return true;
     }
@@ -830,6 +844,7 @@ const RENDER = (() => {
     if (t.tower) { say(cxx, top - 30, line('lookout')); return true; }
     const m = S.markers.find(m => m.x === t.x && m.y === t.y && m.kind === 'human');
     if (m) { say(cxx, top, vpick(['Just a small campfire, it is fine!', 'Fire ban? What fire ban?', 'Marshmallow time!'])); return true; }
+    if (t.beav) { say(cxx, top, vpick(['A lodge: the door is under water.', 'Wet ground all around. Fire hates it.', 'Dead trees in the pond: woodpeckers love them.'])); return true; }
     if (t.type === 'town') { const n = (pokes.townN = (pokes.townN || 0) + 1); say(cxx, top, n > 4 ? line('townMad') : line('town')); if (n > 7) pokes.townN = 0; return true; }
     if (t.fire === 3) { say(cxx, top, line('crown')); return true; }
     if (t.fire > 0) { say(cxx, top, line('fire')); return true; }
@@ -1628,6 +1643,14 @@ const RENDER = (() => {
         const dx = ox + 24, dy = by - 4; for (let i = 0; i < Math.ceil(Math.min(1, p / .3) * 4); i++) { P(wx, dx, dy - i * 2, 13, 2, i % 2 ? '#8a5a36' : '#a8734a'); P(wx, dx, dy - i * 2, 13, 1, '#c89060'); } P(wx, dx - 1, dy - 7, 2, 9, '#6a4426'); P(wx, dx + 12, dy - 7, 2, 9, '#4e321e');   // plank dam
         if (p < .35) digger(ox + 12, by, FOLK[3], now, 0, false, 160); else fig('stand', ox + 12, by, FOLK[3]);
         say('Peat rewetted', '#8fc8ff'); break;
+      }
+      case 'beaver': {
+        // the builder swims in with branches while the water rises behind the dam
+        const q = Math.min(1, p / .8), X = ox + 20 + Math.cos(q * 9.4) * 13, Y = oy + 17 + Math.sin(q * 9.4) * 5;
+        for (let i = 0; i < 4; i++) { const w = (now / 1300 + i / 4) % 1; wx.globalAlpha = (1 - w) * .8; for (let a = 0; a < 6.28; a += .3) P(wx, ox + 20 + Math.cos(a) * w * 19, oy + 14 + Math.sin(a) * w * 10, 1, 1, '#c4ecfa'); wx.globalAlpha = 1; }
+        for (const [ax, ay] of (e.area || []).slice(1)) if (tile(ax, ay).type !== 'water') sparkle(tileX(ax, ay) + 10 + (ax * 7) % 20, tileY(ay) + 8, now, ax * 3 + ay, '#bfe8ff');
+        blitDir(ART.beaver('swim', p < .6), X - 10, Y - 9, Math.sin(q * 9.4) > 0 ? -1 : 1); if (vrnd() < .25) particles.push({ x: X, y: Y - 2, vx: (vrnd() - .5) * .8, vy: -vrnd(), life: 16, max: 16, kind: 'water', s: 1 });
+        say('Beavers move in', '#8fc8ff'); break;
       }
       case 'edu': {
         // a ranger talks to a few kids next to the fire danger sign; the needle swings from green to red

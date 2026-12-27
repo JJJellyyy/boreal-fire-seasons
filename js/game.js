@@ -83,7 +83,29 @@ function genMap(opts = {}) {
     placed++;
   }
   for (const t of g) { t.age = Math.max(0, t.age); t.fuel = fuelFor(t); }
-  if (!S.practice) genRivers();
+  if (!S.practice) { genRivers(); wildBeavers(); }
+}
+// ---------- beavers ----------
+// A beaver pond is a water tile with t.beav = 1. It never burns, helicopters can fill a bucket there (a water bomber needs a real lake),
+// and the six tiles around it catch fire half as easily. t.bage counts the decades; after two of them the young build one more pond.
+const pondNear = t => t.type !== 'water' && nbrs(t).some(n => n.beav);
+const canPond = t => t.fire === 0 && (isForest(t) || t.type === 'burned') && !t.crew && !t.patrol && !t.tower && !t.radioT && (!!t.riv || nbrs(t).some(n => n.type === 'water'));
+function makePond(t, young) {
+  for (const k of ['fuel', 'fuel0', 'bmax', 'burnt', 'rxd', 'retard', 'drop', 'wet', 'zombie', 'watch', 'watched', 'debt', 'age']) t[k] = 0;
+  t.type = 'water'; t.origin = 'water'; t.beav = 1; t.bage = 0; t.byoung = young ? 1 : 0;
+}
+// the best site of a list, always the same one for the same land: no random numbers are used up
+const pondSite = L => L.slice().sort((a, b) => a.seed - b.seed || a.y * W + a.x - b.y * W - b.x)[0];
+function wildBeavers() {   // every region starts with one colony, on a river, away from homes and lakes
+  const L = S.grid.filter(t => t.riv && canPond(t) && !nbrs(t).some(n => n.type === 'water' || n.type === 'town')), t = pondSite(L.filter(t => nbrs(t).length === 6 && t.y < H - 3)) || pondSite(L);
+  if (t) makePond(t);
+}
+function beaverYears() {   // the nine years between two rounds
+  for (const t of S.grid.filter(t => t.beav)) {
+    if (++t.bage !== 2 || t.byoung) continue;
+    const n = pondSite(S.grid.filter(o => o.riv && canPond(o) && o.type !== 'burned' && cheb(o, t) >= 2 && cheb(o, t) <= 4 && !nbrs(o).some(q => q.type === 'town' || q.type === 'water')));
+    if (n) { makePond(n, 1); S.stats.kits = (S.stats.kits || 0) + 1; log(T('Young beavers left home and built a new pond.')); S.newPond = n.y * W + n.x; }
+  }
 }
 // ---------- rivers ----------
 // A river runs along the edges between tiles, never over a tile. t.riv has one bit per side d with a river, on both tiles of that side.
@@ -196,6 +218,7 @@ function flam(t) {
   if (t.type === 'peat' && t.wet > 0) return 0;   // rewetted peat cannot burn at all until it dries out again (5 years)
   if (t.type === 'peat') { if (parched()) f *= 2; if (has('peatsci')) f *= .5; if (lvl(5)) f *= 1.5; if (t.wet) f *= .25; }
   if (t.wetS) f *= .3;
+  if (pondNear(t)) f *= .5;   // wet ground around a beaver pond
   if (t.retard > 0) f *= .15;
   if (guarded(t)) f *= .5;
   if (t.type === 'town' && t.prot) f *= .2;
@@ -638,17 +661,17 @@ function runScore() {   // each of the three is a weighted average over the deca
 }
 // ---------- the timelapse: one small picture of the land per decade, 4 characters per tile ----------
 const FILM_T = ['spruce', 'pine', 'aspen', 'peat', 'grass', 'water', 'town', 'burned', 'brk'];
-function filmFrame() { return S.grid.map(t => FILM_T.indexOf(t.type) + Math.min(35, t.age).toString(36) + (t.burnt || 0) + ((t.crew ? 1 : 0) + (t.patrol ? 2 : 0) + (t.tower ? t.bigTower ? 8 : 4 : 0) + (t.radioT ? 16 : 0)).toString(36)).join(''); }
-function filmTile(f, i) { const s = f.substr(i * 4, 4), b = parseInt(s[3], 36); return { type: FILM_T[+s[0]], age: parseInt(s[1], 36), burnt: +s[2], crew: b & 1, patrol: b & 2 ? 1 : 0, tower: b & 8 ? 4 : b & 4 ? 2 : 0, bigTower: b & 8 ? 1 : 0, radioT: b & 16 ? 1 : 0 }; }
+function filmFrame() { return S.grid.map(t => (t.beav ? 9 : FILM_T.indexOf(t.type)) + Math.min(35, t.age).toString(36) + (t.burnt || 0) + ((t.crew ? 1 : 0) + (t.patrol ? 2 : 0) + (t.tower ? t.bigTower ? 8 : 4 : 0) + (t.radioT ? 16 : 0)).toString(36)).join(''); }
+function filmTile(f, i) { const s = f.substr(i * 4, 4), b = parseInt(s[3], 36); return { type: FILM_T[+s[0]] || 'water', beav: s[0] === '9' ? 1 : 0, age: parseInt(s[1], 36), burnt: +s[2], crew: b & 1, patrol: b & 2 ? 1 : 0, tower: b & 8 ? 4 : b & 4 ? 2 : 0, bigTower: b & 8 ? 1 : 0, radioT: b & 16 ? 1 : 0 }; }
 // the land as it was in frame i; burning = show it on fire, just before it turns into frame i + 1
 function filmGrid(i, burning) {
   const next = burning && S.film[i + 1];
-  return S.grid.map((t, j) => { const f = filmTile(S.film[i], j), b = next ? filmTile(next, j).burnt : 0, n = { x: t.x, y: t.y, seed: t.seed, origin: t.origin, riv: t.riv, type: f.type, age: f.age, fuel0: 0, fire: b, retard: 0, wet: 0, wetS: 0, prot: 0, zombie: 0, crew: f.crew, patrol: f.patrol, tower: f.tower, bigTower: f.bigTower, radioT: f.radioT }; n.fuel = fuelFor(n); return n; });
+  return S.grid.map((t, j) => { const f = filmTile(S.film[i], j), b = next ? filmTile(next, j).burnt : 0, n = { x: t.x, y: t.y, seed: t.seed, origin: t.origin, riv: t.riv, type: f.type, beav: f.beav, age: f.age, fuel0: 0, fire: b, retard: 0, wet: 0, wetS: 0, prot: 0, zombie: 0, crew: f.crew, patrol: f.patrol, tower: f.tower, bigTower: f.bigTower, radioT: f.radioT }; n.fuel = fuelFor(n); return n; });
 }
 const REBUILD = 10, HOME_HIT = 25, CROWD = [5, 8];   // HOME_HIT: community health lost per burning home tile and fire level
 function nextYear() {
   if (S.year >= ROUNDS) { S.over = 1; S.await = 0; emit('over'); return; }
-  S.btw = null; if (!S.practice) betweenYears();   // the nine years between two rounds (js/between.js)
+  S.btw = null; if (!S.practice) { betweenYears(); beaverYears(); }   // the nine years between two rounds (js/between.js)
   S.year++; S.si = 0;
   S.hp = Math.min(S.maxHp, S.hp + REBUILD * (perk('community', 2) ? 2 : 1));   // ten years of rebuilding
   note('climate');
@@ -656,7 +679,7 @@ function nextYear() {
 }
 
 // ---------- cards ----------
-function nearLake(t) { return S.grid.some(o => o.type === 'water' && cheb(o, t) <= 2); }
+function nearLake(t) { return S.grid.some(o => o.type === 'water' && !o.beav && cheb(o, t) <= 2); }
 // a lookout tower makes fire-fighting and prevention cheaper around it: 2 tiles for a lookout, 4 for a super lookout (t.tower = radius)
 function crewRank(t) { return !t.crew ? 0 : Math.min(2, Math.floor(t.cxp || 0)); }   // cxp grows by a half every decade served: 1 = experienced, 2 = veteran
 function crewSteps(t) { return 1 + (perk('crew', 1) ? 1 : 0) + Math.min(2, Math.floor(t.cxp || 0)); }   // a crew marches 1 tile a turn, plus 1 per rank
@@ -742,6 +765,7 @@ function validTarget(k, t) {
     case 'young': return t.fire === 0 && ['grass', 'burned', 'brk'].includes(t.type);
     case 'peat': return t.type === 'peat';
     case 'town': return t.type === 'town';
+    case 'stream': return canPond(t);
     case 'marker': return S.markers.some(m => m.x === t.x && m.y === t.y);
     case 'tower': return t.fire === 0 && !t.tower && !t.radioT && !['water', 'town'].includes(t.type);
     case 'lookout': return t.tower > 0 && !t.bigTower;
@@ -756,7 +780,7 @@ function validTarget(k, t) {
 function areaOf(k, t, orient = S.orient, up = 0) {
   if (!t) return [];
   switch (k) {
-    case 'bomber': case 'sprink': return [t, ...nbrs(t)];
+    case 'bomber': case 'sprink': case 'beaver': return [t, ...nbrs(t)];
     case 'retard': return [t, ...nbrs(t)];
     case 'brk': { const out = [t]; for (let i = 1; i < (up ? 3 : 2); i++) { const n = nbrAt(t, 1 + orient % 3, i); if (!n || !validTarget('brk', n)) break; out.push(n); } return out; }   // R turns it: east, south-east, south-west
     case 'rx': return [t, ...nbrs(t).filter(n => n.type === t.type && n.fire === 0)];
@@ -782,13 +806,13 @@ function impactOf(k, t) {
 // ignition chance on the marker tiles a fuel card touches, before and after playing it (for the play preview)
 function markerChanceAfter(card, t) {
   const k = card.k, area = areaOf(k, t, S.orient, card.up), out = [];
-  if (!['rx', 'brk', 'retard', 'sprink', 'peat', 'smart'].includes(k)) return out;
+  if (!['rx', 'brk', 'retard', 'sprink', 'peat', 'smart', 'beaver'].includes(k)) return out;
   for (const m of S.markers) {
     const n = area.find(a => a.x === m.x && a.y === m.y); if (!n || m.kind === 'arson') continue;
     const before = igniteChance(n, m.kind), keep = { type: n.type, fuel: n.fuel, rxd: n.rxd, retard: n.retard, wetS: n.wetS, wet: n.wet, prot: n.prot };
     if (k === 'rx') { n.rxd = 4; n.fuel = Math.min(n.fuel, 1); } else if (k === 'brk') { n.type = 'brk'; n.fuel = 0; } else if (k === 'retard') n.retard = 2;
-    else if (k === 'sprink') n.wetS = 1; else if (k === 'peat') n.wet = 3; else n.prot = 1;
-    const after = igniteChance(n, m.kind); Object.assign(n, keep); out.push([before, after]);
+    else if (k === 'sprink') n.wetS = 1; else if (k === 'peat') n.wet = 3; else if (k === 'smart') n.prot = 1;
+    const after = k === 'beaver' ? n === t ? 0 : pondNear(n) ? before : before / 2 : igniteChance(n, m.kind); Object.assign(n, keep); out.push([before, after]);
   }
   return out;
 }
@@ -804,6 +828,7 @@ function describePlay0(card, t) {
     case 'coord': { const n = coordN(card), c = coordPlan(n); return T('Coordinated Attack. Cuts from the cards you played this turn: {n}. Fires it weakens: {f}.', { n, f: c.length }); }
     case 'night': return T('Night Shift. Crews that march and fight right now: {n}.', { n: S.grid.filter(o => o.crew).length });
     case 'workday': return T('Community Workday. Communities with FireSmart homes or sprinklers: {n}. Community health: +{h}.', { n: readyTowns().length, h: readyTowns().length * (card.up ? 6 : 4) });
+    case 'beaver': return T('Beavers build a pond here for good. It cannot burn. Tiles around it that catch fire half as easily: {n}.', { n: a.filter(n => n !== t && burnable(n)).length });
     case 'monitor': return T('Let this fire burn under watch: it can never become a crown fire. +1 budget, draw 1.');
     case 'smart': return T('FireSmart homes here for good: this community rarely catches fire, and fire does half the damage.');
     case 'bomber': return fireCutText(t, 9) + ' ' + T('It also cools {n} burning tile(s) nearby.', { n: a.filter(n => n !== t && n.fire > 0).length });
@@ -843,6 +868,7 @@ function play(card, t) {
     }
     case 'burnout': t.type = 'burned'; t.fuel = 0; t.fresh = 1; S.ys.rx++; emitCarbon(t, 'rx', CARB.rx * 2);
       if (rnd() < burnoutRisk(card, t)) { const c = nbrs(t).filter(burnable); if (c.length) { const n = pick(c); ignite(n, 1); log(T('The burnout threw a spot fire.')); } } break;
+    case 'beaver': makePond(t); log(T('Beavers move in and dam the water. Their pond will never burn.')); break;
     case 'aspen': t.type = 'aspen'; t.origin = 'aspen'; t.age = 0; t.fuel = fuelFor(t); if (has('ecolog')) draw(1); break;
     case 'peat': for (const n of areaOf(k, t)) { n.wet = has('carbon') ? 6 : 3; n.zombie = 0; } break;
     case 'edu': S.markers = S.markers.filter(m => m.kind !== 'human'); if (S.preview) S.preview.m = S.preview.m.filter(m => m.kind !== 'human'); S.humanMod++; break;

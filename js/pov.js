@@ -75,7 +75,7 @@ const POV = (() => {
 
   const tx0 = t => t.x * TW + (t.y & 1) * TW / 2 + TW / 2, tz0 = t => (t.y + .5) * TH * ZS;
   const refl = (v, n) => { v %= 2 * n; if (v < 0) v += 2 * n; return v < n ? v : 2 * n - .001 - v; };
-  const MARK = ['type', 'fire', 'age', 'tower', 'radioT', 'crew', 'rxd', 'rxFresh', 'prot', 'patrol', 'zombie', 'memorial'], sigOf = t => MARK.map(k => +t[k] || t[k] || 0).join() + ',' + Math.round((t.fuel0 || t.fuel || 1) * 2) + ',' + RENDER.pov.charOf(t).toFixed(1);
+  const MARK = ['type', 'fire', 'age', 'tower', 'radioT', 'crew', 'rxd', 'rxFresh', 'prot', 'patrol', 'zombie', 'memorial', 'beav'], sigOf = t => MARK.map(k => +t[k] || t[k] || 0).join() + ',' + Math.round((t.fuel0 || t.fuel || 1) * 2) + ',' + RENDER.pov.charOf(t).toFixed(1);
   // the land of this run. Heights stay for the whole run; colours, trees and shade are painted for a season and then kept up to date tile by tile
   function build(focus, plan) {
     const R = RENDER.pov, k = R.ready(), mood = LIGHT.moodKey(), run = [S.code, WORLD_W, WORLD_H, S.grid[0].seed].join(), key = [run, mood, k].join(), old = world && world.run === run ? world : null;
@@ -132,6 +132,7 @@ const POV = (() => {
     else if (T === 'grass') { const n = 8 + Math.min(12, (t.age || 0) * 6); for (let i = 0; i < 4; i++) { const p = place(6), h = .3 + r() * .5; if (p) put(A.trees('snag', k, i % 4), p, h); } for (let i = 0; i < n; i++) { const a = r(), b = r(); put(A.under(k, a < .55 ? 'sucker' : 'sapling', i % 3), place(2.4, 2.2, 1), .6 + (t.age || 0) * .25 + b * .5); } }
     else if (T === 'brk') { for (let i = 0; i < 4; i++) put(A.under(k, 'log', i % 3), place(5), 1); }
     if (T === 'town') { for (let i = 0; i < 6; i++) tree(r() < .5 ? 'spruce' : 'aspen', 11, 6); const s = v => A.cabin(v % 3, k === 'winter', !!t.prot); put(s(t.seed), [X - 9, Z - 5], 1); put(s(t.seed >> 2), [X + 9.5, Z + 1], 1); sh1(X - 9, Z - 5, 6, 4, 100); sh1(X + 9, Z + 1, 6, 4, 100); }
+    if (t.beav) { put(A.lodge(k === 'winter'), [X + 6, Z - 1], 1); for (const [a, b, i] of [[-12, -8, 1], [-5, -10, 2], [14, -6, 3]]) put(A.trees('snag', k, i), [X + a, Z + b], .5 + i * .08); }
     if (t.tower) put(A.lookout(k === 'winter'), [X, Z], 1); if (t.radioT) o.push(['mast', X, Z, 1, 0]); if (t.crew) put(A.tent(k === 'winter'), [X - 5, Z - 3], 1);
     o.forEach((e, i) => { e.push(hAt(e[1], e[2])); e.id = S.grid.indexOf(t) * 64 + i; }); TT.far = T === 'burned' ? 'burned' : ch > .5 ? 'burned' : { spruce: 'spruce', pine: 'pine', aspen: 'aspen' }[T] || null; TT.fs = fs;
   }
@@ -267,7 +268,7 @@ const POV = (() => {
       const X = tx0(t), Z = tz0(t), f = nbrs(t).find(n => n.fire > 0), a = f ? Math.atan2(tx0(f) - X, -(tz0(f) - Z)) : 0; for (let i = 0; i < 3; i++) { if (f) { const u = (i - 1) * 3.4, x = X + Math.sin(a) * 8 + Math.cos(a) * u, z = Z - Math.cos(a) * 8 + Math.sin(a) * u; crewP(x, z, Math.floor(now / 420 + i * .7) % 2 ? 2 : 0, Math.sin(a - cam.yaw)); } else { const q = now / 9000 + i * .37 + t.seed % 7, x = X + 3 + Math.cos(q * 2 + i) * (3 + i), z = Z + 2 + Math.sin(q * 2 + i) * 3; crewP(x, z, Math.floor(now / 300 + i) % 2, Math.cos(q * 2 + i + 1.57 - cam.yaw)); } }
     }
     if (me.path && view === 'patrol') { const [x, z] = me.at; const f = me.v > .1 ? Math.floor(me.step * 1.55 * 4) % 8 : 8; push(A.ranger(f, w.wint), x, z, hAt(x, z) - .03, 2, 0, 16, 0, 0); }
-    for (const a of RENDER.wild) { const x = a.x, z = (a.y - BOARD_Y) * ZS; if (a.k === 'moose' && view !== 'moose') push(A.moose(a.wait > 0 ? 2 : Math.floor(now / 300) % 2, antlers()), x, z, hAt(x, z), 2.4); if (a.k === 'loon' && !w.wint && view !== 'loon') push(A.loon(0), x, z, -.03, .62, Math.floor(now / 9000) & 1); }
+    for (const a of RENDER.wild) { const x = a.x, z = (a.y - BOARD_Y) * ZS; if (a.k === 'moose' && view !== 'moose') push(A.moose(a.wait > 0 ? 2 : Math.floor(now / 300) % 2, antlers()), x, z, hAt(x, z), 2.4); if (a.k === 'loon' && !w.wint && view !== 'loon') push(A.loon(0), x, z, -.03, .62, Math.floor(now / 9000) & 1); if (a.k === 'beaver' && !w.wint && a.dive <= 0) push(A.beaver(Math.floor(a.q / 6.283) % 2), x, z, -.03, .5, (a.flip > 0) === (cam.cy > 0) ? 1 : 0); }
     if (view === 'loon' && !w.wint && me.mate) { const [x, z] = me.mate; push(A.loon(0), x, z, -.03 + Math.sin(now / 600) * .02, .52, 1); push(A.loon(0), x + 1.1, z + .6, -.05 + Math.sin(now / 500 + 2) * .02, .3, 1); }
     const fl = !w.wint && view !== 'geese' ? skein(now) : []; for (const [x, z, y, i] of fl) push(A.goose([0, 1, 2, 1][Math.floor(now / 150 + i * .7) % 4]), x, z, y, .95 * 1.5);
   }

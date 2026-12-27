@@ -97,12 +97,15 @@ const REFS = [
   {t:'Natural Resources Canada. Fire management.', u:'https://natural-resources.canada.ca/forest-forestry/wildland-fires/fire-management'},
   {t:'Government of the Northwest Territories. Assessing wildland fires.', u:'https://www.gov.nt.ca/ecc/en/services/wildfire-operations/assessing-wildland-fires'},
   {t:'Walker, X.J. et al. (2019) Increasing wildfires threaten historic carbon sink of boreal forest soils. Nature 572, 520–523.', u:'https://doi.org/10.1038/s41586-019-1474-y'},
-  {t:'Bloomberg Businessweek (2016) Canada\'s $6.9 billion wildfire is the size of Delaware, and still out of control (Fort McMurray).', u:'https://www.bloomberg.com/features/2016-wildfire-fort-mcmurray/'}
+  {t:'Bloomberg Businessweek (2016) Canada\'s $6.9 billion wildfire is the size of Delaware, and still out of control (Fort McMurray).', u:'https://www.bloomberg.com/features/2016-wildfire-fort-mcmurray/'},
+  {t:'Fairfax, E. and Whittle, A. (2020) Smokey the Beaver: beaver-dammed riparian corridors stay green during wildfire throughout the western United States. Ecological Applications 30(8), e02225.', u:'https://experts.umn.edu/en/publications/smokey-the-beaver-beaver-dammed-riparian-corridors-stay-green-dur/'},
+  {t:'Fairfax, E. et al. (2024) Impacts of beaver dams on riverscape burn severity during megafires in the Rocky Mountain region. GSA Special Paper 562, 131–151.', u:'https://experts.umn.edu/en/publications/impacts-of-beaver-dams-on-riverscape-burn-severity-during-megafir/'},
+  {t:'University of Alberta (2008) Beavers and open water during drought in Elk Island National Park (Hood and Bayley, Biological Conservation).', u:'https://www.eurekalert.org/news-releases/548606'}
 ];
 
 // Explainers ramp up from basic to advanced: an automatic note waits until enough simpler ones have been shown.
 // Tier 1 is basic (fire danger, what a crew does), tier 2 needs some context, tier 3 is advanced.
-const NOTE_TIER = { fwi:1, wind:1, crew:1, heli:1, ia:1, human:1, lightning:1, bomber:1, rxburn:1, firesmart:1, zones:1, carbon:2, night:2, aspen:1, peat:1,
+const NOTE_TIER = { fwi:1, wind:1, crew:1, heli:1, ia:1, human:1, lightning:1, bomber:1, rxburn:1, firesmart:1, zones:1, carbon:2, night:2, aspen:1, peat:1, beaver:1,
   crown:2, spot:2, lces:2, smoke:2, regrowth:2, mosaic:2, heat:2, drought:2, arson:2, fuel:3, zombie:3, climate:3, pyrocb:3 };
 const NOTE_NOW = ['fwi', 'lces', 'zones'];   // fire danger (the first thing to learn) and crew safety are never held back
 // Field notes: [title, text with [n] citations, diagram id, optional caption under the diagram]
@@ -134,6 +137,7 @@ const NOTES = {
   ia:['Initial attack','Fast first response keeps most wildfires small. In Canada only about 3% of fires grow beyond 200 hectares, yet those few cause about 97% of the area burned [3].','ia','Left bar: all fires, with the 3% that grow past 200 ha in red. Right bar: all area burned, with the 97% those few fires cause in red.'],
   climate:['A warming climate','Climate change is making fire seasons longer and extreme fire weather more common in Canada [8]. In this game fire danger goes up a step in decade 4 and again in decade 8. What one region does cannot stop that: the climate score counts your own land\'s carbon, not the weather.','climate'],
   mosaic:['Forest mosaic','A boreal landscape is a patchwork of young, middle-aged and old forest, and its diversity comes from the many fires that burned it over time [4]. Ecosystem health scores best with about a quarter young forest (under 30 years), a third middle-aged and the rest old (over 80 years). With no fire at all, young forest disappears within a few decades.','mosaic'],
+  beaver:['Beavers and fire','A beaver dam turns a stream into a pond and soaks the ground around it. In five large wildfires in the western United States, plants along streams without beaver dams lost about three times as much green as plants beside dams [30]. During three very large fires in 2020, places with dams also burned less severely [31]. In a boreal park in Alberta, places with beavers held about 60% more open water during drought than the same places did in earlier droughts without them [32]. Beavers help, but they do not stop every fire: embers can still fly over a pond.','beaver'],
   peat:['Peatlands','Peatlands store huge amounts of carbon built up over thousands of years. When they dry out they can smoulder for long periods and release that carbon [10]. Rewetting drained peat makes it much harder to burn.','peat'],
   f_spruce:['Black spruce','Black spruce keeps dead branches all the way down its trunk. These ladder fuels let a surface fire climb into the crown, which is why black spruce forests often burn as crown fires [11]. Its cones are semi-serotinous, so it can re-seed after fire [4].','f_spruce'],
   f_pine:['Jack pine','Jack pine depends on fire to regenerate: its serotinous cones need extreme heat to release their seeds [4]. After a fire, seeds land on the fresh ash and a new stand starts.','f_pine'],
@@ -165,6 +169,7 @@ const HOWTO = [
   ['It gets harder','The climate warms during the century: fire danger goes up in decade 4 and again in decade 8, and fires spread more easily. More people live at the forest edge from decade 5 and again from decade 8, so more fires start near homes. Bosses come back stronger too, and the last summer brings heat and drought together. Forest that never burned also holds more fuel, so what you do early decides how hard the later decades are.'],
   ['The nine years in between','You play one fire year per decade. The nine years after it pass by as a short timelapse: lightning burns some remote forest, and your crews and patrols stop the fires near them. In the last of those summers dry peat may catch fire. It then smoulders on under the snow and climbs out as a zombie fire in the spring you play. Rewetting peat makes that less likely.'],
   ['Rivers','Rivers run between the tiles, from lake to lake. A low fire cannot cross one. An intense or crown fire can throw embers over it, with or across the wind. A burnout next to a river never throws a spot fire, and for a crew the river is a way out.'],
+  ['Beavers','Every region has a beaver colony on one of its rivers, and the card Bring Back Beavers adds another. A beaver pond cannot burn, and the 6 tiles around it catch fire half as easily because the ground is wet. Helicopters can fill their bucket there, but a water bomber needs a real lake. After 20 years the young beavers build one more pond nearby.'],
   ['Classroom mode','Five rounds instead of ten on a small map, with a question to discuss after every round. Give the class one code and everyone plays the same land.'],
   ['Playing again','Your first finished century opens climate level 1, which adds one rule. Score 700 or more on your highest level to open the next, up to level 8. Every landscape also has a code: enter it in the menu and you get the same land, weather and card offers as someone else.']
 ];
@@ -179,6 +184,7 @@ const CARDS = {
   burnout:{name:'Burnout',cost:0,cat:'Prevent',c:'#d9822b',g:'flame',target:'nearfire',note:'spot',text:'Burn out a tile next to a fire, so the fire finds nothing left there. Small spot-fire risk.',fact:'Crews light burnouts from a road or river to starve an approaching fire.'},
   aspen:{name:'Plant Aspen',cost:1,cat:'Prevent',c:'#4f9a4a',g:'leaf',target:'young',text:'Turn regrowth, burned ground or a fuel break into young aspen.',note:'aspen'},
   peat:{name:'Rewet Peatland',cost:3,cat:'Prevent',c:'#4f8a8a',g:'wave',target:'peat',aoe:'peat',ex:1,text:'This peat and the peat around it cannot burn at all for 30 years. Then it has dried out and needs rewetting again.',note:'peat'},
+  beaver:{name:'Bring Back Beavers',cost:2,cat:'Prevent',c:'#4f8a8a',g:'beaver',target:'stream',aoe:'ring',perm:1,note:'beaver',text:'Beavers dam a river or lakeside tile. The pond never burns, and the 6 tiles around it catch fire half as easily. For good.',fact:'In a park in Alberta, places with beavers held about 60% more open water during drought than before the beavers came back [32].'},
   edu:{name:'Community Education',cost:1,cat:'Community',c:'#c9a227',g:'people',target:'none',ex:1,text:'Remove human-caused fire starts this turn (not arson), and 1 fewer every turn until winter.',note:'human'},
   smart:{name:'FireSmart Homes',cost:1,cat:'Community',c:'#c9a227',g:'house',target:'town',perm:1,text:'For good: this community rarely catches fire, and fire there does half the damage.',note:'firesmart'},
   evac:{name:'Evacuation Plan',cost:1,cat:'Community',c:'#c9a227',g:'shield',target:'none',note:'smoke',text:'This turn, fire that reaches a community does no damage.',fact:'Alerts, clear routes and practised plans keep people safe when fire comes close.'},
@@ -252,14 +258,14 @@ const START_DECK = ['bomber','rx','patrol','patrol','crew','crew'];   // a small
 const PRACTICE_DECK = ['crew','crew','crew','patrol','patrol','bomber','bomber','brk','rx','edu','evac'];
 // Reward rarities: 3 cards are offered after every fire season
 const COMMON = ['patrol','crew','bomber','retard','brk','rx','burnout','aspen','peat','edu','evac','sprink','heli','handline','drone','sat','volunteer','dispatch','monitor'];
-const UNCOMMON = ['hotshot','birddog','fuelmap','smart','look','aid','brief','shelter','shuttle','camp','radio','mosaic','model','night','burnboss','foam','coord','workday'];
+const UNCOMMON = ['hotshot','birddog','fuelmap','beaver','smart','look','aid','brief','shelter','shuttle','camp','radio','mosaic','model','night','burnboss','foam','coord','workday'];
 const RARE = ['superlook','airboss','ics','eplan'];
 const POOL = COMMON.concat(UNCOMMON);
 // The five strategies. A reward always offers at least one card that fits the strategy your deck leans to.
 const STRATS = {
   air:{name:'Air attack',cards:['bomber','heli','retard','birddog','airboss','shuttle','foam']},
   crew:{name:'Ground crews',cards:['crew','hotshot','patrol','handline','camp','radio','night','retard']},
-  burn:{name:'Good fire',cards:['rx','drone','burnout','brk','monitor','fuelmap','mosaic','burnboss','aspen']},
+  burn:{name:'Good fire',cards:['rx','drone','burnout','brk','monitor','fuelmap','mosaic','burnboss','aspen','beaver']},
   intel:{name:'Intel',cards:['sat','aid','brief','dispatch','model','ics','coord','look','superlook']},
   community:{name:'Community',cards:['smart','sprink','edu','evac','volunteer','eplan','shelter','workday']}
 };
