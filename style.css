@@ -1,4 +1,4 @@
-:root{color-scheme:dark;--bg:#071219;--panel:#0d242b;--panel2:#173840;--line:#42706c;--edge:#040c11;--ink:#fbf6e4;--mute:#a9c8c2;--fire:#ff7a1a;--ember:#ffd23f;--water:#5fb4ff;--px:"VT323",monospace}
+:root{color-scheme:dark;--bg:#071219;--panel:#0b2228;--panel2:#12343a;--line:#8a7440;--edge:#030a0e;--ink:#fbf3dc;--mute:#a8c6bb;--gold:#e8bd5c;--soft:#2b5450;--fire:#ff7a1a;--ember:#ffd23f;--water:#5fb4ff;--px:"VT323",monospace}
 html.cjk{--px:"VT323","Noto Sans SC","Microsoft YaHei","PingFang SC","Hiragino Sans GB",sans-serif}
 html.cjk body{font-size:18px;line-height:1.35}
 html.cyr{--px:"VT323","PT Sans Narrow",sans-serif}
@@ -518,7 +518,6 @@ body.title.ph.land .hero{padding:8px 0;min-height:128px}body.title.ph.land .hero
 .sc{display:inline-flex;align-items:center;gap:8px;padding:0 10px;cursor:pointer;border-left:2px solid #24464c}.sc:first-child{border-left:0}.sc:hover .sl{color:#fff}
 .sc .sl{color:var(--mute);font-size:18px}.sc b{font-size:23px;line-height:19px;color:#fff;font-weight:400}.sc .bar{height:7px!important;padding:1px!important}
 .sc.hp{--bc:#e0a030}.sc.eco{--bc:#2fbf8a}.sc.clim{--bc:#5a9ff0}.sc.hp.warn{--bc:#ff4a3a}.sc.hp.warn b{color:#ff8a7a}
-#budget{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:20px;color:var(--mute);background:#0a2028e6;border:2px solid var(--edge);box-shadow:inset 0 0 0 2px var(--line);padding:5px 10px;cursor:default}#budget[hidden]{display:none}
 .coins{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}.coins i{width:22px;height:22px;border:2px solid #57666c;background:#070d11}.coins i.on{background:var(--ember);border-color:#8a5e10;box-shadow:inset 0 3px 0 #fff8,inset 0 -3px 0 #c8921c}
 body:not(.ph) #endBtn{min-height:56px;font-size:26px}body:not(.ph) #endBtn.long{font-size:21px}
 #piles{background:none;border:0;box-shadow:none;text-align:right;padding:0 2px}#piles .linkbtn{text-decoration:none;color:var(--mute)}#piles .linkbtn:hover{color:#fff}
@@ -535,13 +534,6 @@ body.ov:not(.ph) .box,#sideTabs{flex:none}
 body.ph #tileLine,body.film #tileLine,body.winter #tileLine:empty{display:none}
 body.ov:not(.ph) .zoom{left:12px;right:auto;top:56px;flex-direction:row}body:not(.ph) .zoom{opacity:.45;transition:opacity .2s}body:not(.ph) .zoom:hover,body:not(.ph) .zoom:focus-within,.zoom:has(.on){opacity:1}
 body.ov:not(.ph) .step,body.ov:not(.ph) .hint{left:50%!important}
-/* cards in the hand: picture, name and what it does. Pointing at a card shows its kind, its combo and the shortcut */
-body:not(.ph) #hand .card{grid-template-rows:28px 98px minmax(0,1fr)}
-body:not(.ph) #hand .card .ty,body:not(.ph) #hand .card .key,body:not(.ph) #hand .card .combo,body:not(.ph) #hand .card .art .strat,body:not(.ph) #hand .card .strat{display:none}
-body:not(.ph) #hand .card p{padding-top:6px;font-size:19px;line-height:19px}
-body:not(.ph) #hand .card:hover,body:not(.ph) #hand .card.sel,body:not(.ph) #hand .card:focus{height:auto;min-height:252px;grid-template-rows:28px 98px 21px auto!important;z-index:4}
-body:not(.ph) #hand .card:hover .ty,body:not(.ph) #hand .card.sel .ty,body:not(.ph) #hand .card:focus .ty{display:flex}
-body:not(.ph) #hand .card:hover .combo,body:not(.ph) #hand .card.sel .combo,body:not(.ph) #hand .card:focus .combo,body:not(.ph) #hand .card:hover .key,body:not(.ph) #hand .card:hover .strat,body:not(.ph) #hand .card.sel .strat{display:block}
 /* phones */
 body.ph .chip.season{flex:1 1 auto}body.ph .chip.energy{flex:0 1 auto}
 body.ph .chip.scores{flex:1 1 auto;padding:2px}body.ph .sc{flex:1;padding:0 6px;gap:5px}body.ph .sc .sl{display:none}body.ph .sc .cv{flex:1}body.ph .sc b{font-size:19px;line-height:15px}body.ph .sc .bar{margin-top:2px}
@@ -551,3 +543,66 @@ body.winter:not(.ph) #hand{visibility:hidden}body.winter #piles{visibility:hidde
 .classpick>summary{display:flex;flex-wrap:wrap;align-items:center;gap:2px 14px;cursor:pointer;list-style:none}.classpick>summary::-webkit-details-marker{display:none}.classpick>summary h4{margin:0}.classpick>summary span{font-size:20px;line-height:20px;color:var(--mute)}
 .classpick>summary{position:relative;padding-right:24px}.classpick>summary::after{content:'▾';position:absolute;right:0;top:2px;color:var(--mute)}.classpick>p+.codes{margin-top:8px}.classpick[open]>summary::after{content:'▴'}.classpick[open]>p{margin-top:8px}
 .hud .tut-hide{display:none}
+
+/* ---------- one layout for every card ----------
+   Name band, picture (always 16:10 and as wide as the card), kind of card, rules, fact. In a row of offers the same parts of
+   all cards share one line (subgrid), so names, pictures, texts and the notes underneath start at the same height. */
+.card{grid-template-rows:28px auto 22px minmax(0,1fr) auto;height:auto;background:linear-gradient(#f8f0d8,#ecdfbe);box-shadow:0 4px 0 #0006,0 0 0 1px #0008}
+.card.rare{box-shadow:0 0 0 2px var(--edge),0 0 14px #ffd23f88}
+.card h4,.card h4.long{font-size:20px;line-height:26px;letter-spacing:0;text-overflow:clip;background:linear-gradient(color-mix(in srgb,var(--c,#5b8f5e) 82%,#fff6d0),color-mix(in srgb,var(--c,#5b8f5e) 74%,#0a1a1e) 55%,color-mix(in srgb,var(--c,#5b8f5e) 58%,#0a1a1e));box-shadow:none}
+.card .art{width:100%;aspect-ratio:16/10;background:#12262c}
+.card canvas{position:absolute;inset:0;left:0;top:0;transform:none;width:100%;height:100%;image-rendering:auto}
+.card .ty{line-height:18px;padding:3px 8px 0}.card .ty span{overflow:hidden;text-overflow:ellipsis}
+.card p{padding:2px 8px 6px}.card .key{top:31px;right:3px}.card .disc{top:auto;left:3px;bottom:auto;margin:0;transform:none;top:52px}
+.modal .choices:has(>.offer),.modal .deckpick{display:grid;grid-template-columns:repeat(auto-fit,236px);gap:0 18px;justify-content:center}
+.offer{width:auto;display:grid;grid-row:span 7;grid-template-rows:subgrid;gap:0;margin:14px 0 4px}
+.modal .card,.modal .offer .card{width:100%;height:auto;min-height:0;display:grid;grid-row:span 5;grid-template-rows:subgrid;gap:0}
+@supports not (grid-template-rows:subgrid){.modal .card,.modal .offer .card{grid-template-rows:28px auto 22px 1fr auto}.offer{grid-template-rows:1fr auto auto}.modal .offer .card{grid-row:auto}}
+.modal .deckpick .card{margin:14px 0 4px}
+.modal .card p{font-size:19px;line-height:19px}.modal .card .ty{white-space:nowrap;align-items:center}.modal .card .fact{margin:4px 8px 7px;align-self:end}
+.modal .works,.modal .works.lv{min-height:0;margin:8px 2px 0;font-size:18px;line-height:18px;color:var(--mute);text-align:center;text-wrap:balance}.modal .works.lv{color:var(--gold)}
+/* the hand: picture, name and what it does. Pointing at a card shows its kind, its combo and the shortcut */
+body:not(.ph) #hand{height:286px}
+body:not(.ph) #hand .card{height:264px;grid-template-rows:28px auto minmax(0,1fr)}
+body:not(.ph) #hand .card h4{font-size:19px}
+body:not(.ph) #hand .card .ty,body:not(.ph) #hand .card .key,body:not(.ph) #hand .card .combo,body:not(.ph) #hand .card .strat{display:none}
+body:not(.ph) #hand .card p{padding-top:5px;font-size:18px;line-height:18px}
+body:not(.ph) #hand .card:hover,body:not(.ph) #hand .card.sel,body:not(.ph) #hand .card:focus{height:auto!important;min-height:264px!important;grid-template-rows:28px auto 22px auto!important;z-index:4}
+body:not(.ph) #hand .card:hover .ty,body:not(.ph) #hand .card.sel .ty,body:not(.ph) #hand .card:focus .ty,body:not(.ph) #hand .card:hover .strat,body:not(.ph) #hand .card.sel .strat{display:flex}
+body:not(.ph) #hand .card:hover .combo,body:not(.ph) #hand .card.sel .combo,body:not(.ph) #hand .card:focus .combo,body:not(.ph) #hand .card:hover .key{display:block}
+/* phones: the picture keeps its shape here too */
+body.ph #hand .card .art,body.ph #hand.many .card .art,body.ph .card.ghost .art,body.ph.land #hand .card .art{width:100%;height:auto;aspect-ratio:16/10}
+body.ph #hand .card canvas,body.ph .card.ghost canvas,body.ph .modal .card canvas{width:100%;height:100%}
+body.ph #hand .card,body.ph #hand.many .card{height:114px}
+body.ph .modal .choices:has(>.offer),body.ph .modal .deckpick{display:flex;flex-direction:column;gap:12px}
+body.ph .offer{display:block;margin:4px 0 0}
+body.ph .modal .card,body.ph .modal .offer .card{display:grid;grid-template:auto auto 1fr auto/124px minmax(0,1fr);gap:0 10px;margin:0}
+body.ph .modal .card .art{width:116px;height:auto;aspect-ratio:16/10}
+
+/* ---------- the skin: night-teal panels, a thin line of old gold, warm light on what can be pressed ---------- */
+.box,details.box,.chip,.step,#tileLine,.pick,.stat,.set,.deckstrip,.classq,.steps>div,.rules2 details,.histwrap,.cchart{background:linear-gradient(#123339,#0a2027 70%);border:2px solid var(--edge);box-shadow:inset 0 0 0 1px var(--line),inset 0 2px 0 1px #ffffff0f}
+body.ov .box,body.ov .chip,.step,#tileLine{background:linear-gradient(#10333af2,#081c23f2 70%)}
+.chip:hover,.sc:hover{box-shadow:inset 0 0 0 1px var(--gold)}.chip.scores:hover{box-shadow:inset 0 0 0 1px var(--line)}.sc:hover{box-shadow:none}.sc{border-left-color:#8a744066}
+button{background:linear-gradient(#1f4b4e,#12343a 60%,#0d282e);box-shadow:inset 0 0 0 1px var(--line),inset 0 2px 0 1px #ffffff14}
+button:hover:not(:disabled){box-shadow:inset 0 0 0 1px #ffe08a,0 0 12px #ffb84055;color:#fff}
+button.primary{background:linear-gradient(#ffc65a,#f58a24 45%,#cf5512);box-shadow:inset 0 0 0 1px #ffe6a0,inset 0 3px 0 1px #fff3;color:#241003}
+button.primary:hover:not(:disabled){background:linear-gradient(#ffd880,#ff9a34 45%,#de6418);color:#241003}
+.linkbtn,.morebtn,.track,#notes button{background:none!important;box-shadow:none!important}
+.zoom button,#sideTabs button{background:linear-gradient(#17424af0,#0b252cf0)}
+.modal{background:radial-gradient(120% 90% at 50% 0,#17444a,#0b252c 55%,#071a20);box-shadow:inset 0 0 0 2px var(--edge),inset 0 0 0 3px var(--line),0 18px 60px #000d}
+.modal h2{color:#ffe6a8;text-shadow:0 3px 0 #02080b}.modal h3,.box h3{color:var(--gold)}
+#overlay{background:radial-gradient(#04101699,#02080ce0)}
+.pick:hover:not(.locked):not(.diffpick):not(.classpick){box-shadow:inset 0 0 0 1px #ffe08a,0 0 16px #ffb84044}
+.chip .bar,.meter,.goalbar,.agebar,.fwi i{background:#050f13}.chip .bar .fill,.meter i{box-shadow:inset 0 2px 0 #fff6,inset 0 -2px 0 #0003}
+.explain canvas{border:2px solid var(--edge);outline:1px solid var(--line)}
+body:not(.ph) .modalfoot,body:not(.ph) .deckpick+.choices{background:#0b242b;border-top:1px solid var(--line);box-shadow:none}body.ph .modalfoot{background:#0b242b;border-top:1px solid var(--line)}
+.confirm{background:linear-gradient(#3a2410f5,#21140af5);box-shadow:inset 0 0 0 1px #ffb04088}
+body.ph .handbar,body.ph .sheethead{background:#08191f}
+.chip.energy b{color:var(--ember);font-size:23px}.chip.energy .cv{min-width:96px}.chip.energy .bar{height:14px}
+/* speed of the animations */
+#speed{position:absolute;z-index:4;left:12px;top:106px;display:flex;align-items:center;gap:4px;opacity:.75;transition:opacity .2s;font-size:18px;color:#d8e6dc;text-shadow:0 1px 2px #000}#speed:hover,#speed:focus-within{opacity:1}#speed[hidden],#spdBtn[hidden]{display:none!important}
+#speed span{display:none}#speed button{min-height:34px;padding:2px 10px;font-size:18px;display:flex;align-items:center;gap:7px}#speed button.on{color:var(--ember);box-shadow:inset 0 0 0 1px var(--ember)}
+.sp{display:inline-block;width:16px;height:14px;background:currentColor;clip-path:polygon(15% 0,85% 50%,15% 100%)}.sp.fast{clip-path:polygon(0 0,50% 40%,50% 0,100% 50%,50% 100%,50% 60%,0 100%)}.sp.skip{clip-path:polygon(0 0,38% 38%,38% 0,80% 50%,80% 0,100% 0,100% 100%,80% 100%,80% 50%,38% 100%,38% 62%,0 100%)}
+body:not(.ph) #spdBtn,body.ph #speed{display:none}body.ph #spdBtn{display:grid;place-items:center}body.film #speed{top:12px}body.film:not(.years) #speed{display:none}
+.set:not(:has(*)){display:none}
+.modal.start .hero h2{text-shadow:0 4px 0 #0a1a20,4px 0 0 #0a1a20,-4px 0 0 #0a1a20,0 -4px 0 #0a1a20,0 8px 0 #0a1a2088}

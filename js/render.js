@@ -9,7 +9,7 @@ const RENDER = (() => {
   let terrainVer = -1, terrainKey = '';
   const cam = { x: 0, y: 0, z: 1 }, camT = { x: 0, y: 0, z: 1 }, user = { x: 0, y: 0, z: 1.6 };
   let particles = [], floats = [], queue = [], cur = null, veil = new Set(), flash = 0, shake = 0;
-  const settings = { camera: true };
+  const settings = { camera: true, sides: false, anim: 'play' };   // sides: the forest goes on, mirrored, beside the map. anim: play, fast or skip
   const keys = new Set();                    // held pan keys (WASD / arrows)
   let batchIdx = 0, fast = false;             // events played in the current batch; fast-forward toggle
   const tileX = (x, y) => x * TW + (y & 1) * TW / 2, tileY = y => BOARD_Y + y * TH;   // top left of the 40 x 26 box around a hexagon's middle; its points stick out 4 px above and below
@@ -413,9 +413,9 @@ const RENDER = (() => {
     const ox = tileX(e.x, e.y), cx = ox + TW / 2, by = tileY(e.y) + TH - 3, k = e.type === 'cardplay' ? e.k : e.type, g = (x, y, rx, ry, feet = 3, more) => [{ cx: x, cy: y, rx, ry, feet: y + feet, ...more }];
     if (e.type === 'cardplay' && STAGES[k]) { const [rx, ry, road] = STAGES[k]; return g(cx, stageY(e), rx, ry, 11, { grass: 1, road: !!road }); }
     switch (k) {
-      case 'crew': case 'hotshot': case 'crewact': return g(ox + 10, by - 1, 27, 9, 4);
+      case 'crew': case 'hotshot': case 'crewact': return g(e.dir < 0 ? 2 * cx - ox - 14 : ox + 14, by - 1, 31, 10, 4);
       case 'foam': return g(cx, by + 6, 50, 13, 8, { grass: 1 });
-      case 'handline': return g(ox + 6, by - 1, 24, 7, 2);
+      case 'handline': return g(e.dir < 0 ? 2 * cx - ox - 10 : ox + 10, by - 1, 29, 8, 2);
       case 'human': case 'arson': case 'douse': return g(ox + 14, by, 27, 8, 2);
       case 'monitor': return g(ox - 13, by, 17, 7, 3);
       case 'smart': return g(cx, by + 6, 36, 7, 2);
@@ -424,7 +424,7 @@ const RENDER = (() => {
       case 'look': return g(ox + 8, by, 18, 7, 2);
       case 'crewout': return g(cx, by, 34, 9, 3);
       case 'night': return g(cx, by + 9, 60, 10, 4);
-      case 'coord': return g(ox - 14, by + 3, 26, 8, 3);
+      case 'coord': return g(e.dir < 0 ? 2 * cx - ox + 14 : ox - 14, by + 3, 26, 8, 3);
     }
     return [];
   }
@@ -706,7 +706,7 @@ const RENDER = (() => {
     if (!ui.card) return;
     const k = ui.card.k, pulse = Math.floor(time / 300) % 2;
     // few targets: an outline each. Many targets: one calm line around all of them. Prevent cards show how much fuel each tile holds.
-    const base = costOf(ui.card), ok = CARDS[k].target === 'none' ? [] : S.grid.filter(t => validTarget(k, t)), few = ok.length <= 14, tint = fuelCard(ui.card), set = new Set(ok);
+    const base = costOf(ui.card), ok = CARDS[k].target === 'none' ? CARDS[k].cat === 'Community' ? S.grid.filter(t => t.type === 'town') : [] : S.grid.filter(t => validTarget(k, t)), few = ok.length <= 14, tint = fuelCard(ui.card), set = new Set(ok);
     if (tint) { wx.globalAlpha = .42; for (const t of ok) hexFill(t, 0, FUEL_C[Math.min(5, Math.ceil(t.fuel))]); wx.globalAlpha = 1; }
     if (!few) { wx.globalAlpha = .75; rim(t => set.has(t), '#ffe890', null, 1, true); wx.globalAlpha = 1; }
     for (const t of ok) {
@@ -741,11 +741,15 @@ const RENDER = (() => {
     fire: ['Hot hot hot!', '(crackle crackle)'],
     crown: ['Crown fire. Everyone stay back.'],
     moose: ['Moose: *chews*', 'Moose: ...', 'Moose: MRRRUH.', 'Moose: (stares at you)', 'Moose: (walks away, offended)'],
+    geese: ['Honk!', 'Honk honk! (they close the V)', 'Goose: next stop, James Bay!', 'Goose: your turn to lead.', 'Goose: smoke ahead, we go around.'],
     loon: ['Hoo-hoo-hoooo!', '(the loon dives)', 'Loon: this lake also fills water bombers.']
   };
   const pokes = {};
   function line(kind) { const L = LINES[kind], n = pokes[kind] = (pokes[kind] || 0) + 1; return kind === 'moose' ? L[Math.min(L.length - 1, n - 1)] : L[Math.floor(vrnd() * L.length)]; }
   let spVer = -1, spCache = [], crCache = [], pyCache = [], cpCache = [];
+  // While years or seasons pass, people and animals hurry: their clock runs faster than the one of the flames and the water.
+  let lifeT = performance.now();
+  const rush = () => S.filming === 2 ? 5 : isTurn(cur) && !S.winter ? 3.5 : 1;
   let wild = [], wildKey = '', lastChat = 0, nextChat = 60000 + Math.random() * 120000;
   const mapKey = () => sizeKey + S.grid[0].seed + '.' + S.grid[S.grid.length - 1].seed;   // a new run on a map of the same size is a new map
   function initWild() {
@@ -755,13 +759,14 @@ const RENDER = (() => {
     if (lake.length) { const t = lake[Math.floor(vrnd() * lake.length)]; wild.push({ k: 'loon', x: tcx(t.x, t.y), y: tcy(t.y) + 4, dive: 0 }); }
   }
   function updWild(now, dt) {
+    const hurry = rush(); lifeT += dt * Math.min(hurry, 3);
     if (wildKey !== mapKey()) initWild();
     for (const a of wild) {
       if (a.k === 'moose') {
         const tl = tileAt(a.x, a.y);
         if (tl && tl.fire > 0) a.wait = 0;   // moose leave burning ground in a hurry
-        if (a.wait > 0) { a.wait -= dt; continue; }
-        const dx = a.tx - a.x, dy = a.ty - a.y, d = Math.hypot(dx, dy), sp = (tl && tl.fire > 0 ? .08 : .015) * dt;
+        if (a.wait > 0) { a.wait -= dt * hurry * (hurry > 1 ? 2 : 1); continue; }
+        const dx = a.tx - a.x, dy = a.ty - a.y, d = Math.hypot(dx, dy), sp = (tl && tl.fire > 0 ? .08 : .015 * hurry) * dt;
         if (d < 1) { const c = S.grid.filter(t => cheb(t, tl || t) <= 2 && t.type !== 'water' && t.type !== 'town' && t.fire === 0 && !t.tower && !t.radioT); const n = c[Math.floor(vrnd() * c.length)]; if (n) { a.tx = tcx(n.x, n.y) + (vrnd() - .5) * 20; a.ty = tcy(n.y) + 6; } a.wait = 2000 + vrnd() * 6000; }
         else { a.x += dx / d * Math.min(d, sp); a.y += dy / d * Math.min(d, sp); a.flip = dx > 0 ? 1 : -1; }
       } else if (a.k === 'loon' && a.dive <= 0 && vrnd() < .0008 * dt) a.dive = 1500;
@@ -800,8 +805,20 @@ const RENDER = (() => {
     }
   }
   // clicking the map with no card selected: people, animals and places answer back
+  const rangerAt = (t, now) => { const a = lifeT / 2600 + t.seed, r = patrolR(t); return [tcx(t.x, t.y) + Math.cos(a) * TW * .95 * r, tcy(t.y) + Math.sin(a) * TH * .8 * r + 6, a]; };
+  // who is under the pointer: the figures themselves, not the tile they belong to
+  function who(x, y) {
+    const now = performance.now(), z = Math.max(0, 7 / (RENDER.scale || 1) - 3);   // zoomed out, a little more room to click
+    const g = LIGHT.gooseAt(x, y, now, z); if (g) return { k: 'geese', x: g[0], y: g[1] };
+    for (const a of wild) if (Math.hypot(a.x - x, a.y - 7 - y) < (a.k === 'moose' ? 12 : 9) + z && !(a.k === 'loon' && (S.winter || a.dive > 0))) return { k: a.k, a, x: a.x, y: a.y };
+    if (!S.winter) for (const t of S.grid) if (t.patrol) { const [px, py] = rangerAt(t, now); if (Math.abs(x - px) < 8 + z && y > py - 19 - z && y < py + 3 + z) return { k: 'patrol', t, x: px, y: py }; }
+    return null;
+  }
   function poke(t, x, y) {
-    for (const a of wild) if (Math.hypot(a.x - x, a.y - 6 - y) < 12 && !(a.k === 'loon' && (S.winter || a.dive > 0))) {
+    const w = who(x, y);
+    if (w && w.k === 'geese') { say(w.x, w.y - 8, line('geese')); sfx('geese'); LIGHT.honk(performance.now()); return true; }
+    if (w && w.k === 'patrol') { say(w.x, w.y - 20, line('patrol')); return true; }
+    if (w && w.a) { const a = w.a;
       if (a.k === 'moose') { say(a.x, a.y - 16, line('moose')); sfx('moose'); if ((pokes.moose || 0) >= 5) { pokes.moose = 0; a.wait = 0; a.tx = a.x + 80 * -a.flip; } }
       else { say(a.x, a.y - 8, line('loon')); sfx('loon'); a.dive = 1600; }
       return true;
@@ -809,7 +826,6 @@ const RENDER = (() => {
     if (!t || S.winter) return false;   // in winter a click only tells what is there
     const top = tileY(t.y) - 8, cxx = tcx(t.x, t.y);
     if (t.memorial) { floats.push({ text: 'In memory of a ground crew. LCES saves lives.', x: cxx, y: top, col: '#f4f4ee', life: 160, slow: 1 }); return true; }
-    if (t.patrol || S.grid.some(o => o.patrol && cheb(o, t) <= 1 && o === t)) { say(cxx, top, line('patrol')); return true; }
     if (t.crew) { say(cxx + 8, top, line('crew')); return true; }
     if (t.tower) { say(cxx, top - 30, line('lookout')); return true; }
     const m = S.markers.find(m => m.x === t.x && m.y === t.y && m.kind === 'human');
@@ -906,7 +922,47 @@ const RENDER = (() => {
     const tent = ART.tent(), h = Math.round(tent.height * Math.min(1, g)); if (h < 2) return; const y = by - 5;
     shadowAt(ox + 11, y, 20); wx.drawImage(tent, 0, 0, tent.width, tent.height, Math.round(ox + 10 - tent.width / 2), y - h, tent.width, h);
   }
-  function drawCrew(t, now) {
+  // A scene is drawn as if the fire is on the right. With the fire on the left the whole scene is turned round its middle, sparks and dust too.
+  function mirrored(cx, dir, draw) {
+    if (dir > 0) { draw(); return; }
+    const n = particles.length; wx.save(); wx.translate(2 * Math.round(cx), 0); wx.scale(-1, 1); draw(); wx.restore();
+    for (let i = n; i < particles.length; i++) { particles[i].x = 2 * cx - particles[i].x; particles[i].vx = -particles[i].vx; }
+  }
+  const faces = new Map(), side = (x, y, ox, oy) => tcx(x, y) >= tcx(ox, oy) ? 1 : -1;   // the side a crew came from, so that it keeps looking the way it went
+  function faceOf(t) {   // 1: the fire is to the right of this crew, -1: to the left
+    const k = t.x + ',' + t.y, f = S.grid.filter(o => o.fire > 0 && o !== t && cheb(o, t) <= 3).sort((a, b) => cheb(a, t) - cheb(b, t) || b.fire - a.fire)[0];
+    if (f) faces.set(k, side(f.x, f.y, t.x, t.y)); return faces.get(k) || 1;
+  }
+  // the fire a crew works on: a wall of flames on the far side of the tile, drawn in front of the trees so that it can always be seen. f: 3 crown .. 0 out
+  function workFire(cx, by, f, now) {
+    if (f <= .05) return; const h = 5 + f * 9;
+    glowAt(cx + 12, by - 6 - f * 3, 20 + f * 3, 13 + f * 4, f > 2 ? '#ff3a10' : '#ff6a14', Math.min(.75, .3 + f * .18));
+    [[4, -9, .8], [13, -11, 1], [21, -8, .75], [8, -4, .7], [17, -5, .9], [6, 1, .55], [13, 2, .7], [20, 0, .5]].forEach(([x, y, q], i) => { if (i < 3 + f * 2.4) flameAt(cx + x, by + y, Math.max(4, h * q), now, i); });
+    if (vrnd() < .16 * f) particles.push({ x: cx + 6 + vrnd() * 16, y: by - 10 - f * 5, vx: 0, vy: -.4, life: 50, max: 50, kind: 'smoke', s: 2 + f * .6, c: f > 2 ? 2 : 0 });
+    if (vrnd() < .12 * f) particles.push({ x: cx + 4 + vrnd() * 18, y: by - 8, vx: (vrnd() - .5) * .5, vy: -.7 - vrnd() * .5, life: 26, max: 26, kind: 'ember', s: 1 });
+  }
+  // While the years pass, a crew leaves its tent, walks to the nearest fire, digs there, and comes home.
+  let hands = new Map();
+  function filmCrew(t, now, dt, act) {
+    const key = t.x + ',' + t.y, hx = tileX(t.x, t.y) + 22, hy = tileY(t.y) + TH - 3; let L = hands.get(key);
+    if (!L) hands.set(key, L = [0, 1, 2].map(i => ({ x: hx + i * 6, y: hy + i % 2, tx: hx, ty: hy, wait: i * 260, work: 0, flip: false })));
+    act(tileY(t.y) + TH - 6, () => { pitch(tileX(t.x, t.y), tileY(t.y) + TH - 3); cover(tileX(t.x, t.y) - 2, tileY(t.y) - 2, tileX(t.x, t.y) + TW + 4, tileY(t.y) + TH - 2); });
+    const dry = (x, y) => { const o = tileAt(x, y); return o && o.type !== 'water'; }, way = (m, x, y) => [.25, .5, .75, 1].every(q => dry(m.x + (x - m.x) * q, m.y + (y - m.y) * q));
+    const fire = S.winter ? null : S.grid.filter(o => o.fire > 0 && cheb(o, t) <= 5).sort((a, b) => cheb(a, t) - cheb(b, t))[0];
+    L.forEach((m, i) => {
+      const goal = S.winter ? [hx + i * 5, hy] : fire ? [tcx(fire.x, fire.y) + (m.x < tcx(fire.x, fire.y) ? -13 : 13) + i * 3 - 3, tcy(fire.y) + 5 + i * 3] : null;
+      if (goal && (m.fire !== (fire ? fire.x + ',' + fire.y : 'home'))) { m.fire = fire ? fire.x + ',' + fire.y : 'home'; if (way(m, goal[0], goal[1])) { m.tx = goal[0]; m.ty = goal[1]; m.wait = Math.min(m.wait, i * 90); m.work = fire ? 1 : 0; } }
+      if (!goal && m.fire) { m.fire = null; m.work = 0; m.wait = 200 * i; }
+      const dx = m.tx - m.x, dy = m.ty - m.y, d = Math.hypot(dx, dy); let walk = false;
+      if (m.wait > 0) m.wait -= dt;
+      else if (d > 1) { const sp = Math.min(d, .062 * dt); m.x += dx / d * sp; m.y += dy / d * sp; if (Math.abs(dx) > .5) m.flip = dx < 0; walk = true; }
+      else if (!goal) for (let n = 0; n < 6; n++) { const a = vrnd() * 6.28, r = 24 + vrnd() * 50, x = n < 5 ? hx + Math.cos(a) * r : hx, y = n < 5 ? hy + Math.sin(a) * r * .7 : hy; if (way(m, x, y)) { m.tx = x; m.ty = y; m.wait = 300 + vrnd() * 900; m.work = vrnd() < .5 ? 1 : 0; break; } }
+      if (S.winter && d <= 1.5) return;   // inside, by the stove
+      act(m.y, () => { const x = Math.round(m.x), y = Math.round(m.y); if (walk) walker(x, y, FF, now, m.flip, i, 85); else if (m.work) digger(x, y, FF, now, i, m.flip, 260); else fig('stand', x, y, FF, m.flip); cover(x - 7, y - 16, x + 8, y, .6); });
+    });
+  }
+  function drawCrew(t, now) { mirrored(tcx(t.x, t.y), faceOf(t), () => crewCamp(t, now)); }
+  function crewCamp(t, now) {
     const ox = tileX(t.x, t.y), oy = tileY(t.y), by = oy + TH - 3;
     // a small orange tent and two wildland firefighters in yellow: one leans on a shovel, one keeps working
     pitch(ox, by);
@@ -943,7 +999,7 @@ const RENDER = (() => {
   function radioWaves(x, y, now, c = '#8fe0ff') { const n = Math.floor(now / 160) % 5; for (let i = 0; i < Math.min(3, n); i++) { P(wx, x + 2 + i * 2, y - 1 - i, 1, 2 + i * 2, c); } }
 
   // ---------- cinematics ----------
-  const DUR = { crewlost: 4800, crewout: 2400, crewmove: 1700, rankup: 1600, cardplay: 3400, douse: 4400, crewact: 1800, lightning: 2600, zombie: 4600, smoulder: 2600, crown: 2400, human: 2800, arson: 2600, town: 2200, pyrocb: 4400, spot: 1700, boss: 2800, hurt: 900, freeze: 6400, thaw: 4200 };
+  const DUR = { crewlost: 4800, crewout: 2400, crewmove: 1700, rankup: 1600, cardplay: 3400, douse: 4400, crewact: 1800, lightning: 2600, zombie: 4600, smoulder: 2600, crown: 2400, human: 2800, arson: 2600, town: 2200, pyrocb: 4400, spot: 1700, boss: 2800, hurt: 900, freeze: 7600, thaw: 5400, season: 3400 };
   let fly = null;
   function burst(e) {
     for (const [ax, ay] of e.area) {
@@ -957,8 +1013,14 @@ const RENDER = (() => {
     {
       let x = e.x, y = e.y;
       if (x == null && e.k === 'sat') { const f = S.grid.filter(t => t.fire > 0).sort((a, b) => b.fire - a.fire)[0]; if (f) { x = f.x; y = f.y; } }
+      if (x == null && settings.at) { x = settings.at[0]; y = settings.at[1]; } settings.at = null;
       if (x == null) { const room = t => (t.y >= H - 2 ? 4 : 0) + [nbrAt(t, 2), nbrAt(t, 3), nbrAt(t, 1), nbrAt(t, 4)].reduce((n, o, i) => n + (!o ? 2 : o.fire ? 4 : o.crew || o.tower || o.radioT ? 3 : o.type === 'water' ? 3 : o.type === 'town' && i < 2 ? 3 : 0), 0), town = S.grid.filter(t => t.type === 'town').sort((a, b) => room(a) - room(b))[0]; if (town) { x = town.x; y = town.y; } }
-      if (x != null) { if (!cur && !queue.length) { batchIdx = 0; fast = false; } queue.push({ type: 'cardplay', k: e.k, x, y, f0: e.f0, area: e.area, before: e.before }); if (!cur) nextEvent(); }
+      if (x != null) { if (!cur && !queue.length) { batchIdx = 0; fast = false; } 
+        const o = { type: 'cardplay', k: e.k, x, y, f0: e.f0, area: e.area, before: e.before }, near = (list, f = o => side(o.x, o.y, x, y)) => { const n = list.sort((a, b) => Math.hypot(tcx(a.x, a.y) - tcx(x, y), tcy(a.y) - tcy(y)) - Math.hypot(tcx(b.x, b.y) - tcx(x, y), tcy(b.y) - tcy(y)))[0]; return n ? f(n) : 1; };
+        if (['crew', 'hotshot'].includes(e.k)) o.dir = near(S.grid.filter(t => t.fire > 0 && cheb(t, { x, y }) <= 6));   // a new crew faces the nearest fire
+        if (e.k === 'handline' || e.k === 'coord') o.dir = -near(S.grid.filter(t => (t.crew || t.patrol) && cheb(t, { x, y }) <= 3 && !(t.x === x && t.y === y)));   // they come from where they are stationed
+        if (['crew', 'hotshot'].includes(e.k)) faces.set(x + ',' + y, o.dir);
+        queue.push(o); if (!cur) nextEvent(); }
     }
     if (e.k !== 'bomber') sfx({ sprink: 'splash', rx: 'ignite', burnout: 'ignite', crew: 'dig', look: 'tower', superlook: 'tower', radio: 'tower', patrol: 'click' }[e.k] || 'click');
     if (e.escaped) floats.push({ text: 'The burn escaped!', x: tcx(e.x, e.y), y: tileY(e.y) - 22, col: '#ff6b2a', life: 90 });
@@ -969,18 +1031,30 @@ const RENDER = (() => {
     events = events.filter(e => e.type !== 'card');
     if (!events.length) return;
     if (!cur && !queue.length) { batchIdx = 0; fast = false; }
+    for (const e of events) if (e.type === 'crewmove') { const P = e.path || [e.from, [e.x, e.y]], a = P[P.length - 2], d = side(e.x, e.y, a[0], a[1]); faces.set(e.x + ',' + e.y, d); for (const o of events) if (o.type === 'crewact' && o.x === e.x && o.y === e.y) o.dir = d; }
+    for (const e of events) if (e.type === 'crewact' && !e.dir) e.dir = faceOf(tile(e.x, e.y));
     queue = queue.concat(events);
     for (const e of queue) if (['lightning', 'zombie', 'smoulder', 'human', 'arson', 'spot', 'crewact', 'crown'].includes(e.type)) veil.add(e.x + ',' + e.y);
     if (!cur) nextEvent();
   }
+  const ANIM_FREE = 4, animOpen = () => (S.anims || 0) >= ANIM_FREE;   // the first few animations of every run play in full
+  function settle(e) {   // an animation that is skipped still says in a few words what happened
+    if (e.x != null) veil.delete(e.x + ',' + e.y);
+    const at = e.x != null ? [tcx(e.x, e.y), tileY(e.y) - 10] : [camT.x, camT.y - 10], T2 = { crewlost: 'A ground crew was lost', zombie: 'ZOMBIE FIRE', pyrocb: 'PyroCb thunderstorm!', crewout: 'Lookout warning: crew pulls back to safety' }[e.type];
+    const text = e.type === 'town' ? T('Fire reaches homes') + ` -${e.d}` : e.type === 'boss' ? T('BOSS WAVE') + ': ' + bossName(e.boss) : e.type === 'hurt' ? `-${e.d} ${T('community health')}` : T2;
+    if (text) floats.push({ text, x: at[0], y: at[1] - floats.length % 4 * 14, col: ['town', 'hurt', 'crewlost'].includes(e.type) ? '#ff6b6b' : '#ffb040', life: 130 });
+    if (e.type === 'cardplay') { e.x != null && poof(e); }
+  }
+  function poof(e) { for (const [x, y] of (e.area && e.area.length ? e.area : [[e.x, e.y]]).slice(0, 8)) for (let i = 0; i < 5; i++) particles.push({ x: tcx(x, y) + (vrnd() - .5) * 26, y: tcy(y) + vrnd() * 8, vx: (vrnd() - .5) * .5, vy: -.4 - vrnd() * .4, life: 24, max: 24, kind: 'spark', c: CARDS[e.k] ? CARDS[e.k].c : '#ffd23f' }); }
   function nextEvent() {
+    if (settings.anim === 'skip' && animOpen() && queue.length) { for (const e of queue) settle(e); queue = []; }
     cur = queue.shift() || null;
     if (!cur) { camT.x = user.x; camT.y = user.y; camT.z = user.z; fast = false; return; }
-    if (!isTurn(cur)) batchIdx++;
+    if (!isTurn(cur)) { batchIdx++; S.anims = (S.anims || 0) + 1; } fast = settings.anim === 'fast' && animOpen();
     if (cur.type === 'cardplay') for (const f of floats) if (f.bubble) f.life = Math.min(f.life, 14);   // the last speaker makes way for the new scene
     cur.t0 = performance.now(); cur.dur = (cur.type === 'cardplay' && cur.k === 'bomber' ? 7000 : cur.type === 'cardplay' && cur.k === 'scoop2' ? 5600 : cur.type === 'cardplay' && ['shuttle', 'birddog', 'airboss'].includes(cur.k) ? 4400 : cur.type === 'cardplay' && cur.k === 'heli' ? 6400 : cur.type === 'crewmove' ? 1100 + 600 * Math.max(1, cur.n || 1) : DUR[cur.type] || 1200) * (settings.camera ? 1 : .55);
     if (isTurn(cur)) {   // the whole map changes, so step back to see it
-      sfx(cur.type);
+      if (cur.type === 'season') takePicture(performance.now(), 2600); else sfx(cur.type);   // the last frame still shows the old season
       if (settings.camera) { camT.x = WORLD_W / 2; camT.y = WORLD_H / 2; camT.z = view.clientWidth < 700 ? Math.max(1, Math.min(user.z, 2)) : 1; if (camT.z > 1) { camT.x = user.x; camT.y = user.y; } }
       return;
     }
@@ -1004,7 +1078,7 @@ const RENDER = (() => {
   }
   function busy() { return !!cur || queue.length > 0; }
   // the first two events of a batch always play in full; from the third on players can fast-forward or skip
-  function canSkip() { return busy() && (isTurn(cur) || batchIdx > 2 || !settings.camera || (cur && cur.type === 'cardplay')); }
+  function canSkip() { return busy() && (animOpen() || isTurn(cur) || batchIdx > 2 || !settings.camera || (cur && cur.type === 'cardplay')); }
   function skip() { if (!canSkip()) return false; if (isTurn(cur)) { nextEvent(); return true; }   // skipping the snow or the thaw still shows what comes after it
     for (const e of [cur, ...queue]) if (e && e.x != null) veil.delete(e.x + ',' + e.y); queue = []; cur = null; camT.x = user.x; camT.y = user.y; camT.z = user.z; fast = false; return true; }
   function toggleFast() { if (canSkip()) fast = !fast; return fast; }
@@ -1021,10 +1095,10 @@ const RENDER = (() => {
   // ---------- winter arrives, and the thaw ----------
   // The map is repainted for the new season at once. A picture of the old season lies on top of it and is taken away in
   // small blocks, in an order set by e.order: the snow front moves across the map, the thaw starts above the smouldering fires.
-  const isTurn = e => !!e && (e.type === 'freeze' || e.type === 'thaw'), turning = () => [cur, ...queue].find(isTurn), BL = 2;
+  const isTurn = e => !!e && (e.type === 'freeze' || e.type === 'thaw' || e.type === 'season'), turning = () => [cur, ...queue].find(isTurn), BL = 2;
   const FROM = .1, TO = .68;   // the part of the event in which the land changes
   function takeOld(e) {
-    if (terrainKey && terrainKey !== seasonKey() && terrain.width === WORLD_W && terrain.height === WORLD_H) {
+    if (e.type !== 'season' && terrainKey && terrainKey !== seasonKey() && terrain.width === WORLD_W && terrain.height === WORLD_H) {
       const [c, x] = mk(WORLD_W, WORLD_H); x.drawImage(terrain, 0, 0);
       const cw = Math.ceil(WORLD_W / BL), n = cw * Math.ceil(WORLD_H / BL), v = new Uint8Array(n), start = new Uint32Array(257), hot = e.type === 'thaw' ? (e.spots || []) : [];
       for (let i = 0; i < n; i++) {
@@ -1038,6 +1112,11 @@ const RENDER = (() => {
       Object.assign(e, { snap: c, sx: x, order, done: 0, cw, start, bg: skyC && skyC.width === WORLD_W ? [skyC, foreC] : null });
     }
     e.taken = 1;
+  }
+  let fadeD = 620;
+  function takePicture(now, ms) {   // keeps the last frame, which then fades away over the new one
+    if (!fadeC || fadeC.width !== WORLD_W || fadeC.height !== WORLD_H) [fadeC, fadeX] = mk(WORLD_W, WORLD_H);
+    fadeX.clearRect(0, 0, WORLD_W, WORLD_H); fadeX.drawImage(world, 0, 0); fadeT = now; fadeD = ms;
   }
   const front = (e, now) => clamp(((now - e.t0) / e.dur - FROM) / (TO - FROM), 0, 1);   // 0..1: how far the new season has come
   function drawTurning(now) {
@@ -1080,7 +1159,7 @@ const RENDER = (() => {
       if (p > .12) wx.drawImage(img, 0, 0, img.width, vis, Math.round(cx - img.width / 2), Math.round(by - vis), img.width, vis);
       for (let i = 0; i < 7; i++) P(wx, cx - 10 + i * 3, by - 2 + (i % 2), 3, 2, i % 3 ? '#3a2a1c' : '#5a4028');
       if (vrnd() < .5) particles.push({ x: cx + (vrnd() - .5) * 14, y: by - 2, vx: vrnd() - .5, vy: -1 - vrnd(), life: 34, max: 34, kind: 'ember', s: 1 });
-      if (!o.sp) { o.sp = 1; floats.push({ text: 'ZOMBIE FIRE', x: cx, y: by - 34, col: '#ff5a2a', life: 100, big: 1 }); }
+      if (!o.sp) { o.sp = 1; if (floats.every(f => f.text !== 'ZOMBIE FIRE' || Math.hypot(f.x - cx, f.y - by + 34) > (view.clientWidth < 700 ? 260 : 110))) floats.push({ text: 'ZOMBIE FIRE', x: cx, y: by - 34, col: '#ff5a2a', life: 100, big: 1 }); }
     }
   }
   // glowing cracks that fork outward from a point in the ground
@@ -1099,11 +1178,15 @@ const RENDER = (() => {
   function drawEvent(now) {
     if (!cur) return;
     const e = cur;
-    if (fast) e.t0 -= 16;                                    // fast-forward: time runs about twice as quickly
+    if (fast) e.t0 -= settings.anim === 'fast' ? 34 : 16;                                    // fast-forward: time runs about twice as quickly
     let p = Math.min(1, (now - e.t0) / e.dur);
     const ox = e.x != null ? tileX(e.x, e.y) : 0, oy = e.x != null ? tileY(e.y) : 0, cx = ox + TW / 2, by = oy + TH - 3;
     const reveal = () => veil.delete(e.x + ',' + e.y);
     switch (e.type) {
+      case 'season': {   // the light and the colours change over the whole map while people and animals hurry on
+        if (!e.said) { e.said = 1; floats.push({ text: e.name, x: camT.x, y: camT.y - 30, col: '#ffe9a8', life: 140, big: 1, slow: 1 }); }
+        break;
+      }
       case 'freeze': {   // the snow front crosses the map from the west and puts the fires out one by one
         wx.globalAlpha = .28 * Math.sin(Math.min(1, p / .85) * Math.PI); P(wx, 0, 0, WORLD_W, WORLD_H, '#22405e'); wx.globalAlpha = 1;
         const f = front(e, now);
@@ -1229,36 +1312,37 @@ const RENDER = (() => {
         break;
       }
       case 'douse': {
-        // first the start (a strike, or a camper's fire), then the patrol's reaction
+        // first the start (a strike, or a camper's fire), then the patrol's reaction. The patrol stays on the side it came from, the camper on the other
+        const dd = side(e.x, e.y, e.from[0], e.from[1]);
         if (p < .3) {
           if (e.kind === 'lightning') { wx.globalAlpha = .4; P(wx, 0, 0, WORLD_W, WORLD_H, '#0a0a24'); wx.globalAlpha = 1; if (p > .12 && p < .2) { glowAt(cx, by - 6, 36, 20, '#fff0a0', .6); bolt(cx + 24, Math.max(0, oy - 90), cx, by - 4, e.x * 31 + e.y, '#fff6a0'); flash = 3; if (!e.th) { e.th = 1; sfx('thunder'); } } }
-          else { fig('dig', cx - 11, by, CAMPER); if (!e.cs) { e.cs = 1; say(cx - 12, by - 18, vpick(['Just a little campfire...', 'Marshmallow time!'])); } }
+          else { mirrored(cx, -dd, () => fig('dig', cx - 11, by, CAMPER)); if (!e.cs) { e.cs = 1; say(cx + dd * 12, by - 18, vpick(['Just a little campfire...', 'Marshmallow time!'])); } }
           const g = Math.min(1, p / .3), h = 2 + g * 6; glowAt(cx, by - 2, 6 + g * 8, 5 + g * 5, '#ff7a1a', .5); lineAt(cx - 4, by, cx + 4, by - 1, '#6a4a2a'); flameAt(cx, by, h, now);
           break;
         }
-        if (e.kind !== 'lightning' && p < .85) { const run = Math.max(0, (p - .5) / .3), X = cx - 11 - run * 50; if (run > 0) walker(X, by, CAMPER, now, true, 0, 80); else fig('stand', X, by, CAMPER); if (p > .5 && !e.sorry) { e.sorry = 1; say(cx - 20, by - 20, 'Sorry!! Sorry!'); } }
+        if (e.kind !== 'lightning' && p < .85) { const run = Math.max(0, (p - .5) / .3), X = cx - 11 - run * 50; mirrored(cx, -dd, () => { if (run > 0) walker(X, by, CAMPER, now, true, 0, 80); else fig('stand', X, by, CAMPER); }); if (p > .5 && !e.sorry) { e.sorry = 1; say(cx + dd * 20, by - 20, 'Sorry!! Sorry!'); } }
         if (!e.yell) { e.yell = 1; const [fx1, fy1] = [tcx(e.from[0], e.from[1]), tcy(e.from[1])]; say(fx1, fy1 > by - 24 && Math.abs(fx1 - cx) < 70 ? by - 40 : fy1 - 12, e.kind === 'lightning' ? vpick(['Smoke! On my way!', 'Strike! Grab the bucket!']) : vpick(['Hey! There is a fire ban!', 'Hey! Not in this weather!']), 110); }
         p = (p - .3) / .7;
         const [fx0, fy0] = [tcx(e.from[0], e.from[1]), tcy(e.from[1]) + 6], run = Math.min(1, p / .35);
-        const rx = fx0 + (cx - 10 - fx0) * run, ry = fy0 + (by - fy0) * run, flip = cx < fx0;
+        const rx = fx0 + (cx - 10 * dd - fx0) * run, ry = fy0 + (by - fy0) * run, flip = cx < fx0;
         const alive = p < .78, fh = alive ? (p > .5 ? 5 : 8) : 0;
         for (let i = 0; i < 9; i++) P(wx, cx - 5 + (i * 4) % 11, by - 1 + i % 3, 2, 1, i % 3 ? '#2b2724' : '#4a4440');
         if (alive) { glowAt(cx, by - 2, 14, 9, '#ff7a1a', .45); flameAt(cx, by, fh, now); flameAt(cx + 4, by + 1, fh * .6, now, 2); if (vrnd() < .3) particles.push({ x: cx, y: by - fh, vx: (vrnd() - .5) * .4, vy: -.8, life: 20, max: 20, kind: 'ember', s: 1 }); }
         if (p < .35) { walker(rx, ry, RANGER, now, flip, 0, 80); bucket(Math.round(rx + (flip ? -7 : 4)), Math.round(ry - 6 + Math.floor(now / 80) % 2), true); }   // running
-        else {
+        else mirrored(cx, dd, () => {
           const hop = Math.floor(now / 120) % 2 ? -2 : 0; drawRanger(cx - 10, by + hop, now, false, false);
           for (let i = 0; i < 3; i++) { const q = (p - .38 - i * .13) / .13; if (q < 0 || q > 1) continue;
             bucket(Math.round(cx - 5), by - 10 + hop, false);
             for (let j = 0; j < 12; j++) { const qq = q * 1.3 - j * .035; if (qq < 0 || qq > 1) continue; P(wx, cx - 4 + 8 * qq + (j % 3) - 1, by - 10 - Math.sin(qq * Math.PI) * 9 + qq * 9 + (j % 2), j < 4 ? 2 : 1, 1, j % 3 ? '#5fb0ff' : '#e4f8ff'); }
             if (q > .8 && vrnd() < .6) particles.push({ x: cx + (vrnd() - .5) * 6, y: by - 3, vx: (vrnd() - .5) * 1.4, vy: -vrnd() * 1.4, life: 20, max: 20, kind: 'water', s: 1 });
           }
-        }
+        });
         if (p > .78) { if (vrnd() < .5) particles.push({ x: cx + (vrnd() - .5) * 8, y: by - 4, vx: (vrnd() - .5) * .3, vy: -.5, life: 46, max: 46, kind: 'smoke', s: 2, c: 1 }); }
         if (p > .5 && !e.sp) { e.sp = 1; floats.push({ text: vpick(['Splash! Fire out.', 'Got it early!', 'Bucket brigade!']), x: cx, y: oy - 22, col: '#8fe0ff', life: 90 }); }
-        if (p > .82 && !e.done) { e.done = 1; say(cx - 10, by - 18, vpick(['Phew.', 'Drown, stir, feel. Done.', 'Too easy.'])); }
+        if (p > .82 && !e.done) { e.done = 1; say(cx - 10 * dd, by - 18, vpick(['Phew.', 'Drown, stir, feel. Done.', 'Too easy.'])); }
         break;
       }
-      case 'crewact': if (!e.yl) { e.yl = 1; say(cx + 8, oy - 6, { lightning: 'Whoa, close one! Go!', human: 'Is that a campfire?!', arson: 'Someone lit that on purpose!', spot: 'Spot fire! Move!' }[e.react] || vpick(['On it!', 'Smoke ahead, crew!', 'Tools up!'])); } cardPlayCrew(e, p, now, ox, oy, cx, by, true); break;
+      case 'crewact': if (!e.yl) { e.yl = 1; say(cx + 8, oy - 6, { lightning: 'Whoa, close one! Go!', human: 'Is that a campfire?!', arson: 'Someone lit that on purpose!', spot: 'Spot fire! Move!' }[e.react] || vpick(['On it!', 'Smoke ahead, crew!', 'Tools up!'])); } mirrored(cx, e.dir, () => cardPlayCrew(e, p, now, ox, oy, cx, by, true)); break;
       case 'crewmove': {   // a stationed crew marches tile by tile toward the nearest fire, carrying its camp
         const pts = (e.path || [e.from, [e.x, e.y]]).map(([x, y]) => [tileX(x, y), tileY(y)]), q = Math.min(1, p / .85);
         const at = k => { const f = Math.max(0, Math.min(1, k)) * (pts.length - 1), i = Math.min(pts.length - 2, Math.floor(f)), r = f - i; return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * r, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * r]; };
@@ -1308,7 +1392,7 @@ const RENDER = (() => {
         break;
       }
     }
-    coverScene(now);
+    coverScene(now); if (e.after) e.after();
     if (p >= 1) { if (e.x != null) veil.delete(e.x + ',' + e.y); nextEvent(); }
   }
 
@@ -1316,10 +1400,9 @@ const RENDER = (() => {
   function cardPlayCrew(e, p, now, ox, oy, cx, by, stationed) {
     const walk = stationed ? 1 : Math.min(1, p / .3), o = e.hot ? HOT : FF, dug = clamp((p - .3) / .5, 0, 1);
     if (e.f0) {   // the fire shrinks from its old strength to the new one, and never burns past the fireguard
-      const f = e.f0 + ((e.f1 ?? (e.f0 === 3 ? 2 : Math.max(0, e.f0 - 2))) - e.f0) * dug, hs = [6, 9, 7, 5];
-      glowAt(cx + 12, by - 5, 18, 14, '#ff5a14', .3 * f);
-      for (let i = 0; i < 4; i++) flameAt(cx + 6 + i * 4, by - 2 + (i % 2) * 2, f * hs[i] * .9, now, i);
-      if (vrnd() < .25) particles.push({ x: cx + 12, y: by - 6 - f * 6, vx: 0, vy: -.4, life: 50, max: 50, kind: 'smoke', s: 2, c: dug > .5 ? 1 : 0 });
+      const f = e.f0 + ((e.f1 ?? (e.f0 === 3 ? 2 : Math.max(0, e.f0 - 2))) - e.f0) * clamp((p - .4) / .5, 0, 1);
+      for (let i = 0; i < 12; i++) if (dug * 12 > i) P(wx, cx + 4 + (i * 7) % 19, by - 8 + (i * 5) % 11, 2, 1, i % 3 ? '#2b2724' : '#4a4440');   // ash where it burned
+      e.after = () => mirrored(cx, e.dir, () => workFire(cx, by, f, now));
     }
     const gx = cx + 2, gl = Math.round((TH - 3) * dug);   // fireguard: a strip of bare mineral soil dug between the crew and the fire
     for (let j = 0; j < gl; j++) { const q = j / (TH - 3), w = 5 + Math.round(nz(0, j * 5, 40) * 2), x0 = gx + 3 - Math.round(Math.sin(q * Math.PI) * 8) + Math.round(nz(0, j * 3, 90) * 2); for (let i = 0; i < w; i++) { if ((i === 0 || i === w - 1) && nz(0, i * 40, j * 6) < .5) continue; P(wx, x0 + i, by + 2 - j, 1, 1, i === w - 1 ? '#4e3622' : nz(0, i * 9 + 30, j * 7) > .6 ? '#9a744a' : '#7a5632'); } }
@@ -1475,7 +1558,7 @@ const RENDER = (() => {
     const k = e.k, say = (text, col = '#f4f4ee') => { if (p > .35 && !e.sp) { e.sp = 1; floats.push({ text, x: cx, y: oy - 18, col, life: 90 }); } };
     const area = (e.area || []).map(([x, y]) => [tileX(x, y), tileY(y)]);
     switch (k) {
-      case 'crew': cardPlayCrew(e, p, now, ox, oy, cx, by, false); if (p > .95) veil.delete(e.x + ',' + e.y); break;
+      case 'crew': mirrored(cx, e.dir, () => cardPlayCrew(e, p, now, ox, oy, cx, by, false)); if (p > .95) veil.delete(e.x + ',' + e.y); break;
       case 'patrol': {
         const g = Math.min(1, p / .8);   // the ring of six tiles is paced out, then the ranger takes up the walk
         const ring = [0, 1, 2, 3, 4, 5, 0].map(d => { const [x, y] = hexStep(e.x, e.y, d); return [tcx(x, y), tcy(y) + 4]; }), at = q => { const f = clamp(q, 0, .9999) * 6, i = Math.floor(f), a = ring[i], b = ring[i + 1]; return [a[0] + (b[0] - a[0]) * (f - i), a[1] + (b[1] - a[1]) * (f - i), b[0] < a[0]]; };
@@ -1579,13 +1662,13 @@ const RENDER = (() => {
         if (p > .82 && !e.rc2) { e.rc2 = 1; sayBubble(cx + 34, by - 62, 'Loud and clear!'); }
         say('Radio network online', '#8fe0ff'); break;
       }
-      case 'hotshot': e.hot = 1; cardPlayCrew(e, p, now, ox, oy, cx, by, false); if (p > .95) veil.delete(e.x + ',' + e.y); break;
+      case 'hotshot': e.hot = 1; mirrored(cx, e.dir, () => cardPlayCrew(e, p, now, ox, oy, cx, by, false)); if (p > .95) veil.delete(e.x + ',' + e.y); break;
       case 'handline': {
         // one firefighter scrapes a line of bare soil with a Pulaski up to the edge of the fire and stops there; the fire burns down
-        const q = Math.min(1, p / .7), x = Math.round(ox - 12 + q * 22);
+        mirrored(cx, e.dir, () => { const q = Math.min(1, p / .7), x = Math.round(ox - 12 + q * 22);
         for (let i = 0; i < x - ox + 20; i++) { const y = by - 1 + Math.round(Math.sin(i * .22)); for (let j = -2; j < 3; j++) { if ((j === -2 || j === 2) && nz(0, i * 5, j * 9 + 60) < .5) continue; P(wx, ox - 12 + i, y + j, 1, 1, nz(0, i * 7, j * 11 + 30) > .6 ? '#9a744a' : j === 2 ? '#4e3622' : '#7a5632'); } }
-        if (e.f0) { const f = e.f0 - Math.min(1, Math.max(0, (p - .4) / .4)); glowAt(cx + 13, by - 4, 15, 12, '#ff5a14', .35 * f); for (let i = 0; i < 3; i++) flameAt(cx + 9 + i * 5, by - (i % 2) * 2, f * (7 + (i % 2) * 3), now, i); if (f < e.f0 && vrnd() < .3) particles.push({ x: cx + 13, y: by - 5, vx: 0, vy: -.4, life: 46, max: 46, kind: 'smoke', s: 2, c: 1 }); }
-        if (q < 1) digger(x, by, FF, now, 0, false, 150); else fig('stand', x, by, FF);
+        if (e.f0) { const f = e.f0 - clamp((p - .4) / .4, 0, 1); e.after = () => mirrored(cx, e.dir, () => workFire(cx, by, f, now)); }
+        if (q < 1) digger(x, by, FF, now, 0, false, 150); else fig('stand', x, by, FF); });
         say('Hand line scraped to mineral soil', '#e8c070'); break;
       }
       case 'drone': {
@@ -1689,8 +1772,9 @@ const RENDER = (() => {
           for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) { const hx = mx + dx * d, hy = my + dy * d * .8, c = q > .95 ? '#ffffff' : '#8fd3ff'; for (let s = 0; s < 4; s++) { if (dx) P(wx, hx + dx * s, hy - s, 1, s * 2 + 1, s === 0 ? '#ffffff' : c); else P(wx, hx - s, hy + dy * s, s * 2 + 1, 1, s === 0 ? '#ffffff' : c); } if (dx) P(wx, hx + (dx > 0 ? 4 : -10), hy - 1, 7, 3, '#4a90d0'); else P(wx, hx - 1, hy + (dy > 0 ? 4 : -10), 3, 7, '#4a90d0'); }
           if (q > .8 && vrnd() < .5) mist(mx, my + 6, 26, 1); }
         if (p > .5 && !e.cf && area.length) { e.cf = 1; flash = Math.max(flash, 1); }
-        const hx = cx - 60 + p * 60; drawHeli(hx, oy - 34, 1, now); lineAt(hx, oy - 25, hx, oy - 14, '#3a3a3a'); drawHeliBucket(hx, oy - 12, 1 - p, p > .6); if (p > .6 && p < .95) curtain(hx, oy - 5, by - 2, 1, WATERC, now, 10);
-        for (let j = 0; j < 2; j++) { const x = ox - 34 + Math.min(1, p * 1.6) * 28 - j * 9; if (p < .62) walker(x, by + 2 + j * 2, FF, now, false, j); else digger(x, by + 2 + j * 2, FF, now, j); }
+        const hx = cx - 70 + (1 - (1 - Math.min(1, p / .58)) ** 2) * 70; drawHeli(hx, oy - 34, 1, now); lineAt(hx, oy - 25, hx, oy - 14, '#3a3a3a'); drawHeliBucket(hx, oy - 12, 1 - p, p > .6); if (p > .6 && p < .95) curtain(hx, oy - 5, by - 2, 1, WATERC, now, 10);
+        mirrored(cx, e.dir, () => { for (let j = 0; j < 2; j++) { const x = ox - 34 + Math.min(1, p * 1.6) * 28 - j * 9; if (p < .62) walker(x, by + 2 + j * 2, FF, now, false, j); else digger(x, by + 2 + j * 2, FF, now, j); } });
+        e.after = () => oldFires(e, now, clamp((p - .55) / .3, 0, 1));
         say(area.length ? 'All together: now!' : 'Nothing to attack yet', '#8fd3ff'); break;
       }
       case 'monitor': {
@@ -1798,12 +1882,11 @@ const RENDER = (() => {
     if (terrainVer !== S.ver || terrainKey !== seasonKey()) {
       const e = [cur, ...queue].find(q => q && q.type === 'cardplay' && WIPE[q.k] && !q.old);   // keep a picture of the land as it was, so the work can be seen happening
       if (e && terrainVer >= 0 && terrainKey === seasonKey()) { const [c, x] = mk(WORLD_W, WORLD_H); x.drawImage(terrain, 0, 0); e.old = c; }
-      if (S.filming === 2 && terrainVer >= 0) { if (!fadeC || fadeC.width !== WORLD_W || fadeC.height !== WORLD_H) [fadeC, fadeX] = mk(WORLD_W, WORLD_H); fadeX.clearRect(0, 0, WORLD_W, WORLD_H); fadeX.drawImage(terrain, 0, 0); fadeT = now; }
+      if (terrainVer >= 0 && (S.filming === 2 || terrainKey && terrainKey !== seasonKey() && !(turning() && turning().snap))) takePicture(now, S.filming === 2 ? 620 : 2200);
       drawTerrain();
     }
     drawBackdrop(now);
     wx.drawImage(terrain, 0, 0);
-    if (S.filming === 2 && now - fadeT < 260) { wx.globalAlpha = 1 - (now - fadeT) / 260; wx.drawImage(fadeC, 0, 0); wx.globalAlpha = 1; }   // one season melts into the next
     drawGlade(now);
     drawOld(now);
     drawWater(now);
@@ -1817,11 +1900,12 @@ const RENDER = (() => {
       if (t.fire > 0 && !veil.has(t.x + ',' + t.y)) act(tileY(t.y) + TH - 5, () => drawFire(t, now));
       if (t.patrol && !S.winter && !(cur && cur.type === 'douse' && cur.from && cur.from[0] === t.x && cur.from[1] === t.y) && !(cur && cur.type === 'cardplay' && cur.k === 'patrol' && cur.x === t.x && cur.y === t.y)) {
         // ground patrol: a ranger in green walks a loop around its beat, bucket in hand
-        const pr = patrolR(t); wx.globalAlpha = .6; rim(o => cheb(o, t) <= pr, '#7fe08a', [2, 3], 1, true); wx.globalAlpha = 1;
-        const a = now / 2600 + t.seed, px = tcx(t.x, t.y) + Math.cos(a) * TW * .95 * patrolR(t), py = tcy(t.y) + Math.sin(a) * TH * .8 * patrolR(t) + 6;
+        const pr = patrolR(t); wx.globalAlpha = S.filming ? 0 : .6; if (!S.filming) rim(o => cheb(o, t) <= pr, '#7fe08a', [2, 3], 1, true); wx.globalAlpha = 1;
+        const [px, py, a] = rangerAt(t, now);
         act(py, () => { drawRanger(px, py, now, Math.sin(a) > 0); if (!S.winter && radioNear(t)) drawWalkie(px + 7, py - 9, now, t.x * 3); cover(px - 12, py - 20, px + 13, py, .6); });
       }
       if (t.crew && !(cur && (cur.type === 'crewact' || cur.type === 'cardplay' || cur.type === 'crewout' || cur.type === 'crewmove') && cur.x === t.x && cur.y === t.y) && !queue.some(q => q.type === 'crewmove' && q.x === t.x && q.y === t.y)) {
+        if (S.filming === 2) { filmCrew(t, now, dt, act); continue; }
         act(tileY(t.y) + TH - 2, () => { drawCrew(t, now); if (!S.winter && radioNear(t)) drawWalkie(tcx(t.x, t.y) + 9, tcy(t.y) - 2, now, t.x + t.y); cover(tileX(t.x, t.y) - 2, tileY(t.y) - 2, tileX(t.x, t.y) + TW + 4, tileY(t.y) + TH - 2); });
         if (!S.filming && crewInDanger(t)) {   // LCES warning: crown fire close to a crew
           const c = Math.floor(now / 250) % 2 ? '#ff4040' : '#ffb0b0'; hexLine(t, 0, c); hexLine(t, 1, c);
@@ -1841,6 +1925,7 @@ const RENDER = (() => {
     updWild(now, dt); for (const w of wild) act(w.y, () => { drawWild(w, now); if (w.k === 'moose') cover(w.x - 12, w.y - 19, w.x + 12, w.y, .6); });
     acts.sort((a, b) => a.by - b.by).forEach(a => a.draw());
     LIGHT.over(wx, now);
+    { const far = { winter: '#33488e', autumn: '#5a4038' }[seasonKey()] || '#24463f'; for (let i = 0; i < 9; i++) { wx.globalAlpha = .62 * (1 - i / 9) ** 1.5; P(wx, 0, BOARD_Y - 3 + i * 3, WORLD_W, 3, far); } wx.globalAlpha = 1; }   // the far edge of the map sinks into the shade of the hills
     for (const t of S.grid) if (t.fire > 0 && !veil.has(t.x + ',' + t.y)) fireOn(t, t.fire, now, 1, true);   // flames give light: no shade or haze lies over them
     drawCrossings(now); drawSmoulders(now); drawPops(now);
     // fire forecast ("intents"): tiles likely to catch when the turn ends
@@ -1908,6 +1993,7 @@ const RENDER = (() => {
     drawEvent(now);
     if (fly) { const p = (now - fly.t0) / 1300, px = -30 + p * (WORLD_W + 60); drawPlane(Math.round(px), Math.round(fly.y - 4), 1); if (p > 1) fly = null; }
     if (flash > 0) { wx.globalAlpha = Math.min(.42, flash / 9); P(wx, 0, 0, WORLD_W, WORLD_H, '#ffffff'); wx.globalAlpha = 1; flash--; }
+    if (fadeC && now - fadeT < fadeD) { const q = (now - fadeT) / fadeD; wx.globalAlpha = 1 - q * q * (3 - 2 * q); wx.drawImage(fadeC, 0, 0); wx.globalAlpha = 1; }   // one season melts into the next: land, light and sky together
     // camera eases toward its target; at rest the scale snaps to whole screen pixels so art pixels stay square
     cam.x += (camT.x - cam.x) * .1; cam.y += (camT.y - cam.y) * .1; cam.z += (camT.z - cam.z) * .1;
     const dpr = TOUCH ? Math.min(2, window.devicePixelRatio || 1) : window.devicePixelRatio || 1, cw = view.clientWidth, chh = view.clientHeight;
@@ -1933,7 +2019,9 @@ const RENDER = (() => {
     vx.drawImage(world, 0, 0);
     // the forest goes on beyond the map: mirrored, and sunk in shadow so nobody takes it for ground to play on
     const gapL = CX - cxx * s, gapR = view.width - (gapL + WORLD_W * s);
-    if (gapL > 1 || gapR > 1) {
+    if (!settings.sides && (gapL > 1 || gapR > 1)) {   // the map ends in a soft dark edge
+      for (const x0 of [0, WORLD_W]) { const d = x0 ? -1 : 1, g = vx.createLinearGradient(x0, 0, x0 + d * TW * .7, 0); g.addColorStop(0, '#060d14'); g.addColorStop(1, '#060d1400'); vx.fillStyle = g; vx.fillRect(x0 ? x0 - TW * .7 : -1, 0, TW * .7 + 1, WORLD_H); }
+    } else if (gapL > 1 || gapR > 1) {
       for (const [on, x0] of [[gapL > 1, 0], [gapR > 1, WORLD_W * 2]]) if (on) { vx.save(); vx.translate(x0, 0); vx.scale(-1, 1); vx.drawImage(world, 0, 0); vx.restore(); }
       for (const [on, x0, x1] of [[gapL > 1, 0, -WORLD_W], [gapR > 1, WORLD_W, WORLD_W * 2]]) if (on) {   // a soft edge: dusk falls within a few tiles
         const g = vx.createLinearGradient(x0, 0, x0 + Math.sign(x1 - x0) * TW * 4, 0); g.addColorStop(0, '#04101a88'); g.addColorStop(.35, '#04101ac0'); g.addColorStop(1, '#04101aec');
@@ -1976,15 +2064,9 @@ const RENDER = (() => {
       FC.forEach((c, i) => { vx.fillStyle = c; vx.fillRect(lx + i * 30 * dpr, ly, 30 * dpr, 12 * dpr); });
       vx.fillStyle = '#f4f4ee'; vx.font = `${Math.round(19 * dpr)}px ${FONT}`; vx.textAlign = 'left'; vx.fillText(T(settings.fuel ? 'Fuel map (V): low → high' : 'Fuel: low → high'), lx, ly - 6 * dpr);
     }
-    if (canSkip()) {
-      const msg = T(fast ? 'Fast-forward on · Space: skip all' : 'F: fast-forward · Space or click: skip all');
-      vx.font = `${Math.round(22 * dpr)}px ${FONT}`; vx.textAlign = 'right';
-      const tw = vx.measureText(msg).width;
-      vx.fillStyle = '#0a120ecc'; vx.fillRect(view.width - tw - (28 + I.r) * dpr, view.height - (38 + I.b) * dpr, tw + 18 * dpr, 28 * dpr);
-      vx.fillStyle = '#ffe9b0'; vx.fillText(msg, view.width - (18 + I.r) * dpr, view.height - (17 + I.b) * dpr);
-    }
   }
   function setUI(u) { ui = u; }
+  function drift(z, x, y) { ensureSize(); user.z = z; if (x != null) { user.x = x; user.y = y; } if (!busy()) { camT.x = user.x; camT.y = user.y; camT.z = z; } }   // like lookAt, but the camera glides there
   function lookAt(x, y, z) { ensureSize(); user.z = z; if (x != null) { user.x = tcx(x, y); user.y = tcy(y); } if (!busy()) { camT.x = cam.x = user.x; camT.y = cam.y = user.y; camT.z = cam.z = user.z; } }
   function zoomBy(f, wxp, wyp, now) {
     const z0 = user.z; user.z = clamp(user.z * f, 1, 4.5); f = user.z / z0;
@@ -1997,5 +2079,5 @@ const RENDER = (() => {
     return tileAt(...RENDER.toWorld(px, py));
   }
   function invalidate() { terrainVer = -1; }
-  return { frame, play, busy, skip, canSkip, toggleFast, setUI, zoomBy, lookAt, scale: 1, pan, tileAtScreen, settings, invalidate, keys, toWorld: null, cam, user, floats: f => floats.push(f), poke, say, get wild() { return wild; } };
+  return { frame, play, busy, skip, canSkip, toggleFast, setUI, zoomBy, lookAt, drift, get rush() { return rush(); }, clearHands() { hands = new Map(); floats = []; }, scale: 1, pan, tileAtScreen, settings, invalidate, keys, toWorld: null, cam, user, floats: f => floats.push(f), poke, who, say, get animOpen() { return animOpen(); }, get cur() { return cur; }, get wild() { return wild; } };
 })();

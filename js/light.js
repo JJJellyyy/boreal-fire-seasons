@@ -7,12 +7,12 @@ const LIGHT = (() => {
   const { mk, srand } = ART, B4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], N = 512;
   // all: colour over everything. shade / sun: cloud shadows and the sunlit places between them. haze: far edge. edge: frame of the picture.
   const MOODS = {
-    spring: { all: ['#fff4dc', .5], shade: ['#4a6f9a', .42], sun: ['#ffe9a0', .4], haze: ['#bfe6dc', .18], edge: ['#0a2a38', .45], beam: ['#fff0b0', .4], mist: ['#e4f4f0', .2], air: 'pollen' },
-    summer: { all: ['#fff6e0', .4], shade: ['#3a6890', .46], sun: ['#ffe48a', .46], haze: ['#9cdcd0', .13], edge: ['#062430', .48], beam: ['#fff0a0', .34], mist: null, air: 'pollen' },
-    golden: { all: ['#ffe6b4', .7], shade: ['#54549a', .44], sun: ['#ffca62', .52], haze: ['#ffd890', .16], edge: ['#1c1634', .48], beam: ['#ffd270', .44], mist: null, air: 'pollen' },
-    autumn: { all: ['#ffdcb0', .8], shade: ['#64488c', .42], sun: ['#ffb454', .52], haze: ['#ffb87c', .18], edge: ['#2a1230', .62], beam: ['#ffb450', .46], mist: ['#ffe2c4', .14], air: 'leaves' },
-    heat: { all: ['#ffc48c', .85], shade: ['#8a3c58', .44], sun: ['#ff9a48', .5], haze: ['#ff9a6a', .28], edge: ['#360e1c', .66], beam: ['#ffa860', .3], mist: null, air: 'ash' },
-    winter: { all: ['#9db4ea', .82], shade: ['#4a5cae', .5], sun: ['#ffd8c0', .36], haze: ['#e8c8dc', .2], edge: ['#0e1a48', .66], beam: null, mist: ['#dfe8ff', .16], air: null }
+    spring: { all: ['#fff4dc', .4], shade: ['#4a6f9a', .37], sun: ['#ffe9a0', .4], haze: ['#bfe6dc', .08], edge: ['#0a2a38', .38], beam: ['#fff0b0', .26], mist: ['#e4f4f0', .12], air: 'pollen' },
+    summer: { all: ['#fff6e0', .32], shade: ['#3a6890', .4], sun: ['#ffe48a', .46], haze: ['#9cdcd0', .06], edge: ['#062430', .41], beam: ['#fff0a0', .22], mist: null, air: 'pollen' },
+    golden: { all: ['#ffe6b4', .56], shade: ['#54549a', .39], sun: ['#ffca62', .52], haze: ['#ffd890', .07], edge: ['#1c1634', .41], beam: ['#ffd270', .29], mist: null, air: 'pollen' },
+    autumn: { all: ['#ffdcb0', .64], shade: ['#64488c', .37], sun: ['#ffb454', .52], haze: ['#ffb87c', .08], edge: ['#2a1230', .53], beam: ['#ffb450', .3], mist: ['#ffe2c4', .08], air: 'leaves' },
+    heat: { all: ['#ffc48c', .68], shade: ['#8a3c58', .39], sun: ['#ff9a48', .5], haze: ['#ff9a6a', .13], edge: ['#360e1c', .56], beam: ['#ffa860', .2], mist: null, air: 'ash' },
+    winter: { all: ['#9db4ea', .82], shade: ['#4a5cae', .5], sun: ['#ffd8c0', .36], haze: ['#e8c8dc', .09], edge: ['#0e1a48', .56], beam: null, mist: ['#dfe8ff', .1], air: null }
   };
   const moodKey = () => S.winter ? 'winter' : hot() || parched() ? 'heat' : season().k === 'autumn' || season().k === 'boss' ? 'autumn' : season().k === 'spring' ? 'spring' : S.si >= 2 ? 'golden' : 'summer';
   const rgb = h => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
@@ -78,14 +78,21 @@ const LIGHT = (() => {
     wx.globalAlpha = 1;
   }
   // geese in a V now and then, high over the forest, with their shadow on the crowns
+  let honks = -1e9; const G0 = 52000;
+  function flock(now) {   // where every bird is right now. After a honk the V closes up and hurries on
+    const q = (now % G0) / 17000; if (q > 1 || typeof S === 'undefined' || !S || S.winter) return [];
+    const run = Math.floor(now / G0), r = srand(run * 131 + 7), dir = run % 2 ? -1 : 1, y0 = BOARD_Y + 30 + r() * H * TH * .5, cx = dir > 0 ? -50 + q * (WORLD_W + 100) : WORLD_W + 50 - q * (WORLD_W + 100);
+    const h = Math.max(0, 1 - (now - honks) / 3500), out = [];
+    for (let i = 0; i < 9; i++) { const s = i ? (i % 2 ? 1 : -1) : 0, n = Math.ceil(i / 2); out.push([Math.round(cx - dir * n * (7 + 4 * Math.sin(h * Math.PI))), Math.round(y0 - q * 26 + s * n * (4 + 3 * Math.sin(h * Math.PI)) + Math.sin(now / 500 + i) - (h ? Math.abs(Math.sin(now / 90 + i)) * 3 * h : 0)), dir, i, h]); }
+    return out;
+  }
+  const honk = now => { honks = now; }, gooseAt = (x, y, now, z = 0) => flock(now).find(g => Math.abs(g[0] - x) < 9 + z && Math.abs(g[1] - y) < 7 + z) || null;
   function geese(wx, now) {
-    const T0 = 52000, q = (now % T0) / 17000; if (q > 1 || S.winter) return;
-    const run = Math.floor(now / T0), r = srand(run * 131 + 7), dir = run % 2 ? -1 : 1, y0 = BOARD_Y + 30 + r() * H * TH * .5, cx = dir > 0 ? -50 + q * (WORLD_W + 100) : WORLD_W + 50 - q * (WORLD_W + 100);
-    for (let i = 0; i < 9; i++) {
-      const s = i ? (i % 2 ? 1 : -1) : 0, n = Math.ceil(i / 2), x = Math.round(cx - dir * n * 7), y = Math.round(y0 - q * 26 + s * n * 4 + Math.sin(now / 500 + i)), f = Math.floor(now / 150 + i * .7) % 4;
-      wx.globalAlpha = .22; wx.fillStyle = '#04141c'; wx.fillRect(x + 12, y + 26, 4, 1); wx.globalAlpha = 1;
-      wx.fillStyle = '#2a2430'; wx.fillRect(x - 1, y, 3, 1); wx.fillRect(x + dir * 2, y, 1, 1); wx.fillStyle = '#5a5058';
-      if (f === 0) { wx.fillRect(x, y - 2, 1, 2); wx.fillRect(x - 1, y - 3, 1, 1); } else if (f === 2) wx.fillRect(x, y + 1, 1, 2); else wx.fillRect(x - 1, y - 1, 3, 1);
+    for (const [x, y, dir, i, h] of flock(now)) {
+      const f = Math.floor(now / (h ? 80 : 150) + i * .7) % 4;
+      wx.globalAlpha = .22; wx.fillStyle = '#04141c'; wx.fillRect(x + 12, y + 26, 5, 1); wx.globalAlpha = 1;
+      wx.fillStyle = '#2a2430'; wx.fillRect(x - 2, y, 4, 1); wx.fillStyle = '#6a5a50'; wx.fillRect(x - 1, y + 1, 3, 1); wx.fillStyle = '#1c1822'; wx.fillRect(x + (dir > 0 ? 2 : -4), y, 2, 1); wx.fillStyle = '#f4f0e4'; wx.fillRect(x + dir * 2, y + 1, 1, 1); wx.fillStyle = '#5a5058';
+      if (f === 0) { wx.fillRect(x, y - 2, 1, 2); wx.fillRect(x - 1, y - 4, 1, 2); } else if (f === 2) { wx.fillRect(x, y + 1, 1, 2); wx.fillRect(x - 1, y + 3, 1, 1); } else wx.fillRect(x - 2, y - 1, 4, 1);
     }
   }
 
@@ -127,5 +134,5 @@ const LIGHT = (() => {
     if (k === 'winter' || k === 'autumn' || k === 'heat') for (const o of S.grid) if (o.type === 'town' && !o.fire) for (const [a, b] of [[5, 10], [22, 15]]) { const x = o.x * TW + (o.y & 1) * TW / 2 + a, y = BOARD_Y + o.y * TH + b; wx.fillStyle = '#ffdc7a'; wx.fillRect(x, y, 4, 3); wx.fillStyle = '#fffbd8'; wx.fillRect(x, y, 2, 2); wx.fillStyle = '#e08a3a'; wx.fillRect(x + 2, y, 1, 3); }
     if (!calm) air(wx, m.air, now); geese(wx, now);
   }
-  return { over, moodKey, MOODS };
+  return { over, moodKey, MOODS, gooseAt, honk };
 })();

@@ -120,20 +120,20 @@ const YEARS = (() => {
   const saved = () => ({ ...S, ...keep, filming: 0 });   // the run as it really is, for saving
   function steps() {
     const B = S.btw, base = filmGrid(S.film.length - 1, false), out = []; seen++;
-    const land = keep.grid.map((t, i) => ({ ...t, type: base[i].type, age: base[i].age, fuel: base[i].fuel, fire: 0, zombie: 0, isNew: 0 })), v = seen > 1 ? .72 : 1, at = L => L.map(i => [i % W, Math.floor(i / W)]);
+    const land = keep.grid.map((t, i) => ({ ...t, type: base[i].type, age: base[i].age, fuel: base[i].fuel, fire: 0, zombie: 0, isNew: 0 })), v = (seen > 1 ? .85 : 1), at = L => L.map(i => [i % W, Math.floor(i / W)]);
     const put = (ms, look, text, f, y) => out.push({ ms: ms * v, look, text, f, y });
     S.grid = land;
     B.years.forEach((Y, n) => {
       const big = Y.fires.filter(f => !f[3]).length, zf = Y.z.length, lastY = n === B.years.length - 1, wake = lastY ? B.wake : [];
-      if (zf) put(2100, 'spring', T(zf > 1 ? 'Zombie fires! They lived on under the snow and climb out in spring' : 'A zombie fire! It lived on under the snow and climbs out in spring'), () => { S.pops = at(Y.z).map(([x, y]) => ({ x, y, t0: performance.now(), dur: 1900 * v })); if (window.SFX) SFX.play('zombie'); }, Y);
+      if (zf) put(2600, 'spring', T(zf > 1 ? 'Zombie fires! They lived on under the snow and climb out in spring' : 'A zombie fire! It lived on under the snow and climbs out in spring'), () => { S.pops = at(Y.z).map(([x, y]) => ({ x, y, t0: performance.now(), dur: 1900 * v })); if (window.SFX) SFX.play('zombie'); }, Y);
       // most fires stay small: in many quiet years one is seen for a moment. It is only a picture, and changes nothing on the map
       const spot = !big && !zf && !Y.stop.length && !wake.length && Math.random() < .65 ? land.filter(t => burnable(t) && t.type !== 'town' && t.type !== 'peat' && t.age > 2) : [], small = spot.length ? spot[Math.floor(Math.random() * spot.length)] : null;
       const text = big ? T(big > 1 ? 'Lightning. {n} km² of remote forest burn' : 'Lightning. 1 km² of remote forest burns', { n: big }) : Y.stop.length ? T('A new fire is put out early') : zf ? T('The zombie fire burns itself out') : wake.length ? T('Lightning strikes dry peat, and it catches') : small ? T('A small fire goes out by itself. Most fires stay small') : T('A quiet year');
       const fires = Y.fires.length || wake.length || Y.stop.length || small;
-      put(fires ? 330 : 420, 'summer', text, () => { S.pops = null; Y.fires.forEach(([i, f, s]) => { if (!s) land[i].fire = f; }); Y.stop.forEach(i => { land[i].fire = 1; }); wake.forEach(i => { land[i].fire = 1; }); if (small) small.fire = 1; if (fires && !small && !zf && window.SFX) SFX.play('ignite'); }, Y);
-      if (fires) { put(300, 'summer', text, () => { Y.fires.forEach(([i, f, s]) => { if (s === 1) land[i].fire = f; }); Y.stop.forEach(i => { land[i].fire = 0; }); if (small) small.fire = 0; }, Y); put(420, 'summer', text, () => Y.fires.forEach(([i, f, s]) => { if (s === 2) land[i].fire = f; }), Y); }
-      put(wake.length ? 700 : 330, 'autumn', wake.length ? T('Late summer. The peat fire burns down into the ground') : text, () => Y.fires.forEach(([i, f]) => { const t = land[i], peat = t.type === 'peat'; t.fire = 0; t.age = f > 1 || peat ? 0 : t.age; if (f > 1 || peat || t.type === 'spruce' || t.type === 'grass') { t.was = peat ? 'peat' : 'grass'; t.type = 'burned'; t.fuel = 0; } else t.rxd = 1; }), Y);
-      put(wake.length ? 2300 : 360, 'winter', wake.length ? T('Snow falls, but the fire smoulders on underneath') : text, () => { wake.forEach(i => { land[i].fire = 0; land[i].zombie = 1; }); }, Y);
+      put(fires ? 750 : 950, 'summer', text, () => { S.pops = null; Y.fires.forEach(([i, f, s]) => { if (!s) land[i].fire = f; }); Y.stop.forEach(i => { land[i].fire = 1; }); wake.forEach(i => { land[i].fire = 1; }); if (small) small.fire = 1; if (fires && !small && !zf && window.SFX) SFX.play('ignite'); }, Y);
+      if (fires) { put(950, 'summer', text, () => { Y.fires.forEach(([i, f, s]) => { if (s === 1) land[i].fire = f; }); Y.stop.forEach(i => { land[i].fire = 0; }); if (small) small.fire = 0; }, Y); put(1200, 'summer', text, () => Y.fires.forEach(([i, f, s]) => { if (s === 2) land[i].fire = f; }), Y); }
+      put(wake.length ? 1300 : 850, 'autumn', wake.length ? T('Late summer. The peat fire burns down into the ground') : text, () => Y.fires.forEach(([i, f]) => { const t = land[i], peat = t.type === 'peat'; t.fire = 0; t.age = f > 1 || peat ? 0 : t.age; if (f > 1 || peat || t.type === 'spruce' || t.type === 'grass') { t.was = peat ? 'peat' : 'grass'; t.type = 'burned'; t.fuel = 0; } else t.rxd = 1; }), Y);
+      put(wake.length ? 2700 : 850, 'winter', wake.length ? T('Snow falls, but the fire smoulders on underneath') : text, () => { wake.forEach(i => { land[i].fire = 0; land[i].zombie = 1; }); }, Y);
       out.push({ ms: 0, look: 'winter', f: () => land.forEach(t => { if (t.was) { t.type = t.was; t.was = 0; t.fuel = 1; } }), y: Y, text: wake.length ? null : text });
     });
     return out;
@@ -150,14 +150,14 @@ const YEARS = (() => {
     done = cb; keep = Object.fromEntries(KEEPS.map(n => [n, S[n]])); active = true; S.filming = 2; S.markers = []; S.bossPlan = null; S.boss = null;
     plan = steps(); document.body.classList.add('film', 'years'); $('filmBar').hidden = false; $('filmPos').hidden = true; $('filmPlay').hidden = true;
     $('yearDots').innerHTML = S.btw.years.map(() => '<i></i>').join(''); $('yearDots').hidden = false; $('filmSkip').textContent = T('Skip to {y}', { y: yearOf(S.year) });
-    const u = RENDER.user; view = [u.x, u.y, u.z]; RENDER.lookAt(null, null, 1); show(0);
+    const u = RENDER.user; view = [u.x, u.y, u.z]; RENDER.clearHands(); RENDER.drift(1, WORLD_W / 2, WORLD_H / 2); show(0);
   }
   function stop() {
-    if (!active) return; active = false; Object.assign(S, keep); S.filming = 0; S.pops = null; S.ver++; { const u = RENDER.user; [u.x, u.y] = view; RENDER.lookAt(null, null, view[2]); }
+    if (!active) return; active = false; Object.assign(S, keep); S.filming = 0; S.pops = null; S.ver++; RENDER.drift(view[2], view[0], view[1]);
     document.body.classList.remove('film', 'years'); $('filmBar').hidden = true; $('yearDots').hidden = true; $('filmPos').hidden = $('filmPlay').hidden = false; $('filmSkip').textContent = T('To the score');
     const cb = done; done = null; cb && cb();
   }
-  function tick(now) { if (!active) return; while (active && now - t0 >= plan[k].ms) { if (k >= plan.length - 1) { stop(); return; } show(k + 1); if (plan[k].ms) return; } }
+  function tick(now) { if (!active) return; while (active && now - t0 >= plan[k].ms * (RENDER.settings.anim === 'fast' ? .4 : 1)) { if (k >= plan.length - 1) { stop(); return; } show(k + 1); if (plan[k].ms) return; } }
   $('filmSkip').addEventListener('click', stop);
   return { start, stop, tick, saved, get active() { return active; } };
 })();

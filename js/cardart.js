@@ -1,102 +1,21 @@
-// ---------- Boreal Fire Seasons: card illustrations (64x48, drawn in code) ----------
-// One small framed vignette per card glyph id (CARDS[*].g). Same rules as the map art:
-// light from the upper left, 3-4 tone ramps with hue shifting, no black outlines,
-// 1 canvas pixel = 1 art pixel, integer coordinates only. Results are cached.
+// ---------- Boreal Fire Seasons: card illustrations (128x80, painted in code) ----------
+// One small painting per card (CARDS[*].g), composed with the painter in cardpaint.js: a dark near frame, a clear subject, forest and
+// ranges sinking into haze, a lit sky. 1 canvas pixel = 1 art pixel. Results are cached. Also the little map sprites (CARDART.sprite).
 // Usage: CARDART.draw(canvasElement, card.g)
 
 const CARDART = (() => {
-  const CW = 64, CH = 48, cache = {};
-  let x = null;                                   // current 2D context while painting
+  const CW = PAINT.W, CH = PAINT.H, cache = {};
+  let x = null;                                   // current 2D context while drawing a map sprite
 
-  // ---------- low-level helpers ----------
+  // ---------- low-level helpers for the map sprites ----------
   const R = Math.round;
   function P(px, py, w, h, c) { if (w <= 0 || h <= 0) return; x.fillStyle = c; x.fillRect(R(px), R(py), R(w), R(h)); }
   function px(a, b, c) { x.fillStyle = c; x.fillRect(R(a), R(b), 1, 1); }
-  function blit(cv, dx, dy) { x.drawImage(cv, R(dx), R(dy)); }
-  function rnd(seed) { return ART.srand(seed); }
-  function line(x0, y0, x1, y1, c) {               // Bresenham, 1px
-    x0 = R(x0); y0 = R(y0); x1 = R(x1); y1 = R(y1);
-    const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
-    let e = dx + dy;
-    for (;;) { px(x0, y0, c); if (x0 === x1 && y0 === y1) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } }
-  }
   // sprite from strings; pal maps char -> colour; '.' is transparent
   function spr(rows, pal, ox, oy, flip) {
     rows.forEach((r, j) => { for (let i = 0; i < r.length; i++) { const c = pal[r[i]]; if (c) px(ox + (flip ? r.length - 1 - i : i), oy + j, c); } });
   }
-  // shaded ellipse lit from the upper left. ramp = [dark, mid, light, highlight]
-  function blob(cx, cy, rx, ry, ramp, seed, rough) {
-    const r = rnd(seed || 7);
-    for (let yy = -ry; yy <= ry; yy++) for (let xx = -rx; xx <= rx; xx++) {
-      const d = (xx * xx) / ((rx + .5) * (rx + .5)) + (yy * yy) / ((ry + .5) * (ry + .5));
-      if (d > 1 - (rough ? r() * rough : 0)) continue;
-      const s = xx / (rx + .5) + yy / (ry + .5);
-      let t = s < -0.75 ? 3 : s < -0.05 ? 2 : s < 0.65 ? 1 : 0;
-      if (d > 0.82 && t === 3) t = 2;
-      px(cx + xx, cy + yy, ramp[Math.min(t, ramp.length - 1)]);
-    }
-  }
-  // sky in horizontal bands; one checker row softens each band edge
-  function sky(cols, y0, y1) {
-    const n = cols.length, h = y1 - y0;
-    for (let i = 0; i < n; i++) {
-      const a = y0 + R(h * i / n), b = y0 + R(h * (i + 1) / n);
-      P(0, a, CW, b - a, cols[i]);
-      if (i > 0) for (let k = (a & 1) * 2; k < CW; k += 4) px(k, a, cols[i - 1]);
-    }
-  }
-  // ground block with sparse texture specks
-  function ground(y0, y1, base, specks, dens, seed, x0 = 0, x1 = CW) {
-    P(x0, y0, x1 - x0, y1 - y0, base);
-    const r = rnd(seed);
-    for (let yy = y0; yy < y1; yy++) for (let xx = x0; xx < x1; xx++) if (r() < dens) px(xx + (r() < .5 ? 0 : 1) * 0, yy, specks[Math.floor(r() * specks.length)]);
-  }
-  // row of black spruce whose bases sit on line y (with jitter)
-  function spruces(y, x0, x1, hmin, hmax, pal, seed, gap) {
-    const r = rnd(seed);
-    for (let cx = x0; cx < x1; cx += Math.max(2, gap - 1 + Math.floor(r() * 3))) {
-      const h = hmin + Math.floor(r() * (hmax - hmin + 1)), c = ART.spruce(h, pal, seed + cx);
-      blit(c, cx - (c.width >> 1), y - c.height + 1 + Math.floor(r() * 2));
-    }
-  }
-  // flame cluster: bases on y
-  function fire(cx, y, w, hmax, seed) {
-    const r = rnd(seed);
-    for (let i = 0; i < w; i += 2 + Math.floor(r() * 2)) {
-      const mid = 1 - Math.abs(i / w - 0.5) * 1.6, h = Math.max(3, R(hmax * (0.45 + 0.55 * mid) * (0.75 + r() * 0.35)));
-      const f = ART.flame(h, Math.floor(r() * 6)); blit(f, cx - (w >> 1) + i - (f.width >> 1), y - f.height + 1);
-    }
-  }
-  // drifting smoke: chain of puffs from (x0,y0) to (x1,y1), growing
-  function smoke(x0, y0, x1, y1, n, r0, r1, ramp, seed) {
-    for (let i = n - 1; i >= 0; i--) {
-      const t = i / (n - 1), rr = R(r0 + (r1 - r0) * t);
-      blob(R(x0 + (x1 - x0) * t + Math.sin(i * 1.7) * 1.5), R(y0 + (y1 - y0) * t), rr + 1, rr, ramp, seed + i, 0.25);
-    }
-  }
-  function sun(cx, cy, cols) { blob(cx, cy, 3, 3, [cols[0], cols[1], cols[2], cols[2]]); px(cx - 1, cy - 1, cols[2]); }
-  function frame(col) {
-    P(0, 0, CW, 1, col); P(0, CH - 1, CW, 1, col); P(0, 0, 1, CH, col); P(CW - 1, 0, 1, CH, col);
-  }
-
-  // ---------- shared colours ----------
-  const C = {
-    skyDay: ['#5f9cc4', '#76b0cf', '#91c3d6', '#b2d7dc'],
-    skySmoke: ['#6f8496', '#8c8f92', '#b09a84', '#cfa77c'],
-    skyWarm: ['#7aa0b4', '#9db4b4', '#c4c0a4', '#e0c890'],
-    skyGrey: ['#6e8290', '#82949e', '#97a8ac', '#adbcb8'],
-    smoke: ['#625a58', '#82786f', '#a39789', '#c4b8a6'],
-    smokeL: ['#8c8580', '#a89e94', '#c2b8aa', '#dcd2c2'],
-    grass: ['#2c4a22', '#3e6a2c', '#56863a', '#76a04a'],
-    floor: ['#3a2a1a', '#4e3a22', '#62502c', '#7a6a3a'],
-    soil: ['#5a3c22', '#86603a', '#a8825a', '#c8a678'],
-    water: ['#1c3c5a', '#285a7c', '#3a7ca0', '#68aac8', '#c8eaf0'],
-    skin: ['#f0c8a0', '#c8946a'],
-    yellow: ['#ffe27a', '#f2c230', '#c48a1c', '#7a4a14'],
-    green: ['#4a6a3a', '#34502a'],
-    frame: '#1a2620'
-  };
-  const SP = ART.PAL.spruce.summer, SPS = ART.PAL.spruce.spring, PN = ART.PAL.pine.summer, AS = ART.PAL.aspen.summer;
+  const C = { skin: ['#f0c8a0', '#c8946a'], green: ['#4a6a3a', '#34502a'] };
 
   // ---------- people ----------
   // front view, 7 wide x 12 tall (kid: 7 x 9)
@@ -118,10 +37,9 @@ const CARDART = (() => {
     };
     spr(rows, pal, ox, oy, flip);
   }
-  const FF = { hat: ['#e8e4d8', '#b8b0a0'], shirt: ['#f6d24a', '#c89a22'], pants: ['#4e6a3e', '#34482a'] }; // wildland firefighter
 
   // ---------- vehicles ----------
-  function scooper(ox, oy) {                         // CL-415 style amphibious bomber, facing right, ~26 x 12
+  function mapScooper(ox, oy) {                         // CL-415 style amphibious bomber, facing right, ~26 x 12
     const Y = '#ffe27a', y = '#f2c230', d = '#c48a1c', D = '#8a5a1a', r = '#d8402a', rr = '#a02a1a';
     // tail fin + T stabiliser
     P(ox, oy, 6, 1, y); P(ox + 1, oy, 4, 1, Y);
@@ -138,7 +56,7 @@ const CARDART = (() => {
     for (let i = 0; i < 6; i++) px(ox + 18, oy + i, i % 2 ? '#c8c8c0' : '#88887e');  // prop blur
     P(ox + 8, oy + 10, 1, 1, d); P(ox + 19, oy + 10, 1, 1, d);                       // wing floats hint
   }
-  function tanker(ox, oy) {                          // large air tanker, facing right, ~32 x 11
+  function mapTanker(ox, oy) {                          // large air tanker, facing right, ~32 x 11
     const W1 = '#f4f4ee', W2 = '#cdd2d0', W3 = '#9aa4a6', W4 = '#6a7478', r = '#d8402a', rr = '#9a2a1e';
     // tail
     P(ox + 1, oy, 2, 1, r); P(ox + 1, oy + 1, 3, 1, r); P(ox + 2, oy + 2, 3, 1, r); px(ox + 4, oy + 2, rr); P(ox + 2, oy + 3, 4, 1, rr);
@@ -155,14 +73,14 @@ const CARDART = (() => {
     // tank doors (retardant comes out here)
     P(ox + 8, oy + 9, 5, 1, W4);
   }
-  function car(ox, oy, body) {                       // side view facing left, 12 x 7
+  function mapCar(ox, oy, body) {                       // side view facing left, 12 x 7
     const [l, m, d] = body;
     P(ox + 3, oy, 6, 1, m); P(ox + 2, oy + 1, 8, 1, m); P(ox + 3, oy + 1, 2, 1, '#9ccbe0'); P(ox + 6, oy + 1, 3, 1, '#5a8aa8');
     P(ox, oy + 2, 12, 1, l); P(ox, oy + 3, 12, 2, m); P(ox, oy + 4, 12, 1, d);
     px(ox, oy + 3, '#ffe9a0'); px(ox + 11, oy + 3, '#d8402a');
     P(ox + 2, oy + 5, 3, 2, '#2a2626'); P(ox + 8, oy + 5, 3, 2, '#2a2626'); px(ox + 3, oy + 5, '#6a6462'); px(ox + 9, oy + 5, '#6a6462');
   }
-  function dozer(ox, oy) {                           // bulldozer facing left, ~20 x 11
+  function mapDozer(ox, oy) {                           // bulldozer facing left, ~20 x 11
     const y = '#f2c230', Y = '#ffe27a', d = '#c48a1c', D = '#7a4a14';
     P(ox + 8, oy, 7, 1, '#3a3a3a'); P(ox + 8, oy, 1, 5, '#4a4a4a'); P(ox + 14, oy, 1, 5, '#4a4a4a');     // ROPS cage
     P(ox + 9, oy + 1, 5, 4, '#5a7a8a'); px(ox + 9, oy + 1, '#9ccbe0');
@@ -175,579 +93,9 @@ const CARDART = (() => {
     P(ox, oy + 3, 2, 8, D); P(ox + 1, oy + 3, 1, 7, d); px(ox, oy + 3, y); P(ox + 2, oy + 7, 3, 1, D);
   }
 
-  // ---------- buildings ----------
-  function cabin(ox, oy, roof, firesmart) {          // 3/4-view log cabin, 26 x 18
-    const wall = ['#c08a58', '#a8734a', '#8a5a36', '#6a4226'];
-    // walls: front (lit) and side (shade)
-    P(ox + 2, oy + 9, 16, 9, wall[1]); for (let y = oy + 10; y < oy + 18; y += 2) P(ox + 2, y, 16, 1, wall[2]);
-    P(ox + 2, oy + 9, 16, 1, wall[0]);
-    P(ox + 18, oy + 9, 7, 9, wall[2]); for (let y = oy + 10; y < oy + 18; y += 2) P(ox + 18, y, 7, 1, wall[3]);
-    // gable on side
-    for (let i = 0; i < 4; i++) P(ox + 19 + i, oy + 8 - i, 5 - 2 * i > 0 ? 5 - 2 * i : 1, 1, wall[2]);
-    // roof
-    const [rl, rm, rd] = roof;
-    for (let i = 0; i < 6; i++) { P(ox + i, oy + 3 + i, 22, 1, i < 2 ? rl : rm); }
-    P(ox + 6, oy + 2, 15, 1, rl); P(ox + 1, oy + 9, 21, 1, rd);
-    for (let i = 0; i < 6; i++) px(ox + 21 + i % 2 + (i >> 1) - 1 + 1, oy + 3 + i, rd);
-    if (firesmart) for (let i = ox + 3; i < ox + 21; i += 3) line(i - 1, oy + 4, i + 2, oy + 8, rd);   // metal seams
-    // chimney, window, door
-    P(ox + 15, oy, 3, 4, '#8a8a86'); P(ox + 15, oy, 3, 1, '#b4b2aa'); px(ox + 17, oy + 1, '#5e5e5a');
-    P(ox + 4, oy + 11, 4, 3, '#ffe08a'); px(ox + 4, oy + 11, '#fff6c8'); P(ox + 6, oy + 11, 1, 3, '#a8734a');
-    P(ox + 11, oy + 12, 3, 6, '#4a2c18'); px(ox + 13, oy + 15, '#c8a060');
-    P(ox + 20, oy + 12, 3, 2, '#d8b860');
-  }
-
-  // ---------- scenes ----------
-  const S = {};
-
-  S.plane = () => {                                  // water bomber over a lake, dropping on fire
-    sky(C.skySmoke, 0, 30);
-    smoke(52, 26, 58, 4, 6, 3, 7, C.smoke, 3);
-    spruces(30, 2, 64, 5, 8, ART.PAL.haze1, 11, 4);
-    ground(29, 48, C.grass[1], [C.grass[0], C.grass[2]], 0.1, 4);
-    // lake (left), shore curve
-    const r = rnd(5);
-    for (let y = 31; y < 48; y++) { const w = R(34 + (y - 31) * 0.9 - Math.max(0, 40 - y) * 0.4); P(0, y, w, 1, C.water[y < 36 ? 2 : 1]); px(w, y, C.soil[2]); }
-    for (let i = 0; i < 18; i++) { const wy = 33 + Math.floor(r() * 14), wx = Math.floor(r() * 30); P(wx, wy, 2 + Math.floor(r() * 3), 1, C.water[3]); }
-    // burning forest on the far right shore
-    spruces(38, 42, 64, 7, 11, SP, 21, 4);
-    fire(54, 39, 18, 10, 8);
-    ground(39, 48, C.floor[1], [C.floor[0], C.floor[2]], 0.15, 9, 40, 64);
-    for (let y = 39; y < 48; y++) px(40 - (47 - y) * 0 + R((y - 39) * -0.3) + 1, y, C.floor[2]);
-    // water curtain falling from the plane onto the flames
-    const rc = rnd(17);
-    for (let y = 17; y < 37; y++) {
-      const t = (y - 17) / 20, xa = R(30 + t * 12), w = R(4 + t * 10);
-      for (let i = 0; i < w; i++) if (rc() < 0.75 - t * 0.35) px(xa + i, y, rc() < 0.3 ? C.water[4] : rc() < .5 ? '#a8d8ea' : C.water[3]);
-    }
-    for (let i = 0; i < 40; i++) px(40 + Math.floor(rc() * 22), 27 + Math.floor(rc() * 6), rc() < .5 ? '#eef2f0' : '#cfd8d8');  // steam
-    scooper(20, 6);
-    frame(C.frame);
-  };
-
-  S.heli = () => {                                  // helitack: a red helicopter with an orange bucket on a long line, dumping on a spot fire
-    sky(C.skySmoke, 0, 30);
-    smoke(48, 26, 60, 4, 6, 3, 7, C.smoke, 6);
-    spruces(30, 2, 64, 5, 8, ART.PAL.haze1, 13, 4);
-    ground(29, 48, C.grass[1], [C.grass[0], C.grass[2]], 0.1, 7);
-    // small lake in the left foreground (where the bucket was filled)
-    for (let y = 40; y < 48; y++) { const w = R(16 + (y - 40) * 1.2); P(0, y, w, 1, C.water[y < 42 ? 2 : 1]); px(w, y, C.soil[2]); }
-    // burning spruces on the right
-    spruces(36, 30, 64, 7, 11, SP, 27, 4);
-    fire(48, 38, 14, 9, 9);
-    // helicopter (body, bubble window, tail boom, skids, rotor)
-    const hx = 22, hy = 7;
-    P(hx, hy, 11, 6, '#d8322a'); P(hx, hy + 5, 11, 1, '#9a2220'); P(hx + 7, hy + 1, 4, 3, '#bfe6ff'); px(hx + 7, hy + 1, '#eef8ff');
-    P(hx - 11, hy + 2, 11, 2, '#c02a24'); P(hx - 12, hy - 1, 2, 5, '#c02a24'); P(hx - 12, hy + 1, 1, 1, '#eeeeee');
-    P(hx + 1, hy + 7, 10, 1, '#3a3a3a'); px(hx + 3, hy + 6, '#3a3a3a'); px(hx + 9, hy + 6, '#3a3a3a');
-    P(hx + 5, hy - 2, 1, 2, '#3a3a3a'); P(hx - 8, hy - 3, 28, 1, '#cfd4d8');
-    // long line and the orange bucket, tipping water onto the flames
-    for (let y = hy + 8; y < 27; y++) px(hx + 6 + R((y - hy - 8) * 0.9), y, '#2a2a2a');
-    const bx = hx + 22, by = 27;
-    P(bx - 3, by, 7, 5, '#f08a24'); P(bx - 3, by, 7, 1, '#ffb050'); P(bx - 2, by + 5, 5, 1, '#c86a14');
-    const rc = rnd(23);
-    for (let y = by + 6; y < 40; y++) { const t = (y - by - 6) / 14, w = R(3 + t * 8); for (let i = 0; i < w; i++) if (rc() < 0.8 - t * 0.3) px(bx - R(w / 2) + i, y, rc() < 0.4 ? C.water[4] : '#a8d8ea'); }
-    for (let i = 0; i < 24; i++) px(42 + Math.floor(rc() * 16), 32 + Math.floor(rc() * 5), rc() < .5 ? '#eef2f0' : '#cfd8d8');   // steam
-    frame(C.frame);
-  };
-
-  S.shovel = () => {                                 // ground crew digging a fireguard
-    sky(C.skySmoke, 0, 22);
-    smoke(56, 20, 50, 2, 5, 3, 6, C.smoke, 4);
-    spruces(25, -2, 66, 6, 9, ART.PAL.haze2, 31, 4);
-    ground(24, 48, C.floor[2], [C.floor[1], C.floor[3], C.grass[1]], 0.25, 5);
-    // fire on the far side of the guard
-    spruces(30, 44, 66, 9, 13, SP, 41, 5);
-    fire(56, 31, 16, 9, 12);
-    // the fireguard: a strip of bare mineral soil
-    for (let y = 37; y < 43; y++) { const t = y - 37; P(0, y, CW, 1, t === 0 ? C.soil[3] : t < 4 ? C.soil[2] : C.soil[1]); }
-    const r = rnd(6); for (let i = 0; i < 26; i++) px(Math.floor(r() * 64), 38 + Math.floor(r() * 4), r() < .5 ? C.soil[1] : C.soil[3]);
-    P(0, 43, CW, 1, C.floor[0]);
-    // crew member 1: swinging a Pulaski overhead
-    person(STAND, 12, 27, FF);
-    line(13, 34, 9, 22, '#8a5a2e'); line(14, 34, 10, 22, '#6a4422'); P(7, 21, 5, 1, '#c8ccd0'); px(7, 22, '#8a9096'); px(11, 22, '#8a9096');
-    // crew member 2: shovel in the dirt
-    person(DIG, 28, 27, FF);
-    line(36, 33, 39, 39, '#8a5a2e'); P(38, 39, 3, 2, '#b8bcc0'); px(40, 40, '#7a8086');
-    // dirt being thrown
-    px(43, 33, C.soil[2]); px(45, 32, C.soil[1]); px(44, 35, C.soil[3]);
-    frame(C.frame);
-  };
-
-  S.drop = () => {                                   // red retardant from an air tanker
-    sky(C.skyWarm, 0, 32);
-    sun(9, 7, ['#f6d27a', '#fae49a', '#fff4c8']);
-    smoke(58, 30, 62, 8, 5, 2, 5, C.smokeL, 2);
-    spruces(33, -2, 66, 5, 8, ART.PAL.haze1, 51, 3);
-    ground(32, 48, C.grass[1], [C.grass[0]], 0.1, 7);
-    // retardant curtain: red cloud trailing behind and below the plane
-    const r = rnd(23), red = ['#7e1e1e', '#b02c2c', '#d84a40', '#f0806a'];
-    for (let y = 16; y < 40; y++) {
-      const t = (y - 16) / 24, xa = R(18 - t * 10), w = R(6 + t * 18);
-      for (let i = 0; i < w; i++) { const e = Math.abs(i / w - 0.5) * 2; if (r() < 0.95 - t * 0.35 - e * 0.35) px(xa + i, y, red[Math.min(3, Math.floor(r() * 2 + (1 - e) * 1.6))]); }
-    }
-    // spruce forest below, tops dusted red
-    spruces(47, -2, 66, 10, 15, SP, 61, 5);
-    for (let i = 0; i < 70; i++) { const xx = 2 + Math.floor(r() * 30), yy = 36 + Math.floor(r() * 11); if (r() < .7) px(xx, yy, r() < .5 ? red[1] : red[2]); }
-    tanker(20, 8);
-    frame(C.frame);
-  };
-
-  S.drop2 = () => {                                  // sprinkler line protecting a cabin
-    sky(C.skySmoke, 0, 26);
-    smoke(60, 24, 54, 3, 5, 3, 6, C.smoke, 5);
-    spruces(27, -2, 66, 7, 11, ART.PAL.haze2, 71, 4);
-    ground(26, 48, C.grass[2], [C.grass[1], C.grass[3]], 0.18, 8);
-    cabin(19, 18, ['#8a5a4a', '#6a3e34', '#4a2a24'], false);
-    // hose line feeding the sprinklers
-    for (let xx = 6; xx < 58; xx++) px(xx, 44 + R(Math.sin(xx * 0.25) * 0.8), xx % 2 ? '#b0302a' : '#8a2420');
-    // sprinkler heads (two on tripods, one on the roof ridge) with fans of spray
-    // a jet: dense arc near the nozzle that breaks into droplets as it falls
-    const jet = (sx, sy, vx, vy, k) => {
-      const r = rnd(31 + k); let qx = sx, qy = sy, ux = vx, uy = vy;
-      for (let i = 0; i < 40; i++) {
-        qx += ux; qy += uy; uy += 0.07;
-        if (qy > 46) break;
-        const keep = i < 10 ? 1 : 0.8 - i * 0.012;
-        if (r() < keep) px(qx, qy, i < 6 ? '#f0fbff' : r() < .5 ? '#b4e0f0' : '#7cc0dc');
-        if (i > 10 && r() < 0.35) px(qx + (r() < .5 ? -1 : 1), qy + 1 + Math.floor(r() * 2), '#a8d8ec');
-      }
-    };
-    [[7, 33, 1], [57, 33, -1]].forEach(([sx, sy, d], k) => {
-      line(sx, sy, sx - 2, sy + 10, '#7a7a76'); line(sx, sy, sx + 2, sy + 10, '#5a5a56'); line(sx, sy, sx, sy + 10, '#9a9a94');
-      P(sx - 1, sy - 1, 3, 1, '#c8ccd0');
-      jet(sx, sy - 1, d * 0.55, -0.75, k); jet(sx, sy - 1, d * 0.35, -0.95, k + 2); jet(sx, sy - 1, -d * 0.3, -0.7, k + 4);
-    });
-    P(31, 17, 1, 3, '#8a8a86'); px(31, 16, '#c8ccd0');
-    jet(31, 16, 0.55, -0.6, 7); jet(31, 16, -0.55, -0.6, 8); jet(31, 16, 0.25, -0.8, 9); jet(31, 16, -0.25, -0.8, 10);
-    // wet ground under the spray
-    const rw = rnd(40); for (let i = 0; i < 40; i++) px(2 + Math.floor(rw() * 60), 37 + Math.floor(rw() * 10), rw() < .5 ? '#4e8a6a' : '#5a9a7a');
-    frame(C.frame);
-  };
-
-  S.flame = () => {                                  // prescribed burn in the understory
-    sky(C.skyDay, 0, 26);
-    sun(8, 6, ['#f6e08a', '#faeeb0', '#fffbe0']);
-    spruces(27, -2, 66, 5, 7, ART.PAL.haze1, 81, 4);
-    ground(26, 48, C.grass[2], [C.grass[1], C.grass[3], '#a89a4a'], 0.2, 10);
-    // tall jack pines with bare trunks
-    [[5, 40, 6], [19, 44, 4], [38, 42, 5], [56, 45, 7], [28, 34, 3]].forEach(([tx, by, top], i) => {
-      P(tx, top + 4, 1, by - top - 4, '#b0623a'); P(tx + 1, top + 4, 1, by - top - 4, '#7a3e22');      // tall bare trunk
-      const q = rnd(i + 50), ramp = [PN[1], PN[2], PN[3], PN[4]];
-      for (let k = 0; k < 4; k++) blob(tx + R((q() - .5) * 8), top + 2 + k * 2 + Math.floor(q() * 2), 2 + Math.floor(q() * 2), 2, ramp, i * 9 + k, 0.2);
-      line(tx, top + 9, tx + (i % 2 ? 3 : -3), top + 7, '#7a3e22');
-    });
-    // burned (black) ground behind the flame front
-    const r = rnd(12);
-    for (let y = 34; y < 48; y++) { const fx = R(34 - (y - 34) * 0.9 + Math.sin(y) * 1.5); P(0, y, fx, 1, y % 3 ? '#2a221c' : '#3a2e24'); for (let k = 0; k < 3; k++) px(Math.floor(r() * fx), y, '#5a4a3a'); }
-    // low flame front along the diagonal
-    for (let y = 35; y < 48; y += 2) { const fx = R(34 - (y - 34) * 0.9); const f = ART.flame(4 + Math.floor(r() * 3), y % 6); blit(f, fx - 1, y - f.height + 1); }
-    for (let y = 36; y < 48; y += 4) { const fx = R(34 - (y - 34) * 0.9); for (let i = 0; i < 14; i++) if (r() < 0.6) px(fx + R(i * 0.45 + Math.sin(i * 0.8 + y)), y - 6 - i, i < 6 ? '#d8d0c4' : '#bab2a8'); }
-    // igniter with drip torch, walking along the edge
-    person(WALK, 44, 33, FF);
-    P(50, 39, 3, 3, '#c8302a'); px(50, 39, '#e86a5a'); line(52, 39, 54, 37, '#8a8a86'); px(55, 37, '#ffd23f'); px(55, 38, '#ff7a1a'); px(54, 40, '#ff7a1a');
-    frame(C.frame);
-  };
-
-  S.stripes = () => {                                // fuel break cut through spruce
-    sky(C.skyGrey, 0, 18);
-    spruces(20, -2, 66, 4, 6, ART.PAL.haze1, 91, 3);
-    ground(19, 48, C.grass[1], [C.grass[0]], 0.1, 11);
-    // the cleared strip: perspective band of mineral soil
-    for (let y = 19; y < 48; y++) {
-      const t = (y - 19) / 29, c = 30 + t * 4, hw = 2 + t * 13;
-      P(c - hw, y, hw * 2, 1, C.soil[2]);
-      px(c - hw, y, C.soil[3]); px(c + hw - 1, y, C.soil[1]);
-    }
-    const r = rnd(4); for (let i = 0; i < 60; i++) { const y = 20 + Math.floor(r() * 28), t = (y - 19) / 29, c = 30 + t * 4, hw = 2 + t * 13; px(c - hw + r() * hw * 2, y, r() < .5 ? C.soil[1] : C.soil[3]); }
-    // forest walls on both sides, rows getting larger toward the viewer
-    [[24, 5, 7, 4], [30, 7, 10, 5], [38, 10, 13, 5], [48, 13, 17, 6]].forEach(([y, a, b, g], k) => {
-      const t = (y - 19) / 29, c = 30 + t * 4, hw = 2 + t * 13;
-      spruces(y, -4, R(c - hw - 2), a, b, k > 1 ? SP : ART.PAL.haze3, 100 + k, g);
-      spruces(y, R(c + hw + 3), 68, a, b, k > 1 ? SP : ART.PAL.haze3, 200 + k, g);
-    });
-    // windrow of pushed-over debris + dozer
-    for (let i = 0; i < 8; i++) px(17 + i * 0.3, 37 + i, '#6a4a2a');
-    dozer(25, 29);
-    frame(C.frame);
-  };
-
-  S.leaf = () => {                                   // planting aspen seedlings on a burn
-    sky(C.skyDay, 0, 24);
-    sun(24, 6, ['#f6e08a', '#faeeb0', '#fffbe0']);
-    spruces(25, -2, 66, 5, 7, ART.PAL.haze1, 13, 4);
-    ground(24, 48, '#5a4a32', ['#4a3c28', '#6e5c3c', '#3e5a2a'], 0.25, 12);
-    // standing burned snags
-    [[6, 18], [48, 22], [58, 16]].forEach(([sx, h], i) => blit(ART.snag(h, i), sx, 26 - h));
-    // fireweed tufts
-    const r = rnd(3);
-    for (let i = 0; i < 14; i++) { const fx = Math.floor(r() * 62), fy = 27 + Math.floor(r() * 8); px(fx, fy + 1, '#3e6a2c'); px(fx, fy, r() < .5 ? '#d85aa0' : '#b84888'); }
-    // rows of seedlings
-    for (let row = 0; row < 3; row++) for (let k = 0; k < 6 - row; k++) {
-      const sx = 6 + k * (10 - row) + row * 4, sy = 46 - row * 6, s = 3 - row;
-      px(sx, sy - 1, '#6a4a2a'); P(sx - 1, sy, 3, 1, '#3e2e1e');
-      P(sx, sy - 1 - s, 1, s, '#8a7a5a');
-      px(sx - 1, sy - 1 - s, AS[3]); px(sx + 1, sy - 2 - s, AS[2]); px(sx, sy - 2 - s, AS[4]); if (s > 1) { px(sx - 1, sy - s, AS[2]); px(sx + 1, sy - 1 - s, AS[1]); }
-    }
-    // tree planter with a seedling bag and shovel
-    person(DIG, 40, 30, { hat: ['#e8e4d8', '#b8b0a0'], shirt: ['#5a9ad0', '#3a6aa0'], pants: ['#6a5a4a', '#4a3e32'] });
-    P(39, 36, 3, 4, '#d8c890'); px(39, 36, '#f0e0b0'); px(40, 35, AS[3]); px(41, 34, AS[2]);
-    line(48, 36, 50, 41, '#8a5a2e'); P(49, 41, 3, 2, '#b8bcc0');
-    frame(C.frame);
-  };
-
-  S.wave = () => {                                   // rewetting peat: blocked ditch with pooled water
-    sky(C.skyGrey, 0, 20);
-    spruces(21, -2, 66, 3, 5, ART.PAL.haze1, 33, 3);
-    ground(20, 48, '#6a6a34', ['#5a5a2c', '#7e7a3e', '#8a6a3a', '#4e5a2e'], 0.3, 13);
-    // stunted black spruce dotted on the bog
-    [[6, 30, 9], [14, 26, 6], [52, 28, 8], [60, 33, 11], [44, 24, 5], [22, 24, 4]].forEach(([sx, sy, h], i) => { const t = ART.spruce(h, SPS, i + 5); blit(t, sx - (t.width >> 1), sy - t.height + 1); });
-    // ditch: perspective channel from the horizon toward the viewer
-    const ditchX = y => 33 + (y - 20) * 0.15, ditchW = y => 1 + (y - 20) * 0.32, dy = 36;
-    const r = rnd(8);
-    // upstream of the dam the ditch is full and water spreads into flat pools over the bog
-    for (let y = 21; y < dy; y++) { const c = ditchX(y), hw = ditchW(y) + 1; P(c - hw - 1, y, hw * 2 + 2, 1, '#4a4a26'); P(c - hw, y, hw * 2, 1, C.water[2]); }
-    const pool = (cx, cy, rx, ry, seed) => {
-      const q = rnd(seed);
-      for (let yy = -ry; yy <= ry; yy++) {
-        const hw = R(rx * Math.sqrt(1 - (yy * yy) / ((ry + .6) * (ry + .6))) + (q() - .5) * 3);
-        P(cx - hw - 1, cy + yy, hw * 2 + 2, 1, '#4a4a26');
-        P(cx - hw, cy + yy, hw * 2, 1, yy === -ry ? C.water[1] : C.water[2]);
-        if (yy > -ry && (yy + ry) % 2 === 0 && hw > 3) P(cx - hw + 2 + Math.floor(q() * 3), cy + yy, Math.max(1, R(hw * 0.6)), 1, C.water[3]);
-      }
-      px(cx - rx + 3, cy, C.water[4]);
-    };
-    pool(34, 31, 15, 3, 1); pool(18, 27, 7, 1, 2); pool(50, 26, 6, 1, 3); pool(31, 24, 5, 1, 4); pool(9, 33, 4, 1, 5);
-    // downstream: empty ditch, dark bare peat walls
-    for (let y = dy; y < 48; y++) { const c = ditchX(y), hw = ditchW(y); P(c - hw, y, hw * 2, 1, '#4a3420'); P(c - hw, y, R(hw * 0.6), 1, '#2e2014'); px(c + hw - 1, y, '#6a4a2a'); if (y > 40 && y % 2) P(c - 1, y, 2, 1, '#3a5a6a'); }
-    // the dam: a wall of boards across the ditch
-    const dc = ditchX(dy), dw = ditchW(dy) + 4;
-    P(dc - dw, dy - 2, dw * 2, 4, '#a87a48'); P(dc - dw, dy - 2, dw * 2, 1, '#d0a46a'); P(dc - dw, dy + 1, dw * 2, 1, '#6a4426');
-    for (let i = R(dc - dw) + 3; i < dc + dw; i += 4) P(i, dy - 1, 1, 2, '#7a5430');
-    P(dc - dw - 1, dy - 4, 2, 7, '#6a4426'); px(dc - dw - 1, dy - 4, '#8a5a36'); P(dc + dw - 1, dy - 4, 2, 7, '#6a4426'); px(dc + dw - 1, dy - 4, '#8a5a36');
-    // moss tufts and cottongrass in the foreground
-    for (let i = 0; i < 26; i++) { const tx = Math.floor(r() * 64), ty = 38 + Math.floor(r() * 9); if (Math.abs(tx - ditchX(ty)) < ditchW(ty) + 2) continue; P(tx, ty, 3, 1, r() < .5 ? '#8a8a3a' : '#a89a4a'); px(tx + 1, ty - 1, '#b8ac58'); if (r() < .35) px(tx + 1, ty - 2, '#f4f0e4'); }
-    frame(C.frame);
-  };
-
-  S.patrol = () => {                                 // ground patrol: two rangers on a trail spot a smoking lightning snag
-    sky(C.skyDay, 0, 24);
-    spruces(24, -2, 66, 7, 11, SP, 52, 5);
-    ground(24, 48, C.grass[2], [C.grass[1], C.grass[3]], 0.15, 21);
-    // the trail winding toward the viewer
-    for (let y = 30; y < 48; y++) { const w = 3 + (y - 30) * .6, c = 20 + Math.sin(y * .25) * 4 + (y - 30) * .5; P(c - w, y, w * 2, 1, C.soil[2]); px(c - w, y, C.soil[1]); if (y % 3 === 0) px(c + w * .3, y, C.soil[3]); }
-    // lightning-struck snag with a thin wisp of smoke: the kind of tiny start patrols catch
-    P(48, 14, 2, 18, '#5a4434'); px(48, 14, '#7a6450'); P(50, 18, 3, 1, '#5a4434'); P(46, 22, 2, 1, '#5a4434'); P(49, 26, 1, 6, '#3a2c22');
-    P(45, 30, 8, 2, '#3a2c22'); px(47, 30, '#ff7a1a'); px(49, 31, '#ffd23f'); px(51, 30, '#ff7a1a');
-    smoke(49, 28, 54, 4, 4, 1, 3, C.smoke, 9);
-    // two rangers in green, the front one pointing at the smoke
-    const RG = { hat: ['#8a6a3a', '#6a4e2a'], shirt: ['#4f8a5a', '#3a6a44'], pants: ['#4a4a3a', '#34342a'] };
-    person(WALK, 10, 30, RG);
-    person(STAND, 26, 31, RG);
-    P(33, 35, 5, 1, '#4f8a5a'); px(38, 34, C.skin[0]); px(39, 33, C.skin[0]);
-    P(12, 36, 1, 3, '#2a2a2a'); px(11, 35, '#5a5a5a');   // radio on the back ranger's belt
-    frame(C.frame);
-  };
-
-  S.people = () => {                                 // ranger teaching kids next to a fire danger sign
-    sky(C.skyDay, 0, 24);
-    sun(40, 6, ['#f6e08a', '#faeeb0', '#fffbe0']);
-    spruces(25, -2, 66, 7, 11, SP, 43, 5);
-    ground(24, 48, C.grass[2], [C.grass[1], C.grass[3]], 0.15, 14);
-    // fire danger rating sign: wooden board with a semicircle dial
-    P(6, 30, 2, 14, '#6a4426'); P(26, 30, 2, 14, '#6a4426'); px(6, 30, '#8a5a36'); px(26, 30, '#8a5a36');
-    P(4, 14, 26, 17, '#7a5430'); P(5, 15, 24, 15, '#efe4c8'); P(5, 15, 24, 1, '#fbf4e0'); P(28, 15, 1, 15, '#d4c6a4');
-    const cx = 16.5, cy = 27;
-    for (let yy = 17; yy < 28; yy++) for (let xx = 6; xx < 28; xx++) {
-      const dx = xx + 0.5 - cx, dy = yy + 0.5 - cy, d = Math.hypot(dx, dy);
-      if (d > 10.2 || d < 4.5 || dy > 0) continue;
-      const a = Math.atan2(-dy, dx), s = Math.min(4, Math.floor((Math.PI - a) / Math.PI * 5));
-      px(xx, yy, FWI_C[s]);
-    }
-    line(16, 26, 22, 20, '#3a2416'); px(16, 27, '#3a2416'); P(15, 26, 3, 2, '#3a2416');     // pointer at "High"
-    // ranger
-    person(STAND, 32, 31, { hat: ['#8a6a3a', '#6a4e2a'], shirt: ['#5e7a4a', '#46603a'], pants: ['#4a4a3a', '#34342a'] });
-    P(29, 36, 3, 1, '#5e7a4a'); px(28, 35, C.skin[0]); px(32, 36, '#5e7a4a');       // arm pointing at the sign
-    // kids, seen from behind, looking at the ranger
-    const kids = [['#d8402a', '#a02a1e', '#3a2a1a'], ['#3b8bd9', '#2a62a0', '#c89a4a'], ['#f08a24', '#c0661a', '#1e1a18']];
-    kids.forEach(([a, b, hair], i) => {
-      spr(['..aaA..', '.aaaAA.', '..aAA..', '.ttttT.', 'ttttTTT', 'a.ttT.A', '..pPP..', '..p.P..', '.bb.bb.'],
-        { a: hair, A: ART.shade(hair), t: a, T: b, p: '#3a4a6a', P: '#2a3450', b: '#3a2a20' }, 40 + i * 7, 36 + (i % 2));
-    });
-    frame(C.frame);
-  };
-
-  S.house = () => {                                  // FireSmart home
-    sky(C.skyDay, 0, 22);
-    sun(8, 6, ['#f6e08a', '#faeeb0', '#fffbe0']);
-    spruces(23, -2, 66, 6, 9, ART.PAL.haze2, 53, 4);
-    ground(22, 48, C.grass[2], [C.grass[1], C.grass[3]], 0.15, 15);
-    // thinned spruce far back, aspen (fire-resistant) closer
-    [[4, 30, 16], [60, 30, 14]].forEach(([tx, by, h], i) => { const t = ART.spruce(h, SP, i + 9); blit(t, tx - (t.width >> 1), by - t.height + 1); });
-    [[13, 35, 14], [54, 37, 13]].forEach(([tx, by, h], i) => { const t = ART.aspen(h, AS, i + 2); blit(t, tx - (t.width >> 1), by - t.height + 1); });
-    // gravel non-combustible zone around the home
-    for (let y = 33; y < 46; y++) { const hw = R(17 + (y - 33) * 0.6 - Math.max(0, y - 42) * 1.6); P(32 - hw, y, hw * 2, 1, '#b4aea0'); }
-    const r = rnd(19); for (let i = 0; i < 90; i++) { const y = 34 + Math.floor(r() * 11), xx = 16 + Math.floor(r() * 32); px(xx, y, r() < .5 ? '#d4cebe' : '#8a8478'); }
-    // short mowed lawn edge + path
-    P(29, 45, 4, 3, '#a89e8a');
-    cabin(19, 19, ['#8ab0d0', '#5a80a8', '#3e5c80'], true);
-    // cleared gutter detail: shiny edge
-    P(20, 28, 21, 1, '#c8d8e4');
-    frame(C.frame);
-  };
-
-  S.shield = () => {                                 // evacuation: cars leaving on a marked route
-    sky(C.skySmoke, 0, 26);
-    P(44, 18, 20, 8, '#d8a070');
-    smoke(56, 26, 48, 4, 6, 4, 8, C.smoke, 6);
-    spruces(27, -2, 66, 6, 9, ART.PAL.haze2, 63, 4);
-    fire(56, 28, 14, 7, 21);
-    ground(27, 48, C.grass[1], [C.grass[0], C.grass[2]], 0.12, 16);
-    // road running across
-    P(0, 34, CW, 8, '#5a5654'); P(0, 34, CW, 1, '#7a7472'); P(0, 41, CW, 1, '#3e3a38');
-    for (let i = 2; i < CW; i += 8) P(i, 37, 4, 1, '#f2c230');
-    // cars driving away (to the left)
-    car(4, 30, ['#e86a5a', '#c8402a', '#8a2a1e']);
-    car(22, 31, ['#8ac0e8', '#4a88c0', '#2e5a88']);
-    car(40, 30, ['#f4f4ee', '#c4c8c6', '#8a9094']);
-    // evacuation route sign with arrow
-    P(53, 39, 1, 8, '#8a8a86'); P(54, 39, 1, 8, '#5e5e5a');
-    P(47, 29, 14, 10, '#2a62a0'); P(48, 30, 12, 8, '#3b8bd9'); P(48, 30, 12, 1, '#6aaae8');
-    P(51, 33, 7, 2, '#f4f4ee'); P(50, 32, 1, 4, '#f4f4ee'); P(49, 33, 1, 2, '#f4f4ee'); px(51, 31, '#f4f4ee'); px(51, 36, '#f4f4ee');
-    frame(C.frame);
-  };
-
-  S.eye = () => {                                    // fire lookout tower spotting smoke
-    sky(C.skyDay, 0, 30);
-    sun(38, 6, ['#f6e08a', '#faeeb0', '#fffbe0']);
-    // distant thin smoke column
-    smoke(52, 27, 58, 8, 5, 1, 3, C.smokeL, 9);
-    spruces(31, -2, 66, 5, 7, ART.PAL.haze1, 73, 3);
-    ground(30, 48, C.grass[1], [C.grass[0]], 0.1, 17);
-    fire(52, 30, 4, 3, 4);
-    // hill
-    for (let y = 26; y < 48; y++) { const hw = R(Math.sqrt(Math.max(0, (y - 26) * 34))); P(18 - hw, y, hw * 2, 1, C.grass[2]); P(18 - hw, y, Math.max(1, R(hw * 0.5)), 1, C.grass[3]); P(18 + R(hw * 0.4), y, R(hw * 0.6), 1, C.grass[1]); }
-    spruces(48, 28, 66, 9, 13, SP, 83, 5);
-    // tower: splayed legs + cross bracing, cab on top
-    const leg = '#8a6a4a', legd = '#5e4632';
-    line(14, 26, 11, 9, leg); line(22, 26, 25, 9, legd); line(18, 26, 18, 9, leg);
-    for (let y = 12; y < 26; y += 5) { line(12, y, 24, y + 4, legd); line(24, y, 12, y + 4, leg); }
-    P(9, 3, 19, 6, '#b08a5a'); P(9, 8, 19, 1, '#7a5a3a'); P(11, 4, 15, 3, '#4a7a98'); for (let i = 13; i < 26; i += 4) P(i, 4, 1, 3, '#b08a5a');
-    px(11, 4, '#b8e0f0'); px(12, 4, '#8ccbe4');
-    P(8, 1, 21, 2, '#a8402a'); P(10, 0, 17, 1, '#c8583a'); P(8, 2, 21, 1, '#7a2a1e');
-    // spotter in the cab
-    px(20, 5, C.skin[0]); px(21, 5, C.skin[1]); P(20, 6, 2, 1, '#f6d24a');
-    frame(C.frame);
-  };
-
-  S.sat = () => {                                    // satellite passing over the forest at night, two hotspots glowing below
-    P(0, 0, CW, 48, '#0a1026'); const r = rnd(12);
-    for (let i = 0; i < 40; i++) px(Math.floor(r() * CW), Math.floor(r() * 26), r() < .3 ? '#ffffff' : '#5a6a9a');
-    for (let y = 26; y < 48; y++) { const hw = R(Math.sqrt((y - 25) * 150)); P(32 - hw, y, hw * 2, 1, y < 28 ? '#6ab0e0' : y < 29 ? '#2f7a5a' : '#1c5a34'); }
-    for (let i = 0; i < 170; i++) { const y = 30 + Math.floor(r() * 18), hw = Math.sqrt((y - 25) * 150) - 2; P(32 + R((r() * 2 - 1) * hw), y, 2, 1, r() < .5 ? '#17472a' : '#2a7040'); }
-    P(8, 40, 14, 2, '#2a5a9a'); P(12, 42, 8, 1, '#2a5a9a');
-    for (let y = 18; y < 40; y++) { const w = R((y - 18) * .55); for (let x = -w; x <= w; x++) if ((x + y) % 2 === 0) px(35 + x + R((y - 18) * .35), y, '#4a8a9a'); }   // scan beam
-    for (const [x, y] of [[41, 38], [48, 42]]) { P(x - 2, y - 1, 5, 3, '#c8402a'); P(x - 1, y - 2, 3, 5, '#c8402a'); P(x - 1, y - 1, 3, 3, '#ff8a2a'); px(x, y, '#fff2b0'); }
-    P(30, 9, 9, 8, '#c4c8c6'); P(30, 9, 9, 1, '#f4f4ee'); P(30, 16, 9, 1, '#8a9094'); P(33, 17, 3, 2, '#5a6066'); P(32, 11, 5, 3, '#f2c230');
-    for (const x of [13, 41]) { P(x, 10, 15, 6, '#2a5aa0'); P(x, 10, 15, 1, '#6aa0e0'); for (let i = 3; i < 15; i += 4) P(x + i, 10, 1, 6, '#16325e'); P(x, 13, 15, 1, '#16325e'); }
-    P(28, 12, 2, 1, '#8a9094'); P(39, 12, 2, 1, '#8a9094');
-    frame(C.frame);
-  };
-
-  S.radio = () => {                                  // radio network: repeater mast on a ridge, a crew boss with a walkie-talkie
-    sky(C.skyDay, 0, 30);
-    spruces(30, -2, 66, 5, 7, ART.PAL.haze1, 41, 3);
-    // ridge with the repeater site
-    for (let y = 20; y < 48; y++) { const hw = R(Math.sqrt(Math.max(0, (y - 20) * 60))); P(44 - hw, y, hw * 2, 1, C.grass[2]); P(44 - hw, y, Math.max(1, R(hw * .4)), 1, C.grass[3]); }
-    ground(36, 48, C.grass[1], [C.grass[0], C.grass[2]], 0.12, 23);
-    // radio watchtower: steel legs, a timber cab, a satellite dish and a whip antenna on the roof
-    x.save(); x.translate(0, 6);
-    line(39, 22, 42, 9, '#8a8e92'); line(49, 22, 46, 9, '#6a6e72'); line(40, 18, 48, 13, '#9aa0a6'); line(48, 18, 40, 13, '#7a7e82');
-    for (let y = 10; y < 22; y += 2) px(44, y, '#c8a060');                                       // ladder
-    P(38, 21, 13, 2, '#6a6a62');                                                                 // footings
-    P(39, 8, 11, 1, '#6a4426'); P(38, 7, 13, 1, '#8a5a36');                                       // deck
-    P(40, 2, 9, 5, '#d8d0bc'); P(41, 3, 7, 2, '#3a5a7a'); px(42, 3, '#8fc8f0'); px(46, 3, '#8fc8f0'); px(44, 4, '#5fff7a');
-    P(39, 1, 11, 1, '#a8402a'); P(38, 2, 1, 1, '#7a2a1e'); P(50, 2, 1, 1, '#7a2a1e');            // roof
-    P(40, -2, 5, 1, '#f4f4f8'); P(39, -1, 6, 1, '#e2e6ea'); P(40, 0, 4, 1, '#c8ccd0'); px(45, -2, '#5a5a5a');   // dish
-    P(48, -4, 1, 5, '#c8ccd0'); px(48, -5, '#ff3a2a');                                            // antenna and beacon
-    P(50, 17, 6, 5, '#d8d4c8'); P(50, 17, 6, 1, '#f4f0e4'); px(52, 19, '#3a3a3a');                // equipment hut
-    x.restore();
-    // signal arcs radiating from the top
-    for (const [r, c] of [[5, '#8fe0ff'], [9, '#5fb4ff'], [13, '#3a7ca0']]) for (let a = -2.4; a <= -0.7; a += 0.12) px(R(44 + Math.cos(a) * r), R(2 + Math.sin(a) * r * .7 + r * .5), c);
-    // crew boss in the foreground with a walkie-talkie held to their face
-    person(STAND, 10, 33, { hat: ['#f2c230', '#c48a1c'], shirt: ['#c0563a', '#8a3a26'], pants: ['#4a4a3a', '#34342a'] });
-    P(18, 34, 3, 6, '#1e1e1e'); P(19, 31, 1, 3, '#2a2a2a'); px(19, 35, '#5fff7a'); px(17, 37, C.skin[0]);
-    // a second, smaller handheld radio on a stump, crackling
-    P(27, 42, 6, 4, '#6a4426'); P(27, 42, 6, 1, '#8a5a36'); P(29, 38, 3, 4, '#1e1e1e'); P(30, 35, 1, 3, '#2a2a2a'); px(30, 39, '#ffd23f');
-    px(33, 35, '#8fe0ff'); P(34, 34, 1, 2, '#8fe0ff'); P(35, 33, 1, 3, '#8fe0ff');
-    frame(C.frame);
-  };
-
-  S.cards = () => {                                  // mutual aid: crews and aircraft arriving
-    sky(C.skyDay, 0, 26);
-    spruces(27, -2, 66, 6, 9, ART.PAL.haze2, 93, 4);
-    ground(26, 48, C.grass[2], [C.grass[1], C.grass[3]], 0.12, 18);
-    P(0, 40, CW, 8, '#8a8470'); P(0, 40, CW, 1, '#a8a28c');                           // airstrip apron
-    for (let i = 3; i < CW; i += 10) P(i, 44, 5, 1, '#e8e4d8');
-    // flagpoles: home team and visitors
-    const wf = '#f4f4ee', rd = '#e0322a', bl = '#2a4a8a';
-    const flags = [
-      [[rd, wf, wf, wf, rd], [rd, wf, rd, wf, rd], [rd, wf, rd, wf, rd], [rd, wf, wf, wf, rd]],   // Canada
-      [[bl, bl, rd, rd, rd], [bl, bl, wf, wf, wf], [rd, rd, rd, rd, rd], [wf, wf, wf, wf, wf]],                                  // USA
-      [[bl, wf, bl, bl, bl], [wf, rd, wf, bl, wf], [bl, wf, bl, bl, bl], [bl, bl, wf, bl, wf]]                                     // Australia
-    ];
-    flags.forEach((f, i) => {
-      const fx = 6 + i * 11; P(fx, 13, 1, 15, '#b4b2aa'); P(fx + 1, 13, 1, 15, '#7e7c76'); px(fx, 12, '#e8e4d8');
-      f.forEach((row, j) => row.forEach((c, k) => px(fx + 2 + k, 13 + j + (k > 2 ? 1 : 0), c)));            // waving: back half drops 1px
-    });
-    // helicopter bringing in another crew
-    spr([
-      'dddddddddddddddddddd....',
-      '.........mm.............',
-      '.....LLLLLLLL...........',
-      '...LwwLLLLLLLLL.........',
-      '..LwwwLLLLLLLLLLLLLLLLR.',
-      '..LLLLLLLLLLLLLRRRRR..Rr',
-      '...RRRRRRRRRRRRR.......r',
-      '.....m.....m............',
-      '...mmmmmmmmmmmmm........'
-    ], { d: '#9aa0a4', m: '#5a5e62', L: '#e8503a', R: '#a82a1e', r: '#7a1e14', w: '#9ccbe0' }, 36, 5);
-    px(38, 8, '#e8f6fc');
-    // crews walking in, carrying gear, different shirt colours
-    const crews = [['#f6d24a', '#c89a22'], ['#f08a24', '#c0661a'], ['#f6d24a', '#c89a22'], ['#d8402a', '#a02a1e']];
-    crews.forEach((s, i) => person(WALK, 4 + i * 11, 30 + (i % 2), { hat: i % 2 ? ['#f2c230', '#c48a1c'] : ['#e8e4d8', '#b8b0a0'], shirt: s }));
-    crews.forEach((s, i) => { P(2 + i * 11, 34 + (i % 2), 2, 4, '#5a6a8a'); px(2 + i * 11, 34 + (i % 2), '#7a8aa8'); });   // backpacks
-    frame(C.frame);
-  };
-
-  S.bolt = () => {                                   // weather briefing: forecaster, chart and storm
-    sky(['#4a5a78', '#5e6e88', '#7a8a98', '#9aa8a8'], 0, 30);
-    // towering storm cloud
-    const cl = ['#4a5068', '#6a7088', '#9aa0b0', '#d0d4dc'];
-    blob(40, 10, 14, 6, cl, 1, 0.2); blob(30, 13, 9, 5, cl, 2, 0.2); blob(50, 13, 9, 5, cl, 3, 0.2); blob(42, 4, 8, 4, cl, 4, 0.2);
-    P(22, 17, 38, 2, '#3e4458');
-    // lightning bolt
-    const B = '#fff3a0', b = '#ffd23f';
-    spruces(31, -2, 66, 5, 7, ART.PAL.haze2, 103, 3);
-    ground(30, 48, C.grass[1], [C.grass[0], C.grass[2]], 0.12, 19);
-    spr(['...BBb', '..BBb.', '..BBb.', '.BBb..', '.BBBBb', '...BBb', '...Bb.', '..BBb.', '..Bb..', '.BB...', '.Bb...', 'BB....', 'B.....'], { B: '#fff3a0', b: '#ffd23f' }, 42, 19);
-    // easel with forecast chart: rising red danger line over coloured bands
-    line(6, 46, 9, 30, '#6a4426'); line(26, 46, 23, 30, '#6a4426'); line(16, 46, 16, 30, '#4a2e1a');
-    P(4, 20, 25, 16, '#7a5430'); P(5, 21, 23, 14, '#f4f0e4'); P(5, 21, 23, 1, '#ffffff');
-    for (let i = 0; i < 5; i++) P(6, 33 - i * 2.4, 21, 2, ['#cfe8c8', '#c8dcef', '#f6ecb8', '#f8d8b0', '#f4c0b8'][i]);
-    const pts = [[7, 32], [11, 30], [14, 31], [18, 27], [22, 25], [26, 22]];
-    for (let i = 1; i < pts.length; i++) line(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], '#c8302a');
-    // forecaster pointing at the chart
-    person(HAIR, 32, 34, { hair: '#2a2a2a', skin: ['#c68a5a', '#9a6440'], shirt: ['#8a8ad8', '#5a5aa8'], pants: ['#3a3a5a', '#2a2a40'] });
-    line(32, 39, 29, 35, '#8a8ad8'); px(28, 34, '#c68a5a');
-    frame(C.frame);
-  };
-
-  const NIGHTSKY = ['#0c1230', '#141c42', '#1e2a56', '#2c3a66', '#4a4a6a'];
-  const DARK = ['#0a1418', '#10201f', '#183028', '#204034', '#2a5040'];
-  S.night = () => {                                  // night shift: a crew with headlamps works a glowing fire edge
-    sky(NIGHTSKY, 0, 28);
-    const r = rnd(61); for (let i = 0; i < 26; i++) px(Math.floor(r() * 64), Math.floor(r() * 20), r() < .4 ? '#ffffff' : '#8a9ad0');
-    blob(12, 9, 5, 5, ['#d8d0a0', '#ece6c0', '#f8f4dc', '#ffffff']); for (let y = 3; y < 15; y++) for (let a = 6; a < 18; a++) if ((a - 14.5) ** 2 + (y - 7.5) ** 2 < 22) px(a, y, '#141c42');
-    spruces(29, -2, 66, 6, 10, DARK, 31, 4);
-    ground(28, 48, '#1a241e', ['#121a16', '#26342a'], 0.2, 5);
-    fire(54, 34, 18, 8, 12); for (let y = 34; y < 40; y++) for (let a = 38; a < 64; a++) if (r() < .25) px(a, y, '#6a3418');
-    [[8, 30], [23, 32]].forEach(([a, b], i) => {
-      for (let k = 0; k < 15; k++) for (let v = -R(k * .28); v <= R(k * .28); v++) if ((k + v) % 2 === 0) px(a + 8 + k, b + 3 + v + R(k * .25), '#d8c878');
-      person(i ? DIG : STAND, a, b, FF); P(a + 5, b + 2, 2, 1, '#ffffff');
-    });
-    line(31, 38, 34, 44, '#8a5a2e'); P(33, 44, 3, 2, '#b8bcc0');
-    frame(C.frame);
-  };
-  S.coord = () => {                                  // coordinated attack: plane from above, crew from the side, one fire
-    sky(C.skySmoke, 0, 28); smoke(40, 24, 48, 2, 5, 3, 6, C.smoke, 5);
-    spruces(29, -2, 66, 5, 8, ART.PAL.haze1, 15, 4);
-    ground(28, 48, C.grass[1], [C.grass[0], C.grass[2]], 0.12, 7);
-    fire(39, 41, 16, 11, 9);
-    const r = rnd(8); for (let y = 15; y < 32; y++) { const w = R(3 + (y - 15) * .5); for (let i = 0; i < w; i++) if (r() < .6) px(34 + i, y, r() < .4 ? C.water[4] : '#a8d8ea'); }
-    scooper(12, 3);
-    person(STAND, 6, 32, FF); person(DIG, 17, 33, FF); line(25, 39, 28, 45, '#8a5a2e'); P(27, 45, 3, 2, '#b8bcc0');
-    [[56, 38], [57, 38]].forEach(([a, b]) => px(a, b, '#ffd23f'));
-    person(STAND, 54, 32, { ...FF }, true);
-    frame(C.frame);
-  };
-  S.monitor = () => {                                // managed wildfire: a small fire far across a lake, watched from a ridge
-    sky(C.skyDay, 0, 24); smoke(46, 20, 52, 3, 5, 2, 5, C.smoke, 6);
-    spruces(25, -2, 66, 5, 8, ART.PAL.haze2, 23, 3); fire(46, 25, 14, 5, 4);
-    for (let y = 26; y < 36; y++) P(0, y, CW, 1, C.water[y < 29 ? 3 : y < 33 ? 2 : 1]);
-    const r = rnd(9); for (let i = 0; i < 16; i++) P(Math.floor(r() * 60), 27 + Math.floor(r() * 8), 3, 1, C.water[3]); for (let i = 0; i < 9; i++) px(42 + Math.floor(r() * 9), 27 + Math.floor(r() * 5), '#f0a050');
-    ground(36, 48, C.grass[2], [C.grass[1], C.grass[3]], 0.18, 8);
-    person(STAND, 13, 31, { hair: '#3a2a1a', skin: ['#c68a5a', '#9a6440'], shirt: ['#5a9a6a', '#3a6a48'], pants: ['#4a4a3a', '#33332a'] });
-    P(19, 33, 4, 2, '#2a2a2a'); px(23, 33, '#8fc8f0');
-    P(27, 38, 1, 9, '#6a4426'); P(24, 35, 8, 5, '#efe4c8'); P(25, 36, 5, 1, '#6a6a6a'); P(25, 38, 4, 1, '#6a6a6a');
-    frame(C.frame);
-  };
-  S.workday = () => {                                // community workday: neighbours rake around a cabin
-    sky(C.skyDay, 0, 22); sun(54, 6, ['#f6e08a', '#faeeb0', '#fffbe0']);
-    spruces(23, -2, 66, 6, 9, ART.PAL.haze2, 53, 4); ground(22, 48, C.grass[2], [C.grass[1], C.grass[3]], 0.15, 15);
-    cabin(4, 16, ['#8ab0d0', '#5a80a8', '#3e5c80'], true);
-    const p1 = { hair: '#5a3a22', skin: ['#e8c09a', '#b88a64'], shirt: ['#e05a8a', '#a83a62'], pants: ['#4a5a8a', '#343f62'] }, p2 = { hair: '#1a1210', skin: ['#7a5030', '#573820'], shirt: ['#f2c230', '#b88a18'], pants: ['#5a4a3a', '#3f3428'] };
-    person(STAND, 33, 28, p1); line(41, 31, 45, 43, '#8a5a2e'); P(43, 43, 6, 1, '#c8a060');
-    person(STAND, 52, 30, p2); line(52, 34, 48, 44, '#8a5a2e'); P(45, 44, 5, 1, '#c8a060');
-    blob(40, 44, 5, 2, ['#5a4a24', '#7a6a34', '#9a8a4a', '#b0a060'], 5, .4);
-    frame(C.frame);
-  };
-  S.foam = () => {                                   // foam injection: the bomber lays a white blanket over the trees
-    sky(C.skyDay, 0, 28); spruces(29, -2, 66, 5, 8, ART.PAL.haze1, 17, 4);
-    ground(28, 48, C.grass[1], [C.grass[0], C.grass[2]], 0.12, 9);
-    spruces(44, 0, 66, 9, 14, SP, 33, 6);
-    const r = rnd(27); for (let y = 17; y < 34; y++) { const w = R(8 + (y - 17) * 1.4); for (let i = 0; i < w; i++) if (r() < .45) px(24 + i - R((y - 17) * .2), y, r() < .5 ? '#ffffff' : '#dcecf4'); }
-    for (let i = 0; i < 210; i++) { const a = 16 + Math.floor(r() * 40), b = 32 + Math.floor(r() * 13); P(a, b, 2, 1, r() < .6 ? '#ffffff' : '#cfe2ec'); }
-    scooper(14, 5); frame(C.frame);
-  };
-  S.burnboss = () => {                               // burn boss with a checklist in front of a calm, low fire line
-    sky(C.skyDay, 0, 26); spruces(27, -2, 66, 6, 10, ART.PAL.haze1, 81, 4);
-    ground(26, 48, C.grass[2], [C.grass[1], C.grass[3], '#a89a4a'], 0.2, 10);
-    P(0, 40, 36, 8, '#2a221c'); const r = rnd(5); for (let i = 0; i < 30; i++) px(Math.floor(r() * 36), 40 + Math.floor(r() * 8), '#5a4a3a');
-    for (let i = 0; i < 8; i++) { const f = ART.flame(4 + (i % 3), i % 4); blit(f, 1 + i * 4, 41 - f.height); }
-    person(STAND, 40, 29, FF); P(49, 27, 11, 14, '#6a4426'); P(50, 29, 9, 11, '#efe4c8'); P(52, 26, 5, 2, '#b8bcc0');
-    for (let i = 0; i < 4; i++) { P(51, 31 + i * 2, 1, 1, '#3fae4a'); P(53, 31 + i * 2, 5, 1, '#8a8478'); }
-    frame(C.frame);
-  };
-
-  S._fallback = () => {
-    sky(C.skyDay, 0, 28);
-    spruces(29, -2, 66, 5, 8, ART.PAL.haze1, 1, 4);
-    ground(28, 48, C.grass[2], [C.grass[1], C.grass[3]], 0.12, 2);
-    spruces(44, 4, 64, 10, 14, SP, 3, 8);
-    frame(C.frame);
-  };
-
-  // One light for all pictures: deep teal in the shade, gold where the sun falls in from the upper left, darker corners.
-  const B4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-  function light(d) {
-    for (let y = 1; y < CH - 1; y++) for (let k = 1; k < CW - 1; k++) {
-      const o = (y * CW + k) * 4, l = (d[o] * .3 + d[o + 1] * .59 + d[o + 2] * .11) / 255, dz = B4[(y & 3) * 4 + (k & 3)] / 16 - .5, shade = Math.pow(1 - l, 2) * .42;
-      const u = (k + y * .62) / 26, ray = Math.max(0, Math.round((Math.max(0, Math.sin(u * 3.1 + .5)) * (1 - y / CH) * (1 - k / CW * .5) + dz * .3) * 4) / 4) * .2, corner = Math.max(0, Math.round((Math.pow(Math.hypot((k - CW / 2) / CW, (y - CH / 2) / CH) * 1.5, 3) + dz * .3) * 4) / 4) * .36;
-      [[6, 255], [42, 226], [62, 150]].forEach(([dark, gold], j) => {
-        let v = l * 255 + (d[o + j] - l * 255) * 1.16; v = (v - 118) * 1.1 + 118; v += (dark - v) * shade; v += (gold - v) * (ray + Math.max(0, l - .6) * .25); d[o + j] = Math.max(0, Math.min(255, v * (1 - corner)));
-      });
-    }
-  }
-  function render(g) {
-    const key = S[g] && g !== '_fallback' ? g : '_fallback';
-    if (cache[key]) return cache[key];
-    const [c, cx] = ART.mk(CW, CH);
-    const prev = x; x = cx;
-    try { S[key](); }
-    catch (e) { if (typeof console !== "undefined") console.warn("CARDART " + g + ": " + e.message); cx.clearRect(0, 0, CW, CH); x = cx; S._fallback(); }
-    finally { x = prev; }
-    // some scenes leave a see-through strip between the tree line and the ground: let the ground below grow up into it
-    const im = cx.getImageData(0, 0, CW, CH), d = im.data;
-    for (let k = 0; k < CW; k++) for (let y = CH - 2; y >= 0; y--) { const o = (y * CW + k) * 4, b = o + CW * 4; if (d[o + 3] < 255 && d[b + 3] === 255) for (let i = 0; i < 4; i++) d[o + i] = d[b + i]; }
-    light(d);
-    cx.putImageData(im, 0, 0);
-    return cache[key] = c;
-  }
-
   // the vehicles and people of the card pictures, as stand-alone sprites for the animations on the map
   const SPR = {
-    scooper: [26, 12, () => scooper(0, 0)], tanker: [33, 12, () => tanker(0, 0)], dozer: [20, 11, () => dozer(0, 0)], car: [12, 7, body => car(0, 0, body)],
+    scooper: [26, 12, () => mapScooper(0, 0)], tanker: [33, 12, () => mapTanker(0, 0)], dozer: [20, 11, () => mapDozer(0, 0)], car: [12, 7, body => mapCar(0, 0, body)],
     stand: [7, 12, o => person(STAND, 0, 0, o)], kid: [7, 9, o => person(KID, 0, 0, o)], back: [7, 12, o => person(BACK, 0, 0, o)], dig: [9, 12, o => person(DIG, 0, 0, o)],
     walk: [8, 12, o => person(WALK, 0, 0, o)], pass: [8, 12, o => person(PASS, 0, 0, o)]
   };
@@ -763,15 +111,466 @@ const CARDART = (() => {
     return cache[key] = c;
   }
 
+
+  // ---------- the hours and moods ----------
+  const A = PAINT, { set, rect, line, poly, hull, limb, ball, disc, glow, mix, fig, handle, CL, rnd: rand, noise, bay } = A;
+  const DAY = { sky: ['#1c6e96', '#3a94ac', '#74bcb8', '#b8dcb4', '#f4ecb0'], cloud: ['#6a9cb4', '#a4c8c8', '#e4ecc8', '#fffbe0'], far: ['#3c7a8c', '#5c9c9c', '#94c4a4', '#d8e8b8'], haze: '#a4d4b8', tree: ['#04181f', '#0a2f35', '#14503f', '#2f7a42', '#a4c84c'], needle: ['#0a2830', '#14483e', '#2a6e40', '#579644', '#c0d058'], leaf: ['#144c48', '#2f7e46', '#5ca84a', '#94c84e', '#e4f07a'],
+    ground: ['#0c2e2c', '#1c5438', '#4c8a3c', '#b4d054'], rock: ['#1c3c48', '#3c5c5c', '#748c70', '#c0c088'], water: '#0f5a6c', glint: '#f4ffd8', sun: ['#fffbe0', '#ffe48a'], beam: '#fff2a8', front: '#03141a', rim: '#7ab048', smoke: ['#4c5a62', '#7a8482', '#b0b09c', '#e8dcb8'], shade: '#06303a', gold: '#ffe496' };
+  const look = o => ({ ...DAY, ...o });
+  const DAWN = look({ sky: ['#3c5c8c', '#6c84a8', '#b89cac', '#f0b898', '#ffdca0'], cloud: ['#7c7ca4', '#b494a8', '#f0b8a0', '#ffe8bc'], far: ['#5c7494', '#8490a4', '#c4a8a4', '#f8d0a8'], haze: '#e8c0a4', ground: ['#14302e', '#2c5440', '#6c8c48', '#d8cc68'], water: '#3c6880', glint: '#fff0c8', sun: ['#fff8d8', '#ffd08c'], beam: '#ffe0a0', rim: '#c89850', shade: '#142c48', gold: '#ffd098' });
+  const GOLD = look({ sky: ['#2a6a88', '#5c98a0', '#b4b890', '#f4cc78', '#ffe08c'], cloud: ['#7c8c94', '#c0ac8c', '#f8d48c', '#fff4c4'], far: ['#4c7480', '#80947c', '#c4b478', '#f8dc90'], haze: '#ecc884', ground: ['#10302c', '#2c5a34', '#7c943c', '#f0d050'], tree: ['#04181f', '#0c3034', '#1c5038', '#5c7c34', '#e8c048'], needle: ['#0a2830', '#1c483a', '#3c6c38', '#849838', '#f0cc50'], sun: ['#fffce0', '#ffd668'], beam: '#ffe080', rim: '#d0a040', gold: '#ffd070', smoke: ['#5c5c60', '#8c8074', '#c8a87c', '#ffdc98'] });
+  const SMOKE = look({ sky: ['#4c4854', '#7c5c58', '#b87850', '#e89c50', '#ffc468'], cloud: ['#5c4c54', '#8c645c', '#c88c60', '#f4b870'], far: ['#74605c', '#947058', '#bc8854', '#dca460'], haze: '#d89454', ground: ['#1a2428', '#3c4830', '#7c7438', '#e0a848'], tree: ['#0c161c', '#142a2e', '#2c4434', '#606438', '#e0a040'], needle: ['#0c161c', '#1c3230', '#3c5034', '#74703a', '#e8ac48'], water: '#5c4c50', glint: '#ffd890', sun: ['#fff0b0', '#ff9c48'], beam: '#ffb860', front: '#0a0e14', rim: '#d87830', smoke: ['#342c34', '#5c4a4a', '#8c6c5c', '#c89c70'], shade: '#1c2030', gold: '#ffb860', rock: ['#282c34', '#4c4844', '#8c7454', '#dca868'] });
+  const BLAZE = look({ sky: ['#140e24', '#2c1430', '#581c38', '#9c3034', '#f0642c'], cloud: ['#1c1020', '#3c1a2a', '#7a2c2c', '#d85a30'], far: ['#2a162e', '#441c34', '#6c2a34', '#a84030'], haze: '#8c3430', ground: ['#0c0c18', '#201a28', '#4c2c2c', '#c05c2c'], tree: ['#06060e', '#0e101a', '#1c1a24', '#4c2c2a', '#e0642c'], needle: ['#06060e', '#141420', '#2a2028', '#60342a', '#e8742c'], water: '#2a1228', glint: '#ffb050', sun: ['#ffd890', '#e0502c'], beam: '#ff8c40', front: '#05050c', rim: '#d8582a', smoke: ['#180f1c', '#33202c', '#5c3434', '#9c5038'], shade: '#120c24', gold: '#ffa04c', rock: ['#14101c', '#2c2230', '#5c3c38', '#b8603c'] });
+  const DUSK = look({ sky: ['#1c1c4c', '#443470', '#8c4c80', '#d8707c', '#ffb080'], cloud: ['#4c3868', '#844c78', '#d87480', '#ffc098'], far: ['#3c3468', '#5c4478', '#8c5c80', '#d08488'], haze: '#b86c84', ground: ['#0c1a30', '#1c3440', '#445848', '#b08c5c'], tree: ['#060c20', '#0c1e34', '#1c3440', '#4c4c50', '#d8885c'], needle: ['#060c20', '#122438', '#284044', '#5c5850', '#e09860'], water: '#3c3468', glint: '#ffd0b0', sun: ['#fff0c0', '#ff9c78'], beam: '#ffb088', front: '#050a1a', rim: '#c8686c', smoke: ['#2c2444', '#54385c', '#8c5470', '#d88880'], shade: '#141440', gold: '#ffb48c', rock: ['#141a34', '#2c3450', '#5c5468', '#b08080'] });
+  const NIGHT = look({ sky: ['#050c26', '#0c1a40', '#16305c', '#28507c', '#4c7890'], cloud: ['#142448', '#243c64', '#406088', '#84a4b8'], far: ['#14284c', '#1c3860', '#305478', '#6c94a8'], haze: '#305c78', ground: ['#04121e', '#0a2430', '#164040', '#3c7060'], tree: ['#020a16', '#061826', '#0e2c38', '#1c4a4c', '#5c9080'], needle: ['#020a16', '#081e2a', '#12343c', '#245450', '#6ca08c'], water: '#0c2848', glint: '#c8e4f0', sun: ['#f8f8e4', '#88b0c4'], beam: '#a0c8d8', front: '#020814', rim: '#34645c', smoke: ['#141c30', '#28344c', '#4c5468', '#8c8c90'], shade: '#040c28', gold: '#ffe0a0', stars: 1, rock: ['#0a1828', '#1a3040', '#345460', '#6c9494'] });
+  const STORM = look({ sky: ['#1c2440', '#343c5c', '#5c5c7c', '#988c94', '#e0c090'], cloud: ['#20283c', '#3c4460', '#686c88', '#b0a8ac'], far: ['#34485c', '#4c6070', '#6c8080', '#a4a890'], haze: '#8c9090', ground: ['#0c2428', '#1c4438', '#4c7038', '#b0b04c'], tree: ['#04121c', '#0a282e', '#184238', '#3c643a', '#a8a84c'], sun: ['#fff4d0', '#e8c08c'], water: '#2c4860', shade: '#0c1c38', gold: '#ffdc98', rim: '#8c9850' });
+  const MIST = look({ sky: ['#5c98a0', '#80b0ac', '#a8c8b4', '#d0dcbc', '#ecf0cc'], cloud: ['#8cb4b0', '#b0ccbc', '#dce4c8', '#fcfce4'], far: ['#6ca09c', '#88b4a4', '#acccb0', '#d8e4c4'], haze: '#bcd8bc', ground: ['#12342e', '#34583a', '#7c8c40', '#dccc64'], water: '#3c7c80', glint: '#f8fff0', sun: ['#ffffff', '#fff8d0'], beam: '#f8ffd8', rim: '#8cac5c', shade: '#0c3c40', gold: '#fff0b8' });
+  const AUT = look({ sky: ['#3c80a4', '#6ca8b4', '#a8c8b4', '#ecdca8', '#ffe8a4'], leaf: ['#7a2c2c', '#c2542a', '#ec8a2c', '#fcbc3c', '#ffec8c'], ground: ['#2c2428', '#6c4428', '#b87c30', '#f4c850'], far: ['#5c7c8c', '#8c9488', '#d0a878', '#f4d494'], haze: '#dcc894', rim: '#d89838', gold: '#ffd880', tree: ['#081a20', '#10302f', '#24503a', '#58783c', '#d8bc4c'] });
+
+  // the far half of every picture: sky, clouds, ranges, rows of forest
+  function back(look, o) {
+    const l = o.light || [-.66, -.75]; A.begin(look, l[0], l[1]); A.sky(o.h, o.sun, o.halo, o.hk);
+    if (o.sun && o.sun[2]) (o.moon ? A.moon : (x, y, r) => disc(x, y, r, look.sun[0]))(o.sun[0], o.sun[1], o.sun[2]);
+    (o.streaks || []).forEach(s => A.streaks(s[0], s[1], s[2], look.cloud.slice(1), s[3])); (o.clouds || []).forEach(c => A.cloud(...c));
+    (o.mts || []).forEach(m => A.range(o.h + (m[5] || 0), m[0], A.mixAll(look.far, look.tree[1], m[3] || 0), m[1], m[2], m[4] || 0));
+    if (o.mid) o.mid(); (o.rows || []).forEach(r => A.stand(r[0], r[1], r[2], r[3], r[4], r[5]));
+  }
+
+  // ---------- machines ----------
+  const YEL = ['#7a3c1c', '#c07818', '#f0ac20', '#ffd040', '#fff09c'], RED = ['#4a1220', '#8a1c24', '#d03a28', '#f87048'], WHI = ['#4c6474', '#8ca4a8', '#ccd8d0', '#f4f4e4', '#ffffff'], DRK = ['#0c1218', '#1e2a30', '#3a484c', '#6a7a78'], STL = ['#2a3c48', '#5c7078', '#9cb0b0', '#e0e8dc'], GLS = ['#12304a', '#2a6484', '#7cc0d0', '#e8fff4'];
+  const prop = (x, y, r) => { for (let j = -r; j <= r; j++) { const w = Math.abs(j) < r * .8 ? 1 : 0; for (let i = 0; i <= w; i++) set(x + i, y + j, '#e8ecd8', .35 + .3 * bay(j, i)); } set(x, y, '#3a2a28'); };
+  // the CL-415: boat hull, high wing with two engines, floats, yellow and red. x, y = middle of the hull; seen a little from above
+  function scooper(x, y, d = 1, o = {}) {
+    const X = a => x + a * d, B = o.bank == null ? 11 : o.bank, wing = (pts, up) => poly(pts.map(p => [X(p[0]), y + p[1]]), (a, b, u, v) => { const q = up ? 1 - v : v; return q > .78 ? RED[up ? 1 : 2] : (d > 0 ? u : 1 - u) > .82 ? YEL[4] : YEL[up ? 1 : bay(a, b) < .25 + v * .5 ? 2 : 3]; });
+    wing([[1, -5], [10, -5], [19, -6 - B], [14, -6 - B]], 1); limb(X(5), y - 9, 1.6, X(15), y - 9, 1.3, YEL); prop(X(17), y - 9, 4);
+    poly([[X(-25), y - 1], [X(-17), y - 2], [X(-20), y - 14], [X(-26), y - 14]], (a, b, u, v) => v < .22 ? RED[2] : v > .5 && v < .62 ? RED[1] : YEL[(d > 0 ? u : 1 - u) > .6 ? 3 : 2]);
+    limb(X(-31), y - 8, .7, X(-18), y - 8, .9, YEL); 
+    hull(x, y, [[-27, -1, 0], [-20, -2, 2], [-9, -4, 4], [2, -5, 6], [14, -5, 6], [19, -3, 6], [24, -1, 5], [27, 2, 3]], YEL, (a, v) => a > 13 && a < 20 && v < .45 && v > .08 ? [A.c3(GLS[a % 3 === 0 ? 1 : v < .25 ? 3 : 2])][0] : v > .5 && v < .66 ? RED.slice(1) : a > -12 && a < 10 && a % 4 === 0 && v > .28 && v < .44 ? A.c3('#2a3c50') : null, d);
+    line(X(-16), y + 4, X(4), y + 7, '#5a2a1c'); 
+    poly([[-3, -3], [9, -3], [-9, B * 1.25 - 2], [-17, B * 1.25 - 2]].map(p => [X(p[0]), y + p[1]]), YEL[0]); wing([[-3, -5], [10, -5], [-9, -5 + B * 1.35], [-18, -5 + B * 1.35]]); line(X(10), y - 5, X(-9), y - 5 + B * 1.35, YEL[4]);
+    limb(X(-3), y, 2, X(9), y, 1.6, YEL, .08); limb(X(-1), y + 2, .8, X(6), y + 2, .6, DRK); prop(X(11), y, 5); limb(X(-15), y - 2 + B * 1.35, 1.2, X(-7), y - 2 + B * 1.35, .9, YEL, -.1);
+  }
+  // a land-based air tanker: white and red, low wing with four engines, tank doors under the belly
+  function tanker(x, y, d = 1) {
+    const X = a => x + a * d; poly([[2, -3], [11, -3], [19, -13], [15, -13]].map(p => [X(p[0]), y + p[1]]), (a, b) => WHI[bay(a, b) < .5 ? 1 : 2]); for (const [a, b] of [[11, -6], [15, -10]]) { limb(X(a - 3), y + b, 1.1, X(a + 4), y + b, 1, WHI); prop(X(a + 6), y + b, 3); }
+    poly([[X(-30), y - 2], [X(-19), y - 3], [X(-25), y - 17], [X(-31), y - 17]], (a, b, u, v) => v > .42 && v < .55 ? WHI[3] : RED[(d > 0 ? u : 1 - u) > .55 ? 3 : 2]); limb(X(-35), y - 4, .7, X(-22), y - 4, 1, WHI);
+    hull(x, y, [[-31, -3, -1], [-22, -4, 2], [-12, -5, 4], [18, -5, 4], [23, -3, 4], [27, -1, 3], [30, 1, 2]], WHI, (a, v) => a > 19 && a < 25 && v > .1 && v < .42 ? A.c3(GLS[v < .28 ? 2 : 1]) : v > .55 && v < .7 ? RED.slice(1) : a > -16 && a < 17 && a % 3 === 0 && v > .3 && v < .42 ? A.c3('#3c5464') : null, d);
+    limb(X(-6), y + 5, 1.4, X(8), y + 5, 1.2, DRK);
+    poly([[-4, 4], [9, 4], [-14, 17], [-21, 17]].map(p => [X(p[0]), y + p[1]]), WHI[0]); poly([[-4, 2], [9, 2], [-14, 15], [-21, 15]].map(p => [X(p[0]), y + p[1]]), (a, b, u, v) => v > .84 ? RED[2] : (d > 0 ? u : 1 - u) + v * .55 > .95 ? WHI[4] : WHI[bay(a, b) < v * .8 ? 2 : 3]); line(X(-4), y + 3, X(-21), y + 15, WHI[1]);
+    for (const [a, b] of [[2, 5], [-7, 10]]) { limb(X(a - 3), y + b, 1.6, X(a + 5), y + b, 1.2, WHI, .05); prop(X(a + 7), y + b, 4); }
+  }
+  function birddog(x, y, d = 1) {   // small twin with a high wing and swept tail
+    const X = a => x + a * d, W1 = ['#5c6c84', '#a0b0b8', '#e4e8dc', '#ffffff'], O = ['#6a2418', '#c04a1c', '#f48430', '#ffc470']; poly([[0, -3], [5, -3], [12, -11], [9, -11]].map(p => [X(p[0]), y + p[1]]), W1[1]); limb(X(5), y - 6, 1, X(10), y - 6, .8, W1); prop(X(12), y - 6, 2);
+    poly([[X(-16), y - 1], [X(-11), y - 2], [X(-15), y - 10], [X(-19), y - 10]], (a, b, u, v) => O[v < .5 ? 2 : 1]); limb(X(-19), y - 2, .5, X(-12), y - 2, .7, W1); hull(x, y, [[-17, -1, 0], [-9, -2, 2], [4, -3, 3], [9, -2, 3], [14, 0, 2], [17, 1, 1]], W1, (a, v) => a > 4 && a < 11 && v < .5 && v > .1 ? A.c3(GLS[a % 3 ? 2 : 1]) : v > .5 && v < .75 ? O.slice(1) : null, d);
+    poly([[-2, -3], [5, -3], [-6, 9], [-11, 9]].map(p => [X(p[0]), y + p[1]]), (a, b, u, v) => v > .8 ? O[2] : W1[(d > 0 ? u : 1 - u) > .65 ? 3 : 2]); limb(X(-3), y + 1, 1.2, X(4), y + 1, .9, W1); prop(X(6), y + 1, 3);
+  }
+  function heli(x, y, d = 1, t = 0) {   // medium red helicopter, x, y = middle of the cabin
+    const X = a => x + a * d; limb(X(-7), y - 2, 2, X(-27), y - 4 - t, .9, RED); poly([[X(-26), y - 4], [X(-22), y - 4], [X(-28), y - 12], [X(-31), y - 12]], (a, b, u, v) => RED[v < .35 ? 3 : 2]); for (let i = -4; i <= 4; i++) set(X(-29) + i * .4, y - 9 + i, '#e8ecd8', .7);
+    hull(x, y, [[-10, -4, 3], [-7, -6, 5], [5, -6, 6], [9, -4, 6], [12, -1, 5], [14, 2, 4]], RED, (a, v) => a > 5 && v < .62 && v > .1 ? A.c3(GLS[a > 10 ? 3 : v < .35 ? 2 : 1]) : a > -4 && a < 4 && v > .2 && v < .5 && a !== 0 ? A.c3(GLS[v < .35 ? 2 : 1]) : v > .62 && v < .72 ? A.c3('#fff4d0') : null, d);
+    limb(X(-6), y - 7, 1.6, X(3), y - 7, 1.4, RED, -.1); rect(X(-1), y - 11, 2, 3, DRK[2]); for (let i = -25; i <= 25; i++) { set(x + i, y - 12 + Math.round(Math.abs(i) / 25 * -.6), i % 7 ? '#d8e0d0' : '#90a09c', Math.abs(i) < 4 ? 1 : .8); if (Math.abs(i) > 8) set(x + i, y - 11, '#ffffff', .22); }
+    limb(X(-9), y + 10, .6, X(11), y + 10, .6, DRK, .2); line(X(-5), y + 6, X(-6), y + 9, DRK[1]); line(X(6), y + 6, X(7), y + 9, DRK[1]); set(X(12), y + 9, DRK[3]);
+  }
+  function bucket(x, y, tip = 0) { const O = ['#7a2c14', '#c85a18', '#f88c28', '#ffc868']; for (let j = 0; j < 9; j++) { const w = 4.6 - j * .16; for (let i = -Math.round(w); i <= w; i++) set(x + i + tip * (4 - j) * .25, y + j, j === 0 ? '#c8f0f0' : O[Math.max(0, Math.min(3, Math.floor((.62 - i / w * .4) * 4)))]); } }
+  // water falling: dense at the top, torn into drops and mist below
+  function fall(x0, y0, x1, y1, w0, w1, cols, seed, k = 1) { const r = rand(seed), n = y1 - y0; for (let y = Math.round(y0); y <= y1; y++) { const t = (y - y0) / n, cx = x0 + (x1 - x0) * Math.pow(t, .75), w = w0 + (w1 - w0) * Math.pow(t, .8); for (let i = -w / 2; i <= w / 2; i++) { const e = 1 - Math.abs(i / (w / 2)), v = noise((cx + i) * .55 - t * 3, y * .13 + seed) * .7 + e * .5 - t * .35 * (2 - k); if (v > bay(Math.round(cx + i), y) * .55 + .12) set(cx + i, y, cols[Math.max(0, Math.min(cols.length - 1, Math.floor((v * .9 + r() * .3 - .1) * cols.length)))], e < .25 ? .6 : .95); } } }
+  const WATER = ['#4c94b0', '#8cc8d0', '#c8ece4', '#ffffff'], RTD = ['#6e1424', '#a82430', '#e04a40', '#ff9474'], FOAM = ['#8cb0c4', '#c4dce0', '#f0f8f0', '#ffffff'];
+  function dozer(x, by, d = 1) {   // x = middle of the tracks, pushes toward d
+    const X = a => x + a * d; limb(X(-13), by - 4, 4, X(11), by - 4, 4, ['#0e0e14', '#24242a', '#44423e', '#7c7460']); for (let a = -15; a < 14; a += 3) { set(X(a), by - 8, '#a89c78'); set(X(a + 1), by, '#5c5448'); } for (const a of [-12, -5, 2, 9]) disc(X(a), by - 3, 1.6, '#5c584c');
+    hull(x, by, [[-16, -15, -9], [-8, -15, -8], [3, -16, -8], [14, -14, -8], [16, -12, -9]], YEL, (a, v) => a > 5 && a < 13 && a % 2 && v > .3 && v < .7 ? A.c3('#7a4418') : null, d);
+    rect(Math.min(X(-11), X(2)), by - 27, 14, 2, YEL[3]); rect(Math.min(X(-11), X(2)), by - 25, 14, 1, YEL[0]); for (const a of [-11, -4, 2]) rect(X(a), by - 25, 1, 10, YEL[1]); for (let j = -24; j < -15; j++) for (let a = -10; a < 2; a++) if (a !== -4) set(X(a), by + j, GLS[(a + j + 60) % 9 < 2 ? 3 : j < -20 ? 2 : 1]); ball(X(-2), by - 20, 2, CL.white); limb(X(-3), by - 17, 1.6, X(-2), by - 16, 1.6, CL.yellow);
+    rect(X(7), by - 22, 2, 7, DRK[2]); set(X(7), by - 23, DRK[3]); limb(X(4), by - 5, 1, X(18), by - 4, 1, YEL, -.15); poly([[X(18), by - 14], [X(21), by - 13], [X(20), by - 5], [X(23), by + 1], [X(19), by + 1], [X(17), by - 6]], (a, b, u, v) => v < .15 ? YEL[4] : v > .85 ? '#d8d8c8' : YEL[(d > 0 ? u : 1 - u) > .55 ? 1 : 2]);
+  }
+  function engine(x, by, d = 1, wc = '#ffe090') {   // fire engine, x = middle
+    const X = a => x + a * d, r = (a, y, w, h, c) => rect(d > 0 ? X(a) : X(a + w - 1), by + y, w, h, c); r(-20, -16, 27, 12, RED[2]); r(-20, -17, 27, 1, RED[3]); r(-20, -6, 27, 2, RED[1]); r(8, -18, 13, 14, RED[2]); r(8, -19, 11, 1, RED[3]); r(20, -9, 2, 5, STL[2]); r(11, -16, 4, 6, GLS[1]); r(17, -16, 4, 6, GLS[2]); r(11, -16, 3, 2, GLS[3]); r(17, -16, 2, 3, GLS[3]); r(8, -8, 13, 1, '#fff4d8'); r(-20, -8, 27, 1, '#fff4d8');
+    for (const a of [-18, -11, -4]) { r(a, -15, 6, 6, STL[1]); for (let j = 0; j < 6; j += 2) r(a, -15 + j, 6, 1, STL[2]); } r(-19, -20, 24, 1, STL[3]); r(-19, -18, 24, 1, STL[1]); for (let a = -18; a < 5; a += 3) r(a, -19, 1, 1, STL[2]); r(10, -21, 5, 2, '#5cc0ff'); r(11, -21, 2, 1, '#ffffff'); r(21, -6, 1, 2, wc); r(-20, -4, 42, 1, DRK[1]);
+    for (const a of [-13, 14]) { disc(X(a), by - 3, 3.7, DRK[0]); disc(X(a), by - 3, 2, STL[1]); set(X(a) - 1, by - 4, STL[3]); }
+  }
+  function car(x, by, c, d = 1, s = 1) { const X = a => x + a * d, p = CL[c]; hull(x, by, [[-10, -5, -2], [-8, -6, -2], [8, -6, -2], [11, -4, -2]], p, null, d); hull(x, by, [[-7, -9, -6], [-5, -11, -6], [3, -11, -6], [6, -7, -6]], p, (a, v) => v > .2 && v < .85 && a !== -1 && a > -6 ? A.c3(GLS[a < 1 ? 1 : 2]) : null, d); for (const a of [-6, 6]) { disc(X(a), by - 1, 2, DRK[0]); set(X(a), by - 1, STL[2]); } set(X(11), by - 4, '#fff4b0'); set(X(11), by - 3, '#fff4b0'); set(X(-10), by - 4, '#ff5030'); set(X(-10), by - 3, '#ff5030'); if (s > 1) { rect(Math.min(X(-7), X(3)), by - 14, 11, 3, '#8c5a34'); rect(Math.min(X(-7), X(3)), by - 14, 11, 1, '#c89054'); rect(Math.min(X(-3), X(0)), by - 14, 4, 3, '#4480a0'); } }
+
+  // ---------- buildings ----------
+  // a house in three-quarter view: long lit front, gable end in the shade. x = left corner, w = width of the front
+  function house(x, by, w, o = {}) {
+    const h = o.h || Math.round(w * .42), sd = o.side || Math.round(w * .42), rh = o.rh || Math.round(w * .42), wall = (o.wall || ['#4c2420', '#8c4c2c', '#c47c40', '#f0b468']).map(A.c3), roof = (o.roof || ['#3c2030', '#6c3034', '#a04c3c', '#d88458']).map(A.c3), ov = Math.max(2, Math.round(w * .07)), n = o.plain ? 99 : 3;
+    for (let j = 0; j < h; j++) { for (let i = 0; i < w; i++) { const lg = j % n, v = .66 - i / w * .16 + (noise(i * .3 + j * 7, j) - .5) * .3 - (j < 3 ? .3 : 0); set(x + i, by - h + j, lg === n - 1 ? wall[1] : A.tone(wall, v + (lg === 0 ? .12 : 0), x + i, by - h + j, .6)); } for (let i = 0; i < sd; i++) set(x + w + i, by - h + j, j % n === n - 1 ? wall[0] : mix(wall[1], wall[0], .25 + i / sd * .4)); }
+    const cx = x + w + sd / 2; for (let j = 0; j < rh; j++) { const hw = (sd / 2) * (j / rh); for (let i = -hw; i <= hw; i++) set(cx + i, by - h - rh + j, mix(wall[1], wall[0], j % n === n - 1 ? .8 : .4)); }
+    poly([[x - ov, by - h + 1], [x + w + 1, by - h + 1], [cx + 1, by - h - rh - 1], [x + sd / 2 - ov, by - h - rh - 1]], (a, b, u, v) => { if (v < .07) return roof[3]; const sl = a - (1 - v) * sd * .5; if (o.metal) return roof[Math.abs(Math.round(sl)) % 4 === 0 ? 1 : v < .4 ? 3 : 2]; return A.tone(roof, .74 - v * .22 + (noise(Math.floor(a / 3 + (b & 1) * .5) * 1.7, b * 2.3) - .5) * .5, a, b, .5); });
+    line(x + w + sd + 1, by - h + 1, cx + 1, by - h - rh - 1, roof[1], 2); line(x - ov, by - h + 1, x + w, by - h + 1, roof[0]); line(x - ov, by - h + 2, x + w, by - h + 2, wall[0], 1, .7);
+    if (o.chim !== 0) { const X = x + w * .62; rect(X, by - h - rh - 4, 4, 7, '#8c8078'); rect(X, by - h - rh - 4, 1, 7, '#c8b8a0'); rect(X + 3, by - h - rh - 4, 1, 7, '#4c4850'); rect(X - 1, by - h - rh - 5, 6, 1, '#5c5458'); }
+    const lit = o.lamp == null ? .5 : o.lamp, win = (X, Y, a, b) => { rect(X - 1, Y - 1, a + 2, b + 2, o.trim || '#f0dcb0'); for (let j = 0; j < b; j++) for (let i = 0; i < a; i++) set(X + i, Y + j, mix(GLS[i + j < a * .7 ? 3 : i + j < a * 1.1 ? 2 : 1], j < b * .5 ? '#fff4b0' : '#ffb848', lit)); rect(X + (a >> 1), Y, 1, b, wall[1]); if (b > 5) rect(X, Y + (b >> 1), a, 1, wall[1]); };
+    const wh = Math.max(4, Math.round(h * .42)), wy = by - h + Math.max(4, Math.round(h * .27)); win(Math.round(x + w * .12), wy, Math.round(w * .2), wh); win(Math.round(x + w * .74), wy, Math.round(w * .17), wh); const dw = Math.max(4, Math.round(w * .13)), dx = Math.round(x + w * .47); rect(dx - 1, by - Math.round(h * .76), dw + 2, Math.round(h * .76), wall[0]); rect(dx, by - Math.round(h * .72), dw, Math.round(h * .72), o.door || '#3c6c74'); rect(dx, by - Math.round(h * .72), 1, Math.round(h * .72), mix(o.door || '#3c6c74', '#ffffff', .3)); set(dx + dw - 1, by - h * .35, '#ffe080');
+    if (sd > 10) { rect(x + w + sd * .32, wy, Math.round(sd * .28), wh - 1, mix(GLS[0], '#ffb848', lit * .9)); }
+    for (let i = -2; i < w + sd + 3; i++) { set(x + i, by, A.F(), .5); if (i > 2) set(x + i + 2, by + 1, A.F(), .3); }
+  }
+  function tower(x, by, h, o = {}) {   // lookout: braced timber legs, a glazed cab with a walkway, a hipped roof. x = middle
+    const c = ['#3c2424', '#7c4c30', '#b87c44', '#f0bc70'], w0 = o.w || 9, w1 = w0 * .62, top = by - h + 15, n = Math.max(2, Math.round((h - 15) / 11)); const at = (s, y) => x + s * (w1 + (w0 - w1) * (y - top) / (by - top));
+    for (let i = 0; i < n; i++) { const a = top + (by - top) * i / n, b = top + (by - top) * (i + 1) / n; line(at(-1, a), a, at(1, b), b, c[1]); line(at(1, a), a, at(-1, b), b, c[1]); line(at(-1, b), b, at(1, b), b, c[2]); }
+    line(at(-.35, top), top, at(-.25, by), by, c[0]); line(at(.35, top), top, at(.25, by), by, c[0]); for (let y = top; y < by; y += 2) set(x + 1, y, '#d8a868');
+    line(at(-1, top), top, at(-1, by), by, c[3], h > 40 ? 2 : 1); line(at(1, top), top, at(1, by), by, c[1], h > 40 ? 2 : 1);
+    const cw = Math.round(w0 * .95); rect(x - cw - 2, top - 1, cw * 2 + 5, 2, c[2]); rect(x - cw - 2, top + 1, cw * 2 + 5, 1, c[0]); for (let y = 0; y < 9; y++) for (let i = -cw; i <= cw; i++) set(x + i, top - 10 + y, y > 5 ? (i < cw * .3 ? c[2] : c[1]) : i % 4 === 0 ? c[1] : mix(GLS[(i + y + 40) % 7 < 2 ? 3 : i < 0 ? 2 : 1], '#ffd878', o.lamp || .15));
+    for (let i = -cw - 2; i <= cw + 2; i += 2) set(x + i, top - 3, c[3]); line(x - cw - 2, top - 4, x + cw + 2, top - 4, c[3]); 
+    if (o.man !== 0) { ball(x + 3, top - 8, 1.3, A.SK[0]); rect(x + 2, top - 6, 3, 2, '#f4c030'); set(x + 2, top - 9, '#c84030'); set(x + 3, top - 10, '#e85838'); set(x + 4, top - 9, '#c84030'); }
+    for (let j = 0; j < 5; j++) for (let i = -cw - 3 + j * 1.9; i <= cw + 3 - j * 1.9; i++) set(x + i, top - 11 - j, RED[j === 4 ? 3 : i < 0 ? 2 : 1]); rect(x, top - 20, 1, 5, DRK[3]); if (o.lamp) set(x, top - 21, '#ff5040');
+  }
+  function tent(x, by, w, h, p = CL.orange, lit = 0) { poly([[x, by], [x + w * .38, by - h], [x + w * .74, by]], (a, b, u, v) => mix(p[u + (1 - v) * .3 < .55 ? 3 : 2], '#ffe8a0', lit * (.3 + v * .5))); poly([[x + w * .38, by - h], [x + w * .8, by - h * .96], [x + w, by], [x + w * .74, by]], (a, b, u, v) => mix(p[v < .15 ? 2 : 1], '#ffc060', lit * .3)); poly([[x + w * .24, by], [x + w * .38, by - h * .72], [x + w * .5, by]], lit ? '#ffe890' : p[0]); line(x + w * .38, by - h, x - 4, by + 1, '#d8c8a0', 1, .6); line(x + w * .8, by - h, x + w + 5, by + 1, '#d8c8a0', 1, .5); }
+
+  // ---------- tools in hand ----------
+  const shovel = f => (h, u, d) => { const q = handle(h[1], h[0], 3 * u, f * u); limb(q[0], q[1], 1 * u, q[0] + 1.2 * u * d, q[1] + 1.8 * u, .8 * u, STL, .1); };
+  const pulaski = f => (h, u, d) => { const q = handle(h[1], h[0], 2.5 * u, f * u), l = Math.hypot(q[0] - h[1][0], q[1] - h[1][1]) || 1, a = -(q[1] - h[1][1]) / l, b = (q[0] - h[1][0]) / l, w = Math.max(1, Math.round(u * .9)); line(q[0] - a * 2.6 * u, q[1] - b * 2.6 * u, q[0] + a * 2.8 * u, q[1] + b * 2.8 * u, STL[2], w + 1); set(q[0] - a * 2.8 * u, q[1] - b * 2.8 * u, STL[3]); set(q[0] + a * 3 * u, q[1] + b * 3 * u, '#ffffff'); };
+  const rake = f => (h, u, d) => { const q = handle(h[1], h[0], 5 * u, f * u); for (let i = -2; i <= 2; i++) line(q[0], q[1], q[0] + i * u, q[1] + 1.6 * u, '#d8a850'); line(q[0] - 2 * u, q[1] + 1.8 * u, q[0] + 2 * u, q[1] + 1.8 * u, '#f0c868'); };
+  const torch = (h, u, d) => { const [a, b] = h[0], X = a + 1 * u * d; limb(X, b + 1.4 * u, 1.5 * u, X, b + 4 * u, 1.5 * u, CL.red); line(X, b, X + 3 * u * d, b - .5 * u, STL[2]); line(X + 3 * u * d, b - .5 * u, X + 5 * u * d, b + 1.6 * u, STL[2]); const t = [X + 5.4 * u * d, b + 2 * u]; ball(t[0], t[1], 1.3 * u, ['#ff7a1a', '#ffb82e', '#ffe05a', '#fff8cc']); for (let i = 0; i < 5; i++) set(t[0] + i * .3 * d, t[1] + 2 * u + i * 1.7 * u, i % 2 ? '#ffd23f' : '#ff7a1a'); };
+  const path = (y0, y1, c0, c1, w0, w1, pal, seed = 3, bend = 0) => { for (let y = y0; y < y1; y++) { const t = (y - y0) / (y1 - y0), c = c0 + (c1 - c0) * t + Math.sin(t * 5) * bend, w = w0 + (w1 - w0) * Math.pow(t, 1.3); for (let i = -w; i <= w; i++) { const e = Math.abs(i / w); if (e > .86 && noise((c + i) * .4, y * .5 + seed) > .55) continue; set(c + i, y, A.tone(pal, .62 - e * .18 - i / w * .12 + (noise((c + i) * .25, y * .5 + seed) - .5) * .8, Math.round(c + i), y, .7)); } } };
+  const SOIL = ['#4a2c28', '#7c4c34', '#b07c48', '#e4b870'], DUST = ['#5c4438', '#98704c', '#d0a468', '#f8dc98'], ASH = ['#14121a', '#2a262c', '#4a4444', '#7c7068'];
+
+  // ---------- the pictures ----------
+  const S = {};
+  S.patrol = () => {   // two rangers on a forest trail find a lightning-struck snag that has just begun to smoke
+    back(GOLD, { h: 42, sun: [22, 12, 4], clouds: [[52, 34, 80, 26, 4], [-14, 30, 40, 12, 9]], mts: [[20, 3, .03, 0, .1], [10, 8, .05, .3]], rows: [[42, 6, 11, .55, 3], [47, 10, 19, .28, 5]] });
+    A.ground(x => 47 - Math.sin(x * .03) * 2, { seed: 4, grass: 130 }); path(48, 80, 78, 40, 1.5, 15, DUST, 3, 3);
+    A.smoke(98, 40, 116, -4, 1.5, 8, 7, { n: 34, warm: .5, glow: '#ff9a40' }); A.snag(96, 56, 32, 5, .3); glow(98, 52, 12, 10, '#ff8a2a', .8); A.fire(92, 101, 57, 6, 3);
+    A.pine(14, 66, 66, 3); A.aspen(116, 66, 48, A.mixAll(GOLD.leaf, '#ffd050', .2), 5);
+    fig(38, 73, 27, { pose: 'walk', shirt: 'ranger', pants: 'brown', hat: 'khaki', brim: 1, pack: 'red', vest: 'orange', skin: 1, tool: shovel(5) }); fig(62, 69, 25, { shirt: 'orange', pants: 'brown', pack: 'blue', hat: 'khaki', brim: 1, hands: [[8, -16.6], [-2.8, -10.6]] });
+    A.beams([[-6, 9], [18, 5], [34, 12]], GOLD.beam, .3); A.nearGrass(7, 5, 16); A.bough(0, -3, 40, 1, 3, 9); A.finish();
+  };
+  S.crew = () => {   // ground crew cutting a fireguard down to mineral soil, the fire just beyond it
+    back(SMOKE, { h: 40, light: [.6, -.7], sun: [30, 14, 4], mts: [[14, 5, .03]], rows: [[40, 6, 12, .5, 3]] });
+    A.smoke(100, 40, 70, -8, 8, 20, 4, { n: 60, warm: .9 }); A.stand(48, 14, 26, .12, 8, { x0: 58 }); A.fire(70, 130, 50, 30, 4); A.flameLight(104, 40, 60, 40, .7); [76, 92, 112].forEach((x, i) => A.spruce(x, 52, 24 + i * 3, ['#0a0a10', '#140e14', '#2a1618', '#7a2c1a', '#ff8a2a'], i, { flat: 1 }));
+    A.ground(x => 50 + Math.sin(x * .05), { seed: 7, grass: 60, lift: -.05 }); path(50, 80, 124, 74, 3, 24, SOIL, 5, 2); glow(118, 54, 50, 18, '#ff8a2a', .5);
+    fig(28, 73, 30, { pose: 'swing', hat: 'red', pack: 'blue', tool: pulaski(6, 1), dir: 1 }); fig(66, 72, 29, { pose: 'dig', hat: 'white', pack: 'orange', skin: 1, tool: shovel(6) }); fig(100, 62, 19, { pose: 'dig', hat: 'yellow', pack: 'blue', tool: shovel(6), dir: -1 });
+    for (const [a, b] of [[78, 66], [81, 63], [83, 67], [80, 60], [76, 62]]) set(a, b, SOIL[2]); A.embers(40, 40, 128, 4, 50, 3); A.nearGrass(6, 9, 14); A.trunk(1, 9, 3); A.finish();
+  };
+  S.bomber = () => {   // a CL-415 empties its tanks on the edge of a lakeside fire
+    back(SMOKE, { h: 46, sun: [16, 16, 5], halo: 60, clouds: [[-20, 34, 60, 16, 3]], mts: [[18, 9, .026], [9, 2, .05, .3]], rows: [[46, 6, 11, .5, 6]] });
+    A.smoke(112, 46, 92, -10, 9, 20, 8, { n: 70, warm: .9 }); A.stand(53, 13, 22, .15, 3, { x0: 52 }); A.fire(74, 130, 54, 25, 9); A.flameLight(104, 46, 50, 34, .6); [80, 98, 116].forEach((x, i) => A.spruce(x, 56, 19 + i * 2, ['#0a0a10', '#140e14', '#2a1618', '#7a2c1a', '#ff8a2a'], i, { flat: 1 }));
+    A.ground(x => 54 + (x < 60 ? (60 - x) * .02 : 0), { seed: 3, y1: 60, grass: 20 }); A.water(58, 80, { sun: 96, glints: 90 });
+    fall(56, 24, 84, 56, 6, 34, WATER, 3, 1.25); A.mist(48, 60, '#f4e8d8', .5, 5); scooper(54, 18, 1);
+    A.rock(-6, 80, 30, 13, 3); A.rock(18, 81, 16, 7, 8); A.nearSpruce(6, 78, 46, 3); A.nearSpruce(18, 80, 30, 7); A.nearGrass(4, 3, 10); A.embers(30, 70, 128, 6, 50, 5); A.finish();
+  };
+  S.retard = () => {   // red long-term retardant from a land-based tanker, laid on green forest ahead of the fire
+    back(DAY, { h: 46, sun: [119, 9, 4], light: [.66, -.75], clouds: [[-16, 38, 74, 28, 5], [78, 36, 60, 14, 9]], mts: [[24, 3, .025, 0, .2], [12, 8, .04, .3]], rows: [[46, 5, 9, .55, 3], [52, 9, 15, .3, 5]] });
+    A.ground(56, { seed: 9, grass: 0 }); A.stand(60, 13, 22, .1, 14); fall(84, 24, 38, 66, 7, 60, RTD, 6, 1.5); tanker(84, 19, 1);
+    A.stand(82, 20, 34, 0, 21, { gap: .36 }); A.stand(90, 16, 26, 0, 25, { gap: .4 }); { const r = rand(4); for (let i = 0; i < 800; i++) { const x = r() * 84 - 6, y = 48 + r() * 32, c = A.get(x, y); if (c[1] > 60 + r() * 60 && r() > Math.abs(x - 34) / 60) set(x, y, RTD[1 + Math.floor(r() * 2.9)]); } }
+    A.nearSpruce(122, 84, 52, 4); A.nearSpruce(108, 84, 34, 9); A.beams([[92, 8], [112, 10]], DAY.beam, .22, -.6); A.finish();
+  };
+  S.brk = () => {   // a bulldozer opens a break down to mineral soil through dense spruce
+    back(DAY, { h: 34, sun: [20, 8, 4], clouds: [[36, 26, 60, 22, 6]], mts: [[16, 6, .03, 0, .15]], rows: [[34, 5, 9, .5, 3]] });
+    A.ground(34, { seed: 5, grass: 0, lift: -.4 }); for (let x = 40; x < 90; x++) for (let y = 30; y < 38; y++) set(x, y, mix('#0a2f35', '#14503f', noise(x * .3, y * .3))); path(34, 80, 62, 66, 3, 44, DUST, 3);
+    [[40, 12, .3], [47, 19, .15], [56, 28, 0], [68, 40, 0]].forEach(([y, h, q], k) => { const e = (y - 34) / 46, hw = 3 + 41 * Math.pow(e, 1.3); A.stand(y, h * .8, h * 1.2, q, 10 + k, { x1: 60 - hw - h * .1, gap: .38, fill: 3 }); A.stand(y, h * .8, h * 1.2, q, 20 + k, { x0: 66 + hw + h * .16, gap: .38, fill: 3 }); });
+    A.beams([[-10, 12], [16, 7], [34, 14]], DAY.beam, .34); A.log(20, 73, 34, 68, 2.4); A.log(16, 77, 36, 76, 2.6); dozer(64, 68, 1); { const r = rand(8); for (let i = 0; i < 60; i++) { const a = r(); set(86 + a * 9 + r() * 3, 69 - Math.sin(a * 3) * 6 * r(), SOIL[Math.floor(r() * 4)]); } } A.log(92, 71, 106, 64, 1.8); 
+    A.mist(54, 74, '#ffe8b0', .28, 8); A.nearGrass(4, 6, 16); A.finish();
+  };
+  S.rx = () => {   // a planned burn: a line of low flame drawn with a drip torch under old jack pine, no fire in the crowns
+    back(MIST, { h: 46, sun: [40, 14, 5], clouds: [[70, 34, 60, 18, 4]], rows: [[44, 12, 20, .72, 3], [48, 18, 30, .5, 5]] });
+    A.ground(48, { seed: 3, grass: 120 }); for (const [x, y, h] of [[24, 54, 52], [52, 52, 46], [76, 55, 54], [100, 53, 50]]) A.pine(x, y, h, x);
+    for (let y = 50; y < 80; y++) for (let x = 0; x < 128; x++) { const e = 40 + (y - 50) * 1.15 + Math.sin(y * .5) * 3 + noise(x * .2, y * .3) * 5; if (x < e) set(x, y, A.tone(ASH, .35 + noise(x * .3, y * .4) * .5 - (y - 50) * .006, x, y)); }
+    A.smoke(30, 56, 66, 4, 5, 16, 5, { n: 30, cols: ['#8c9c9c', '#b4bcb0', '#dcdcc4', '#fffae0'], a: .55 }); A.fire(34, 80, x => 47 + (x - 34) * .78, x => 5 + (x - 34) * .2, 5, { even: 1 }); A.flameLight(58, 64, 46, 20, .45); 
+    A.pine(8, 76, 84, 5); fig(98, 74, 31, { dir: -1, pose: 'walk', hat: 'orange', pack: 'red', tool: torch, hands: [[4.4, -11.4], [-3, -11]] });
+    A.beams([[4, 8], [26, 12], [52, 7], [70, 12]], '#fff8d0', .34); A.nearGrass(5, 8, 12); A.finish();
+  };
+  S.burnout = () => {   // burning out from a road at night fall: the lit strip runs toward the big fire and starves it
+    back(BLAZE, { h: 38, light: [.5, -.8], mts: [[16, 4, .03]], mid: () => { A.smoke(84, 40, 44, -14, 14, 26, 3, { n: 80, warm: 1 }); A.stand(39, 7, 13, .2, 4); A.fire(30, 132, 39, 24, 7); glow(86, 34, 70, 40, '#ff7a24', .6); }, rows: [[43, 7, 12, 0, 9]] });
+    A.ground(43, { seed: 5, grass: 40 }); path(44, 80, 34, 34, 2, 40, ['#141420', '#2a2830', '#4c3c3c', '#8c5a3c'], 3); for (let y = 48; y < 80; y += 7) rect(33, y, 1 + (y - 44) * .06, 2 + (y - 44) * .07, '#d8a040');
+    A.fire(40, 74, x => 46 + (x - 40) * 1.05, x => 5 + (x - 40) * .42, 5, { even: 1 }); glow(82, 62, 60, 30, '#ff8a2a', .6);
+    fig(34, 73, 32, { pose: 'walk', hat: 'yellow', pack: 'red', tool: torch, hands: [[5.6, -12.6], [-3, -11]], skin: 1 }); fig(12, 60, 20, { hat: 'red', dir: 1, tool: shovel(6), hands: [[4, -12], [3, -15]] });
+    A.embers(70, 0, 128, 0, 60, 8); A.nearSpruce(122, 86, 60, 3); A.nearSpruce(108, 86, 36, 6); A.nearGrass(5, 4, 10); A.finish();
+  };
+  S.aspen = () => {   // planting aspen on a burn: green leaves between black trunks
+    back(DAWN, { h: 44, sun: [30, 24, 5], clouds: [[60, 28, 70, 20, 6]], streaks: [[6, 6, 24, 4]], mts: [[20, 5, .026], [10, 8, .045, .15]], rows: [[44, 4, 8, .6, 3]] });
+    A.ground(x => 46 + Math.sin(x * .04) * 2, { seed: 6, pal: ['#241c28', '#4c3834', '#7c6440', '#c4b058'], grass: 60 }); for (const [x, y, h, s] of [[58, 50, 18, 3], [74, 48, 14, 5], [92, 52, 26, 7], [106, 49, 18, 9], [40, 49, 15, 2]]) A.snag(x, y, h, s); A.flowers(50, 74, 60, 3, ['#e0508c', '#f080ac', '#c03c80']);
+    A.snag(116, 68, 60, 4); A.snag(8, 72, 66, 11);
+    const sap = (x, y, h) => { line(x, y, x, y - h, '#d8d4bc'); A.crown(x + .5, y - h * .55, h * .27, h * .2, DAY.leaf, x, 5, .5); A.crown(x + .5, y - h * .92, h * .24, h * .32, DAY.leaf, x + 3, 7, .45); rect(x - 2, y, 5, 1, '#2c1c1c'); }; sap(26, 64, 13); sap(44, 58, 9); sap(94, 60, 10); sap(100, 74, 17); sap(28, 78, 15);
+    fig(66, 73, 32, { pose: 'kneel', shirt: 'blue', pants: 'brown', hat: 0, hair: 'orange', long: 1, pack: 'khaki', hands: [[6.6, -5.4], [4.6, -3.4]], gloves: 1, nod: .5 }); sap(77, 74, 14); rect(73, 74, 9, 2, '#2c1c1c'); line(54, 74, 48, 58, A.WOOD[1]); limb(54, 74, 1.4, 55, 77, 1, STL);
+    A.beams([[4, 10], [24, 6], [40, 14]], DAWN.beam, .28); A.nearGrass(4, 7, 10); A.finish();
+  };
+  S.peat = () => {   // a wooden dam blocks the old ditch: water stands behind it and spreads over the bog
+    back(MIST, { h: 32, sun: [92, 12, 5], light: [.6, -.75], clouds: [[-10, 26, 60, 18, 5]], rows: [[30, 4, 8, .75, 3], [33, 6, 12, .5, 8]] });
+    A.ground(33, { seed: 8, pal: ['#1c342c', '#4c5834', '#948c3c', '#e8c858'], grass: 160 });
+    const pool = (cx, cy, rx, ry) => (x, y) => { const a = (x - cx) / rx, b = (y - cy) / ry; return a * a + b * b + (noise(x * .13, y * .3) - .5) * .7 < 1; }, ps = [pool(64, 48, 46, 9), pool(20, 41, 22, 3), pool(106, 39, 26, 3), pool(60, 38, 18, 3)], in1 = (x, y) => y < 57 && ps.some(p => p(x, y)); for (let y = 35; y < 58; y++) for (let x = 0; x < 128; x++) if (!in1(x, y) && in1(x, y - 1)) set(x, y, '#1c2c28'); A.water(34, 57, { bank: in1, sun: 90, squash: .95, k: .1 });
+    for (const [x, y, h] of [[10, 44, 17], [30, 40, 11], [112, 46, 22], [96, 38, 10], [122, 41, 13]]) A.spruce(x, y, h, MIST.tree, x);
+    for (let y = 58; y < 80; y++) { const w = 9 + (y - 58) * .55; for (let i = -w - 2; i <= w + 2; i++) { const e = Math.abs(i) / w; set(64 + i, y, e > .8 ? A.tone(['#1c1014', '#3c2420', '#6c4430'], .4 - i / w * .3 + noise(i, y * .5) * .4, 64 + i, y) : A.tone(['#140c14', '#241820', '#34302c'], noise(i * .3, y * .7), 64 + i, y)); } } rect(60, 60, 8, 1, '#7cb0b0'); rect(59, 66, 9, 1, '#5c8c90'); rect(61, 73, 7, 1, '#5c8c90');
+    for (let i = 0; i < 40; i++) { const x = 44 + i, t = i % 5; for (let j = 0; j < 11; j++) set(x, 51 + j + (noise(Math.floor(i / 5), 3) * 3 | 0), t === 4 ? '#3c2424' : ['#f0c078', '#c88c50', '#a87040', '#8c5834'][Math.min(3, Math.floor(noise(i, j * .3) * 3) + (j > 8 ? 1 : 0))]); } rect(42, 55, 44, 2, '#7c4c30'); rect(42, 55, 44, 1, '#e8b468'); for (let i = 0; i < 3; i++) line(63 + i * 2, 53, 63 + i * 2, 64, i === 1 ? '#ffffff' : '#a8d8d8');
+    { const r = rand(4); for (let i = 0; i < 26; i++) { const x = r() < .5 ? r() * 42 : 88 + r() * 40, y = 58 + r() * 18; line(x, y, x, y - 4, '#a8a050'); ball(x, y - 5, 1.2, ['#c8d0c0', '#f0f0dc', '#ffffff', '#ffffff']); } }
+    fig(104, 71, 27, { dir: -1, shirt: 'teal', pants: 'khaki', hat: 'orange', brim: 1, hands: [[5.6, -10], [4, -14]], tool: shovel(7), skin: 2 });
+    A.mist(30, 44, '#f4fce4', .7, 6); A.nearGrass(5, 12, 12); A.finish();
+  };
+  S.edu = () => {   // a ranger explains the fire danger dial to three children
+    back(DAY, { h: 44, sun: [16, 10, 4], clouds: [[40, 34, 84, 30, 7]], mts: [[16, 3, .03, 0, .15]], rows: [[44, 8, 14, .5, 3], [50, 12, 22, .2, 6]] });
+    A.ground(x => 51 + Math.sin(x * .05), { seed: 2, grass: 140, lift: .08 }); A.flowers(54, 78, 50, 6, ['#fff4c0', '#f49cc8', '#ffd040']); A.aspen(6, 70, 66, DAY.leaf, 3);
+    for (const x of [26, 58]) { rect(x, 26, 3, 44, '#7c4c30'); rect(x, 26, 1, 44, '#d89858'); } rect(21, 22, 44, 30, '#5c3428'); rect(22, 23, 42, 28, '#f4e4bc'); rect(22, 23, 42, 1, '#fffbe8'); poly([[17, 22], [69, 22], [64, 17], [22, 17]], (a, b, u, v) => RED[v < .35 ? 3 : 2]);
+    for (let y = 27; y < 49; y++) for (let x = 24; x < 63; x++) { const a = x + .5 - 43, b = y + .5 - 48, d = Math.hypot(a, b); if (d < 19 && d > 7 && b < 0) { const q = Math.floor((Math.PI - Math.atan2(-b, a)) / Math.PI * 4.99); set(x, y, d > 18 ? '#5c3428' : ['#3c9c50', '#4c94c8', '#f8d040', '#f08a28', '#d03828'][q]); } } line(43, 48, 54, 35, '#2c1c1c', 2); disc(43, 47, 2, '#2c1c1c');
+    fig(78, 73, 33, { dir: -1, shirt: 'ranger', pants: 'khaki', hat: 'khaki', brim: 1, hands: [[8.4, -17], [-3, -10.6]], skin: 1 });
+    fig(96, 75, 21, { dir: -1, shirt: 'red', pants: 'jean', hat: 0, hair: 'brown', long: 1, back: 0, pack: 'teal' }); fig(108, 76, 19, { dir: -1, shirt: 'yellow', pants: 'jean', hat: 'blue', skin: 3, hands: [[4, -19], [-2.8, -10]] }); fig(120, 75, 22, { dir: -1, shirt: 'pink', pants: 'teal', hat: 0, hair: 'orange', long: 1 });
+    A.beams([[-8, 10], [14, 6]], DAY.beam, .3); A.bough(127, -3, 44, -1, 4, 10); A.nearGrass(4, 14, 8); A.finish();
+  };
+  S.smart = () => {   // a FireSmart home: metal roof, gravel against the walls, mown lawn, aspen instead of spruce, pruned lower branches
+    back(DAY, { h: 42, sun: [18, 12, 4], clouds: [[56, 32, 84, 30, 11]], mts: [[16, 7, .03, 0, .15]], rows: [[42, 7, 12, .5, 3], [47, 10, 17, .25, 8]] });
+    A.ground(48, { seed: 6, lift: .2, grass: 30, dark: .2 }); A.aspen(108, 58, 50, DAY.leaf, 4); A.aspen(118, 66, 60, DAY.leaf, 7); A.aspen(8, 62, 54, DAY.leaf, 2);
+    for (let y = 58; y < 74; y++) for (let x = 16; x < 104; x++) { const a = (x - 60) / 45, b = (y - 66) / 7; if (a * a + b * b + noise(x * .3, y) * .12 < 1) set(x, y, A.tone(['#6c7068', '#a09c84', '#ccc4a0', '#f4e8c0'], .7 + (noise(x * .9, y * 1.7) - .5) * 1.1 - (x - 30) / 260, x, y)); } path(70, 80, 53, 50, 4, 9, ['#8c8470', '#c0b48c', '#ecdcac'], 4);
+    house(26, 66, 44, { metal: 1, roof: ['#1c3450', '#345c80', '#5c94b0', '#b4e0dc'], lamp: .35, door: '#c04838' }); A.rock(96, 68, 6, 4, 3); A.rock(15, 67, 7, 4, 5); A.flowers(75, 80, 16, 4, ['#fff4c0', '#f49cc8']);
+    fig(100, 76, 24, { dir: -1, shirt: 'pink', pants: 'jean', hat: 'khaki', brim: 1, pose: 'dig', tool: rake(7), hair: 'brown', skin: 1 }); for (let i = 0; i < 30; i++) set(82 + noise(i, 3) * 12, 75 - noise(i, 9) * 4, ['#c89048', '#8c5a34', '#e8b868'][i % 3]);
+    A.beams([[-4, 10], [18, 7], [34, 12]], DAY.beam, .3); A.bough(0, -4, 34, 1, 5, 9); A.nearGrass(3, 8, 9); A.finish();
+  };
+  S.volunteer = () => {   // the village's own fire engine and two volunteers with a hose keep a fire off the houses
+    back(DUSK, { h: 42, light: [.6, -.75], streaks: [[7, 8, 28, 3]], mts: [[16, 4, .03]], rows: [[42, 8, 14, .4, 3]] });
+    A.smoke(108, 42, 74, -8, 8, 17, 6, { n: 50, warm: .8 }); A.stand(50, 14, 24, .08, 5, { x0: 70 }); A.fire(88, 130, 53, 26, 4); A.flameLight(112, 44, 60, 38, .7); for (const [x, h] of [[96, 22], [116, 26]]) A.spruce(x, 55, h, ['#0a0a14', '#180e18', '#30161c', '#80301c', '#ff8a2a'], x, { flat: 1 });
+    A.ground(51, { seed: 5, grass: 50 }); house(-14, 58, 30, { lamp: 1 }); path(57, 80, 64, 60, 60, 80, ['#1c2038', '#30344c', '#50485c', '#8c6c64'], 4); glow(112, 58, 60, 20, '#ff8a2a', .5);
+    engine(34, 72, 1); for (let i = 0; i <= 34; i++) { const q = i / 34, X = 52 + q * 22, Y = 71 + Math.sin(q * 6) * 3; disc(X, Y, 1, '#e8d8a0'); set(X, Y + 1, '#8c7058'); }
+    fig(80, 74, 28, { pose: 'dig', shirt: 'khaki', pants: 'khaki', hat: 'yellow', hands: [[5.6, -12.4], [2.4, -11.4]], sh: [1.4, -17.4], tool: (h, u) => { line(h[1][0] - 3, h[1][1] + 1, h[0][0] + 4, h[0][1] - 1.4, '#e8d8a0', 2); line(h[0][0] + 1, h[0][1] - 1, h[0][0] + 6, h[0][1] - 2.4, STL[3], 2); } }); fig(69, 75, 27, { shirt: 'khaki', pants: 'khaki', hat: 'red', hands: [[5, -10], [3, -9]], skin: 1 });
+    for (let i = 0; i < 26; i++) { const q = i / 25, X = 92 + q * 22, Y = 58 - Math.sin(q * 2.5) * 13 + q * 3; for (let k = -q * 3; k <= q * 3 + 1; k++) if (noise(i, k + 9) > .3) set(X, Y + k, WATER[1 + ((i + k | 0) & 1) + (q < .5 ? 1 : 0)]); }
+    glow(35, 50, 22, 12, '#5cb0ff', .55); A.embers(40, 60, 128, 4, 50, 3); A.nearGrass(3, 5, 8); A.finish();
+  };
+  S.evac = () => {   // families drive out in good time on the marked road, smoke and fire behind the ridge
+    back(SMOKE, { h: 38, light: [-.5, -.8], mts: [[12, 5, .03]], mid: () => { A.smoke(24, 38, 60, -14, 12, 22, 5, { n: 70, warm: 1 }); A.stand(40, 7, 13, .25, 5); A.fire(-6, 74, 40, 19, 6); A.flameLight(30, 32, 70, 36, .6); }, rows: [[43, 7, 13, .1, 7]] });
+    A.ground(x => 43 + x * .02, { seed: 6, grass: 70 }); const rx = t => 22 + Math.pow(t, 1.25) * 66, rw = t => 2.4 + t * 34; for (let y = 44; y < 80; y++) { const t = (y - 44) / 36; for (let i = -rw(t) - 1; i <= rw(t) + 1; i++) { const e = i / rw(t), X = rx(t) + i; set(X, y, Math.abs(e) > .93 ? '#c8a868' : A.tone(['#242430', '#3c3a44', '#5c5458', '#8c7468'], .5 - e * .2 + (noise(X * .3, y * .7) - .5) * .4, Math.round(X), y)); if (Math.abs(i) < .5 + t * 1.2 && Math.floor(Math.pow(t, .6) * 11) % 2) set(X, y, '#f8c848'); } }
+    const front = (x, by, s, c) => { const p = CL[c], w = Math.round(9 * s); rect(x - w * .72, by - 12 * s, w * 1.44, 5 * s, p[2]); rect(x - w * .72, by - 12 * s, w * 1.44, 1, p[3]); for (let j = 0; j < 3.6 * s; j++) for (let i = -w * .6; i <= w * .6; i++) set(x + i, by - 11 * s + j, GLS[i + j < -w * .2 ? 2 : 1]); rect(x - w, by - 7.4 * s, w * 2 + 1, 5.4 * s, p[2]); rect(x - w, by - 7.4 * s, w * 2 + 1, Math.ceil(s), p[3]); rect(x - w * .5, by - 4.6 * s, w, 1.6 * s, DRK[1]); rect(x - w, by - 2.6 * s, w * 2 + 1, Math.ceil(s), p[1]); rect(x - w * .9, by - 1.8 * s, 3 * s, 2 * s, DRK[0]); rect(x + w * .55, by - 1.8 * s, 3 * s, 2 * s, DRK[0]); for (const q of [-.86, .56]) { rect(x + w * q, by - 5.8 * s, 2.4 * s, 1.8 * s, '#fffbd8'); } if (s > .9) { rect(x - w * .66, by - 15.5 * s, w * .7, 3.4 * s, '#8c5a34'); rect(x - w * .66, by - 15.5 * s, w * .7, 1, '#d8a060'); rect(x + w * .1, by - 15 * s, w * .5, 3 * s, '#3c7c90'); rect(x + w * .1, by - 15 * s, w * .5, 1, '#8cc8c8'); } glow(x, by - 4 * s, w * 1.9, 7 * s, '#ffe8a0', .45); };
+    front(30, 51, .42, 'white'); front(42, 58, .68, 'blue'); front(74, 73, 1.35, 'red');
+    rect(105, 34, 2, 34, '#a8a49c'); rect(107, 34, 1, 34, '#4c4c54'); rect(94, 27, 24, 15, '#f4f4e4'); rect(95, 28, 22, 13, '#1c5c9c'); rect(95, 28, 22, 2, '#3c84c0'); rect(99, 34, 10, 2, '#ffffff'); poly([[108, 30.5], [114, 35], [108, 39.5]], '#ffffff');
+    A.embers(36, 0, 90, 0, 40, 4); A.nearSpruce(123, 84, 56, 4); A.nearSpruce(4, 86, 40, 8); A.nearGrass(4, 6, 10); A.finish();
+  };
+  S.shelter = () => {   // a hall with filtered air: thick smoke outside, clear light inside
+    back(SMOKE, { h: 46, sun: [22, 16, 5], halo: 40, hk: .5, rows: [[46, 10, 18, .72, 3], [52, 14, 26, .5, 6]] }); A.mist(20, 62, '#e09c5c', .9, 4); A.ground(56, { seed: 4, grass: 40 }); path(62, 80, 62, 54, 8, 20, ['#4c4440', '#8c7458', '#c8a470'], 3);
+    house(24, 64, 60, { h: 22, side: 24, rh: 18, plain: 1, chim: 0, wall: ['#34403c', '#5c6c5c', '#8c9878', '#d0c890'], roof: ['#24343c', '#3c5458', '#5c7c78', '#a0a888'], lamp: 0 });
+    for (const x of [30, 68]) { for (let j = 0; j < 10; j++) for (let i = 0; i < 12; i++) set(x + i, 47 + j, mix('#e8fff8', '#6cd8e0', (i + j) / 24)); rect(x - 1, 46, 14, 1, '#f4f0d0'); rect(x + 6, 47, 1, 10, '#f4f0d0'); ball(x + 3, 53, 1.4, CL.brown); limb(x + 3, 55, 1.6, x + 3, 56, 1.6, CL.red); ball(x + 9, 54, 1.2, CL.orange); set(x + 9, 56, CL.blue[2]); set(x + 8, 56, CL.blue[2]); } rect(49, 44, 12, 20, '#f4f0d0'); for (let j = 0; j < 19; j++) for (let i = 0; i < 10; i++) set(50 + i, 45 + j, mix('#f4fff8', '#7ce0e4', j / 22)); 
+    rect(70, 28, 13, 8, '#a8b0a4'); rect(70, 28, 13, 1, '#f0f0d8'); disc(76, 32, 3, '#34444c'); for (const a of [0, 1.57, 3.14, 4.71]) line(76, 32, 76 + Math.cos(a + .5) * 3, 32 + Math.sin(a + .5) * 3, '#8ca0a0'); rect(83, 29, 2, 8, '#5c6c6c'); 
+    glow(55, 58, 34, 26, '#6ce0e8', .5); glow(36, 54, 18, 14, '#6ce0e8', .4); glow(74, 54, 18, 14, '#6ce0e8', .4); for (let y = 64; y < 78; y++) for (let x = 48 - (y - 64) * .5; x < 62 + (y - 64) * .5; x++) set(x, y, '#a8f0e8', .4 * (1 - (y - 64) / 15));
+    fig(66, 74, 25, { dir: -1, pose: 'walk', shirt: 'blue', pants: 'jean', hat: 0, hair: 'grey', hands: [[3.6, -12], [-3, -11]] }); fig(77, 75, 16, { dir: -1, pose: 'walk', shirt: 'red', pants: 'jean', hat: 0, hair: 'brown', hands: [[5, -15], [-3, -10]], skin: 1 }); fig(92, 76, 26, { dir: -1, pose: 'walk', shirt: 'teal', pants: 'brown', hat: 0, hair: 'brown', long: 1, skin: 1 }); 
+    A.trunk(122, 10, 4); A.trunk(3, 8, 7); A.bough(127, 2, 34, -1, 5, 9); A.nearGrass(4, 12, 12); A.finish();
+  };
+  S.eplan = () => {   // the plan on the kitchen table: route map, packed bag, radio, torch; smoke still far beyond the window
+    A.begin(GOLD, .3, -.9); for (let y = 0; y < 80; y++) for (let x = 0; x < 128; x++) set(x, y, A.tone(['#2c1c28', '#4c2c2c', '#74442f', '#a86c3c'], .52 - Math.abs(x - 64) / 210 - y * .001 + (x % 9 === 0 ? -.3 : 0) + (noise(x * .7, y * .12) - .5) * .3, x, y));
+    { const D0 = look({ ...SMOKE, tree: SMOKE.tree }); A.begin; const wx0 = 34, wx1 = 96, wy1 = 42; for (let y = 5; y < wy1; y++) for (let x = wx0; x < wx1; x++) { const q = (y - 5) / 36; set(x, y, A.tone(D0.sky, q + .05 + (noise(x * .08, y * .16) - .5) * .25, x, y, .8)); } disc(48, 15, 4, '#fff0b4'); glow(48, 15, 24, 20, '#ffb860', .6);
+      for (let i = 0; i < 26; i++) { const t = i / 25; ball(76 + t * 10 + Math.sin(i * 2) * 2, 32 - t * 24, 1.5 + t * 4.4, SMOKE.smoke, 0, .2); } for (let x = wx0; x < wx1; x++) for (let y = Math.round(33 - noise(x * .1, 2) * 6); y < wy1; y++) set(x, y, mix('#8c6448', '#d89858', (42 - y) / 14)); for (let x = wx0; x < wx1; x += 3) { const h = 7 + noise(x * .3, 8) * 8; A.spruce(x, 42, h, A.mixAll(SMOKE.tree, '#c88850', .2), x, { flat: 1 }); } glow(77, 34, 9, 6, '#ff7a24', .9); A.fire(75, 80, 34, 4, 2);
+      for (let y = 0; y < 48; y++) for (let x = 24; x < 106; x++) if (x < wx0 || x >= wx1 || y < 5 || y >= wy1) if (x > 30 && x < 100 && y > 1 && y < 46) set(x, y, (x < 32 || y < 3) ? '#e8b878' : (x > 97 || y > 43) ? '#5c3428' : '#b07844'); rect(64, 5, 2, 37, '#b07844'); rect(66, 5, 1, 37, '#5c3428'); rect(34, 22, 62, 1, '#b07844'); rect(29, 45, 73, 3, '#d8a05c'); rect(29, 48, 73, 1, '#4c2828');
+      for (const [x0, d] of [[23, 1], [106, -1]]) for (let y = 0; y < 50; y++) for (let i = 0; i < 12 - y * .08; i++) { const f = Math.sin(i * 1.25 + y * .03); set(x0 + (i - 2) * d, y, f > .4 ? '#d86048' : f > -.3 ? '#a83c3c' : '#6c2434'); } }
+    for (let y = 53; y < 80; y++) for (let x = 0; x < 128; x++) set(x, y, A.tone(['#5c3028', '#8c5030', '#c07c40', '#f0b464'], .74 - (y - 53) * .014 - Math.abs(x - 58) / 190 + (noise(x * .06, y * .9) - .5) * .5, x, y, .6)); rect(0, 53, 128, 1, '#ffd080');
+    poly([[34, 76], [42, 57], [88, 57], [94, 76]], (x, y, u, v) => { const riv = Math.abs(y - (64 + Math.sin(x * .13) * 4)) < 1.2; return riv ? '#5ca4b8' : v < .06 ? '#fffbe0' : Math.abs(x - 63.5 + (y - 66) * .02) < .6 ? '#c8b484' : noise(x * .14, y * .3) > .55 ? '#a8bc78' : '#f0e0b0'; }); { const p = [[50, 73], [56, 69], [55, 65], [66, 62], [77, 63], [83, 60]]; for (let i = 1; i < p.length; i++) line(p[i - 1][0], p[i - 1][1], p[i][0], p[i][1], '#d83828', 2); disc(50, 73, 2, '#d83828'); poly([[80, 60], [84, 55], [88, 60]], '#1c6c4c'); }
+    limb(12, 65, 9, 20, 66, 9, CL.orange, 0, .2); limb(9, 56, 1, 22, 56, 1, CL.orange, -.2); limb(13, 53, 1, 18, 53, 1, CL.brown); rect(10, 65, 13, 8, CL.orange[1]); rect(10, 65, 13, 1, CL.orange[3]); rect(15, 66, 3, 2, '#ffe8a0'); line(5, 58, 5, 74, CL.orange[0]); rect(13, 59, 7, 4, '#f4f4e4'); rect(16, 59, 1, 4, '#d83828'); rect(14, 60, 5, 1, '#d83828');
+    rect(104, 58, 17, 13, '#8c2c2c'); rect(104, 58, 17, 1, '#f08060'); rect(104, 58, 1, 13, '#d85040'); disc(110, 65, 3.4, '#34202c'); disc(110, 65, 1.6, '#8c6c60'); rect(115, 61, 4, 3, '#ffe890'); rect(115, 67, 2, 2, '#e8c870'); line(119, 58, 125, 44, '#d8d8c8'); limb(98, 77, 1.9, 110, 76, 1.9, CL.yellow); limb(111, 76, 2.6, 113, 76, 2.8, CL.grey); for (let i = 0; i < 12; i++) for (let k = -i * .4 - 1; k < i * .4 + 1; k++) set(115 + i, 76 + k, '#fff0b0', .5 - i * .035);
+    glow(60, 60, 60, 26, '#ffd890', .2); A.finish({ vig: .45 });
+  };
+  S.sprink = () => {   // sprinklers on the roof and in the yard soak a cabin before the fire comes
+    back(SMOKE, { h: 42, light: [.6, -.7], mts: [[12, 5, .03]], rows: [[42, 8, 13, .5, 3]] }); A.smoke(116, 42, 96, -8, 9, 18, 4, { n: 50, warm: .9 }); A.stand(50, 14, 26, .15, 6); A.fire(100, 134, 50, 20, 4); A.flameLight(116, 40, 46, 34, .6);
+    A.ground(52, { seed: 3, grass: 90 }); house(34, 68, 40, { rh: 17, lamp: 1 }); for (let x = 30; x < 96; x++) if (noise(x * .3, 4) > .35) set(x, 51 - (x > 90 ? 0 : 0), '#a8dce0', .6);
+    const jet = (x, y, d, v, h, k) => { const r = rand(k); for (let n = 0; n < 5; n++) { let X = x, Y = y, vx = d * v * (.72 + n * .13), vy = -h * (.8 + n * .07); for (let i = 0; i < 70 && Y < 74; i++) { X += vx * .55; Y += vy * .55; vy += .05; const q = i / 34; if (r() < 1.15 - q * .55) set(X + (r() - .5) * q * 2, Y + (r() - .5) * q * 2, i < 14 ? '#ffffff' : r() < .4 ? '#ffffff' : r() < .6 ? '#b8ecec' : '#70bcd0', i < 14 ? 1 : .8); } } };
+    rect(62, 25, 2, 8, STL[2]); rect(60, 24, 6, 2, STL[3]); jet(63, 24, -1, .72, .95, 3); jet(63, 24, 1, .72, .95, 5); jet(63, 24, .4, .6, 1.05, 8);
+    for (const [x, d] of [[16, 1], [112, -1]]) { line(x, 58, x - 5, 75, STL[1]); line(x, 58, x + 5, 75, STL[1]); line(x, 58, x, 76, STL[2]); rect(x - 2, 56, 5, 2, STL[3]); jet(x, 56, d, .74, .92, x); jet(x, 56, -d, .5, .8, x + 3); }
+    for (let i = 0; i < 100; i++) { const q = i / 99, X = 6 + q * 114, Y = 76 + Math.sin(q * 11) * 1.6; set(X, Y, '#f0a048'); set(X, Y + 1, '#8c4424'); } A.mist(56, 78, '#c8f0f0', .42, 5); A.embers(24, 80, 128, 4, 46, 3); A.nearGrass(3, 6, 9); A.bough(0, 0, 32, 1, 4, 8); A.finish();
+  };
+  S.look = () => {   // a lookout on its hill at golden hour; far off the first thin smoke
+    back(GOLD, { h: 50, sun: [24, 26, 6], halo: 64, clouds: [[-22, 20, 70, 16, 5], [66, 18, 74, 16, 8]], mts: [[26, 4, .022, 0, .2], [15, 9, .036, .12], [8, 14, .05, .35]], mid: () => A.smoke(100, 48, 112, 6, 1, 5, 4, { n: 30 }), rows: [[52, 4, 7, .6, 3], [58, 6, 11, .35, 5]] });
+    A.ground(x => 58 + Math.abs(x - 90) * .06, { seed: 9, grass: 0 }); A.stand(68, 10, 18, .12, 12, { x0: 66 }); glow(100, 48, 5, 4, '#ff8a2a', .9);
+    A.ground(x => 62 + Math.pow(Math.abs(x - 44) / 13, 1.8) * 1.4, { seed: 4, grass: 90, x1: 110 }); tower(46, 65, 58, { w: 12, lamp: .5 }); A.rock(58, 68, 12, 6, 4); A.rock(24, 69, 10, 5, 7); A.nearSpruce(118, 86, 48, 4); A.nearSpruce(104, 88, 34, 6); A.nearSpruce(6, 88, 44, 5);
+    A.beams([[-2, 8], [18, 6]], GOLD.beam, .3, .9, 60); A.nearGrass(5, 6, 14); A.finish();
+  };
+  S.superlook = () => {   // a tall steel lookout on a bare peak above the clouds at first star
+    back(DUSK, { h: 58, sun: [98, 46, 6], halo: 60, light: [.7, -.6], streaks: [[8, 8, 34, 5]], mts: [[34, 6, .02, 0, .3], [18, 12, .034, .2, .1]] }); { const r = rand(5); for (let i = 0; i < 26; i++) set(r() * 128, r() * 22, r() < .4 ? '#ffffff' : '#b8a8e0'); }
+    for (let y = 58; y < 80; y++) for (let x = 0; x < 128; x++) set(x, y, A.tone(['#6c5088', '#a86c94', '#e8949c'], .7 - (y - 58) / 34 + (noise(x * .07, y * .2) - .5) * .7, x, y)); for (const [x, b, w, h, s] of [[-24, 84, 80, 26, 5], [50, 82, 100, 22, 8], [70, 92, 80, 26, 3]]) A.cloud(x, b, w, h, s, ['#5c4880', '#a06890', '#e8949c', '#ffd4ac']);
+    A.mist(48, 70, '#e090a0', 1, 4); for (let x = 0; x < 96; x++) { const t = 54 + Math.pow(Math.abs(x - 42) / 9, 1.35) * 2.6 + (noise(x * .3, 4) - .5) * 5; for (let y = Math.round(t); y < 80; y++) { const v = .42 + (x - 42) / 110 + (noise(x * .16 + y * .1, y * .13) - .5) * 1.1 - (y - t) * .008; set(x, y, y - t < 1.4 ? (x > 38 ? '#ffc094' : '#8c6484') : A.tone(DUSK.rock, v, x, y, .6)); } }
+    tower(42, 56, 54, { w: 11, lamp: .9 }); glow(42, 13, 26, 18, '#ffd070', .5); for (let i = 0; i < 80; i++) for (let k = -i * .1; k < i * .1; k++) if (i > 8) { const o = Math.max(0, .3 - i * .0036); set(42 + i, 12 + k + i * .12, '#ffe8a8', o); } A.spruce(16, 74, 17, DUSK.tree, 3); A.spruce(68, 72, 15, DUSK.tree, 5); A.nearSpruce(124, 88, 44, 6); A.nearSpruce(3, 88, 34, 5); A.finish();
+  };
+  S.aid = () => {   // mutual aid: a crew from another province walks from the plane to its trucks
+    back(DAWN, { h: 40, sun: [104, 24, 6], light: [.65, -.7], clouds: [[-14, 26, 70, 22, 4]], streaks: [[5, 6, 20, 6]], mts: [[20, 6, .026, 0, .15]], rows: [[41, 5, 10, .5, 3]] });
+    A.ground(43, { seed: 5, grass: 20 }); path(46, 80, 64, 60, 90, 120, ['#4c4854', '#746c70', '#a89488', '#e0c09c'], 5); for (let x = 0; x < 128; x += 16) rect(x, 50, 8, 1, '#fff0c8');
+    { const y = 36, x = 54; poly([[14, 38], [22, 38], [12, 14], [5, 14]], (a, b, u, v) => v < .4 ? CL.red[u > .5 ? 3 : 2] : WHI[u > .5 ? 3 : 2]); limb(2, 32, 1, 20, 34, 1.3, WHI); hull(x, y, [[-44, 1, 4], [-30, -4, 8], [-10, -6, 10], [30, -6, 10], [38, -3, 9], [43, 2, 7]], WHI, (a, v) => a > 31 && a < 39 && v > .12 && v < .4 ? A.c3(GLS[v < .25 ? 3 : 1]) : v > .56 && v < .68 ? RED.slice(1) : a > -26 && a < 28 && (a + 60) % 5 < 2 && v > .28 && v < .46 ? A.c3('#2c4c64') : null, 1); poly([[44, 44], [62, 44], [46, 54], [36, 54]], WHI[2]); line(62, 44, 46, 54, WHI[4]); limb(46, 47, 2.4, 60, 47, 2.1, WHI); prop(62, 47, 6); rect(40, 46, 1, 7, STL[1]); disc(40, 54, 2, DRK[0]); rect(86, 46, 1, 7, STL[1]); disc(86, 54, 2, DRK[0]); rect(26, 32, 6, 12, '#34444c'); poly([[25, 44], [32, 44], [40, 57], [32, 57]], (a, b) => b % 2 ? '#c8c0b0' : '#5c5c64'); }
+    engine(113, 60, -1);
+    const crew = [['yellow', 'red', 0, 'orange'], ['yellow', 'white', 1, 'blue'], ['orange', 'yellow', 0, 'teal'], ['yellow', 'blue', 3, 'red'], ['orange', 'red', 2, 'brown']]; crew.forEach(([s, h, k, p], i) => fig(26 + i * 19 + (i % 2) * 2, 70 + i * 1.6, 21 + i * 1.6, { pose: 'walk', shirt: s, hat: h, skin: k, pack: p, tool: i % 2 ? (hh, u) => limb(hh[0][0], hh[0][1] + 2 * u, 2 * u, hh[0][0] + 3 * u, hh[0][1] + 2.4 * u, 2 * u, CL.red) : null }));
+    A.nearGrass(3, 5, 8); A.finish();
+  };
+  S.dispatch = () => {   // the dispatch room late at night: headset, radio, map wall with fires and crews
+    A.begin(NIGHT, .2, -.8); for (let y = 0; y < 80; y++) for (let x = 0; x < 128; x++) set(x, y, A.tone(['#0a1024', '#12203c', '#1c3450', '#2c4c64'], .5 - y / 170 + (noise(x * .05, y * .08) - .5) * .3, x, y));
+    rect(20, 4, 74, 42, '#0c1420'); for (let y = 6; y < 44; y++) for (let x = 22; x < 92; x++) { const v = A.fbm(x * .06 + 3, y * .09), riv = Math.abs(noise(x * .04, 7) * 26 + 10 - y) < 1.1; set(x, y, riv || v < .3 ? '#2c8cb0' : (x % 10 === 2 || y % 10 === 6) ? '#1c6458' : v > .62 ? '#2c8458' : v > .46 ? '#1c6c50' : '#14544a'); } for (const [x, y, s] of [[40, 16, 3], [70, 28, 4], [60, 12, 2]]) { disc(x, y, s, '#d83820'); disc(x, y, s - 1, '#ff9a30'); set(x, y, '#fff4c0'); glow(x, y, 9, 8, '#ff6a24', .8); } for (const [x, y] of [[48, 22], [64, 33], [31, 30], [80, 15]]) { poly([[x, y + 2], [x - 2, y - 2], [x + 3, y - 2]], '#fff0a0'); } line(48, 22, 42, 17, '#fff0a0'); line(64, 33, 68, 30, '#fff0a0');
+    rect(102, 6, 24, 34, '#4c3834'); rect(104, 8, 20, 30, '#0c1c40'); for (let i = 0; i < 12; i++) set(104 + noise(i, 2) * 20, 8 + noise(i, 7) * 14, '#d8e4ff'); disc(118, 14, 3, '#f8f4d8'); for (const [x, h] of [[106, 14], [112, 20], [119, 16], [123, 12]]) A.spruce(x, 38, h, NIGHT.tree, x, { flat: 1 }); rect(113, 8, 1, 30, '#4c3834'); 
+    glow(57, 40, 66, 44, '#3cc8b8', .4); for (let y = 60; y < 80; y++) for (let x = 0; x < 128; x++) set(x, y, A.tone(['#1c1420', '#3c2828', '#6c4434', '#a87048'], .66 - (y - 60) * .024 - Math.abs(x - 62) / 180 + (noise(x * .08, y) - .5) * .35, x, y)); rect(0, 60, 128, 1, '#d09860');
+    const scr = (x, y, w, h, f) => { rect(x - 2, y - 2, w + 4, h + 4, '#1c242c'); rect(x - 2, y - 2, w + 4, 1, '#5c7078'); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) set(x + i, y + j, f(i, j)); rect(x + w / 2 - 2, y + h + 2, 4, 4, '#1c242c'); }; scr(8, 42, 24, 14, (i, j) => j % 3 === 0 && i > 2 && i < 6 + noise(j, 3) * 18 ? (j % 2 ? '#ffd060' : '#8cf0d0') : '#0c4048'); scr(90, 40, 26, 15, (i, j) => { const v = 8 - Math.sin(i * .5) * 3 * noise(i * .3, 3) - i * .15; return Math.abs(j - v) < 1 ? '#ffb040' : j % 5 === 0 ? '#1c5870' : '#0c3450'; }); glow(20, 50, 24, 18, '#4ce0c8', .4); glow(103, 48, 24, 18, '#60b8e8', .4);
+    fig(60, 80, 46, { dir: 1, pose: 'sit', hip: [0, -4], sh: [.4, -11.6], feet: [[4, 4], [2, 4]], hands: [[6.2, -10.6], [5, -7]], shirt: 'teal', hat: 0, hair: 'brown', long: 1, skin: 1 }); { const hx = 63, hy = 80 - 14.6 * 1.92; line(hx - 3, hy - 5, hx + 1, hy - 6, '#e8f0e8', 2); rect(hx - 4, hy - 2, 3, 4, '#d84830'); rect(hx - 4, hy - 2, 1, 4, '#ff9060'); line(hx, hy + 3, hx + 5, hy + 4, '#d8e0d8'); } rect(72, 57, 7, 4, '#24242c'); rect(72, 57, 7, 1, '#747e80'); rect(74, 46, 1, 12, '#a8b0ac'); disc(74, 45, 1.4, '#34444c');
+    rect(36, 62, 14, 5, '#e8dcb8'); rect(37, 61, 14, 5, '#fff8e0'); for (let i = 0; i < 3; i++) rect(39, 62 + i, 9 - i * 2, 1, '#8c9c98'); limb(24, 66, 2.4, 24, 69, 2.2, CL.red); rect(22, 63, 5, 1, '#4c2420'); set(23, 61, '#c8d8d8', .6); set(25, 59, '#c8d8d8', .5); rect(84, 64, 20, 5, '#24242c'); for (let i = 0; i < 9; i++) for (let j = 0; j < 2; j++) set(86 + i * 2, 65 + j * 2, '#5c7078'); disc(114, 66, 1, '#5cff80'); disc(118, 66, 1, '#ff5040'); A.finish({ vig: .5 });
+  };
+  S.ics = () => {   // the command post: three agencies bend over one map under the tent lamp
+    back(NIGHT, { h: 46, sun: [108, 12, 5], moon: 1, light: [0, -.9], mts: [[18, 5, .03]], mid: () => { glow(30, 44, 44, 20, '#ff6a24', .5); A.smoke(24, 42, 44, 2, 3, 10, 5, { n: 30, warm: .9 }); }, rows: [[46, 7, 13, .2, 3], [52, 12, 20, .05, 6]] }); A.ground(53, { seed: 5, grass: 40 });
+    poly([[0, 24], [16, 3], [112, 3], [127, 24]], (x, y, u, v) => { const f = noise(x * .07, y * .05) * .3; return A.tone(['#3c2420', '#8c5030', '#d89048', '#ffdc90'], .3 + (1 - Math.abs(x - 64) / 70) * .5 + f - (v < .1 ? .2 : 0), x, y); }); for (let x = 0; x < 128; x++) { const k = Math.round(2 + Math.abs(Math.sin(x * .2)) * 3); rect(x, 24, 1, k, x % 16 < 8 ? '#e0a058' : '#a86438'); } for (const x of [6, 120]) { rect(x, 26, 2, 52, '#c89058'); rect(x + 2, 26, 1, 52, '#4c2c28'); }
+    for (let y = 26; y < 74; y++) for (let x = 0; x < 128; x++) { const d = Math.hypot((x - 64) / 54, (y - 40) / 40); if (d < 1) set(x, y, '#ffcc78', Math.floor((1 - d) * 7 + bay(x, y)) / 7 * .34); } line(64, 4, 64, 28, '#2c2020'); poly([[59, 32], [62, 27], [67, 27], [70, 32]], '#3c4c4c'); ball(64.5, 33, 2.4, ['#ffe090', '#fff4c0', '#ffffff', '#ffffff']); glow(64, 34, 26, 20, '#ffe0a0', .7);
+    fig(34, 73, 37, { shirt: 'blue', pants: 'jean', hat: 0, hair: 'grey', vest: 'red', sh: [1.6, -17.4], hands: [[8.6, -11.4], [6, -10]], nod: .6, beard: 1 }); fig(64, 66, 34, { back: 0, shirt: 'white', pants: 'khaki', hat: 0, hair: 'brown', long: 1, vest: 'green', skin: 0, bias: .12, hands: [[3, -10.6], [-4, -10.6]], nod: .4 }); fig(96, 73, 37, { dir: -1, shirt: 'yellow', pants: 'green', hat: 'white', sh: [1.6, -17.4], hands: [[9, -11.2], [6, -10.4]], nod: .6, skin: 3 });
+    poly([[30, 55], [98, 55], [108, 65], [20, 65]], (x, y, u, v) => { const riv = Math.abs(y - 60 - Math.sin(x * .1) * 2.4) < .8; return v > .92 ? '#b08850' : riv ? '#5ca4c0' : noise(x * .11, y * .3) > .55 ? '#9cbc78' : '#f8ecc0'; }); for (const [x, y] of [[52, 59], [56, 61], [60, 58]]) disc(x, y, 2, '#e04424'); line(46, 63, 72, 57, '#2c5ca0'); disc(80, 60, 1.4, '#2c5ca0'); disc(86, 62, 1.4, '#2c9c5c'); disc(74, 63, 1.4, '#f0b430'); rect(20, 65, 89, 2, '#8c5834'); rect(20, 67, 89, 1, '#3c2424'); for (const x of [24, 103]) rect(x, 67, 2, 11, '#5c3828'); glow(64, 60, 46, 12, '#ffe8b0', .35);
+    A.nearGrass(4, 6, 8); A.finish({ vig: .5 });
+  };
+  S.brief = () => {   // emergency funding: the strongbox stands open, and the money becomes pumps, hose and helmets
+    back(SMOKE, { h: 40, sun: [20, 12, 5], light: [-.6, -.75], mts: [[14, 4, .03]], rows: [[40, 6, 11, .5, 3]] }); A.smoke(112, 38, 90, -8, 7, 15, 6, { n: 44, warm: .8 }); A.stand(46, 10, 18, .15, 6); A.fire(96, 132, 45, 14, 5); A.flameLight(114, 38, 40, 28, .6); A.ground(46, { seed: 4, grass: 40, y1: 60 });
+    for (let y = 55; y < 80; y++) for (let x = 0; x < 128; x++) set(x, y, A.tone(['#4c2824', '#7c482c', '#b0703c', '#eca858'], .74 - (y - 55) * .016 - x / 520 + (noise(x * .05, Math.floor(y / 6) * 3 + (y % 6) * .3) - .5) * .4 - (y % 6 === 0 ? .4 : 0), x, y, .6)); rect(0, 55, 128, 1, '#ffd890');
+    poly([[34, 47], [80, 47], [84, 26], [38, 26]], (x, y, u, v) => v < .08 || u < .06 ? '#a8c0b4' : A.tone(['#0c1c28', '#1c3440', '#2c4c54'], .7 - v * .7, x, y)); for (let y = 47; y < 71; y++) for (let x = 32; x < 82; x++) { const v = .78 - (x - 32) / 80 - (y - 47) / 60; set(x, y, x < 34 || y < 49 ? '#b4ccbc' : A.tone(['#14303c', '#285058', '#40787c', '#74a898'], v, x, y)); } rect(32, 58, 50, 1, '#14303c'); for (const x of [38, 72]) { rect(x, 52, 4, 3, '#d8b050'); rect(x, 52, 4, 1, '#fff0a8'); } disc(57, 60, 4.4, '#d8d8c0'); disc(57, 60, 3, '#4c6068'); line(55, 58, 59, 62, '#f8f8e0'); line(59, 58, 55, 62, '#f8f8e0'); rect(33, 71, 50, 2, '#2c1c20');
+    { const r = rand(6); for (let i = 0; i < 120; i++) { const x = 37 + r() * 42, y = 47 - Math.pow(Math.sin((x - 36) / 44 * Math.PI), .7) * 9 * r(); rect(x - 1, y, 3, 1, ['#ffe880', '#f0b838', '#c07820'][i % 3]); set(x - 1, y - 1, '#fffbd0', .8); } } for (const [x, y] of [[42, 40], [56, 37], [68, 40]]) { poly([[x - 6, y + 4], [x - 3, y - 4], [x + 8, y - 4], [x + 6, y + 4]], (a, b, u, v) => v < .12 ? '#f0ffd0' : Math.abs(u - .5) < .14 && v > .25 && v < .8 ? '#d8f0b0' : b % 3 === 0 ? '#5c9c64' : '#8ccc80'); }
+    for (const [x, n] of [[90, 6], [97, 9], [23, 7]]) for (let i = 0; i < n; i++) { rect(x - 3, 75 - i * 2, 7, 2, i % 2 ? '#f0b838' : '#ffd860'); rect(x - 3, 75 - i * 2, 2, 1, '#fff8c0'); rect(x + 3, 75 - i * 2, 1, 2, '#a86420'); rect(x - 3, 76 - i * 2, 7, 1, '#b87820'); } 
+    limb(114, 60, 6, 114, 61, 6, CL.red, 0, .1); for (let i = -9; i < 10; i++) rect(114 + i, 65, 1, 2, CL.red[i < 0 ? 2 : 1]); line(110, 54, 116, 53, '#ffb090'); for (let k = 0; k < 4; k++) for (let a = 0; a < 6.28; a += .1) set(112 + Math.cos(a) * (3.5 + k * 1.7), 74 + Math.sin(a) * (1.4 + k * .8), ['#8c5c30', '#f0c878', '#c89048', '#ffe4a8'][k]); set(14, 60, '#ffffff'); limb(10, 66, 5, 10, 66, 5, CL.yellow); rect(3, 70, 16, 2, CL.yellow[1]);
+    glow(58, 42, 34, 20, '#ffe080', .45); A.finish({ vig: .45 });
+  };
+  S.model = () => {   // a fire behaviour model: tomorrow's fire drawn as rings that run with the wind
+    A.begin(NIGHT, -.6, -.75); const g = STORM; for (let y = 0; y < 80; y++) for (let x = 0; x < 128; x++) set(x, y, A.tone(['#101830', '#1c2c48', '#2c4860', '#44687c'], .5 - y / 200 + (noise(x * .05, y * .07) - .5) * .3, x, y));
+    rect(6, 4, 88, 58, '#101820'); rect(6, 4, 88, 1, '#7c949c'); rect(6, 4, 1, 58, '#4c6470'); const cx = 34, cy = 40; for (let y = 6; y < 60; y++) for (let x = 8; x < 92; x++) { const dx = x - cx, dy = y - cy, a = dx * .87 - dy * .5, b = dx * .5 + dy * .87, w = noise(x * .12, y * .12) * 9, d = Math.hypot(a > 0 ? a * .42 : a * 1.5, b * 1.05) + w, t = noise(x * .06 + 5, y * .08), lake = noise(x * .05 + 11, y * .07 + 3) < .25; let c = lake ? '#2c7cac' : t > .58 ? '#2c7c4c' : t > .42 ? '#1c6444' : '#548c44'; if ((x + y * 2) % 13 === 0 && !lake) c = mix(c, '#d8f0a0', .2); for (const [R, col, q] of [[27, '#f8e060', .5], [21, '#ffb030', .65], [15, '#f06a24', .78], [9.5, '#b82420', .9]]) if (d < R) c = mix(c, col, q); for (const R of [27, 21, 15, 9.5]) if (Math.abs(d - R) < .55) c = mix('#fff8d0', c, .15); set(x, y, c); }
+    disc(cx - 2, cy + 1, 1.6, '#ffffff'); for (const [x, y] of [[14, 14], [26, 19], [15, 25], [68, 50], [80, 44], [80, 54]]) { line(x, y, x + 6, y - 4, '#e8fcff'); set(x + 5, y - 4, '#e8fcff'); set(x + 4, y - 4, '#e8fcff'); set(x + 6, y - 3, '#e8fcff'); set(x + 6, y - 2, '#e8fcff'); } glow(50, 34, 70, 48, '#ff9a48', .24);
+    for (let y = 65; y < 80; y++) for (let x = 0; x < 128; x++) set(x, y, A.tone(['#1c1828', '#34303c', '#645048', '#a47c58'], .7 - (y - 65) * .026 - x / 420 + (noise(x * .07, y) - .5) * .3, x, y)); rect(0, 65, 128, 1, '#dca468'); rect(42, 62, 14, 4, '#1c2830');
+    for (let i = 0; i < 5; i++) { const h = [6, 9, 8, 14, 18][i]; rect(8 + i * 6, 77 - h * .55, 4, h * .55, ['#5cb05c', '#5ca4d8', '#f8d848', '#f09030', '#e04028'][i]); } rect(6, 77, 33, 1, '#d8d0b0');
+    fig(108, 84, 50, { dir: -1, shirt: 'teal', pants: 'jean', hat: 0, hair: 'brown', long: 1, skin: 1, bias: .1, hands: [[7.6, -17.4], [1.6, -11]], tool: (h, u) => { rect(h[1][0] - 7, h[1][1] - 3, 10, 7, '#e8e0c0'); rect(h[1][0] - 7, h[1][1] - 3, 10, 1, '#ffffff'); } }); A.light(.6, -.7); set(103, 46, '#fff0c0'); line(98, 60, 96, 62, '#ffb868'); A.finish({ vig: .5 });
+  };
+  S.hotshot = () => {   // an elite crew files up a burning ridge at dusk
+    back(DUSK, { h: 50, sun: [30, 34, 9], halo: 70, light: [-.7, -.6], streaks: [[7, 6, 26, 6]], mts: [[26, 7, .024], [14, 3, .04, .3]], rows: [[52, 6, 11, .35, 3]] });
+    A.smoke(116, 52, 84, -10, 8, 20, 5, { n: 56, warm: .9 }); A.stand(56, 12, 20, .05, 5, { x0: 80 }); A.fire(92, 134, 54, 24, 6); A.flameLight(114, 46, 54, 36, .7);
+    const g = x => 76 - x * .2 - Math.sin(x * .045) * 4; for (let x = 0; x < 128; x++) for (let y = Math.round(g(x)); y < 80; y++) { const d = y - g(x); set(x, y, d < 1.4 ? mix('#d88868', '#ff9a3c', x / 128) : A.tone(['#080a1a', '#141830', '#2c2840', '#5c4450'], .5 - d * .02 + (noise(x * .15, y * .2) - .5) * .8, x, y)); }
+    [[14, 'pulaski', 'red', 'blue', 0], [35, 'shovel', 'white', 'red', 1], [57, 'saw', 'yellow', 'orange', 0], [79, 'pulaski', 'blue', 'green', 3], [98, 'shovel', 'red', 'blue', 2]].forEach(([x, k, h, p, s], i) => { const sz = 30 - i * 1.6; fig(x, g(x) + 1, sz, { pose: 'walk', hat: h, pack: p, skin: s, bias: -.04, hands: k === 'saw' ? [[2.6, -17], [4.2, -12]] : [[3.4, -13.4], [-2, -11]], tool: k === 'saw' ? (hh, u) => { limb(x - 4 * u, g(x) - 19 * u, 1.7 * u, x - 1 * u, g(x) - 19 * u, 1.7 * u, CL.orange); rect(x, g(x) - 20 * u, 9 * u, 1.6 * u, STL[2]); rect(x, g(x) - 20 * u, 9 * u, 1, STL[3]); } : (hh, u, d) => { const a = [hh[0][0] - 8.4 * u, hh[0][1] - 7 * u]; (k === 'shovel' ? shovel(1) : pulaski(1))([a, [hh[0][0] + 1.4 * u, hh[0][1] + 3 * u]], u, d); } }); });
+    A.embers(60, 40, 128, 4, 56, 4); A.nearGrass(4, 4, 10); A.nearSpruce(3, 90, 40, 5); A.finish();
+  };
+  S.handline = () => {   // a hand line: bare soil between green and black, a pulaski biting into the duff in front
+    back(SMOKE, { h: 26, sun: [22, 9, 4], light: [-.6, -.75], rows: [[26, 8, 14, .55, 3], [31, 12, 20, .25, 6]] }); A.smoke(104, 28, 84, -10, 7, 14, 6, { n: 36, warm: .7 });
+    A.ground(31, { seed: 3, grass: 160, lift: .1 }); for (let y = 31; y < 80; y++) for (let x = 0; x < 128; x++) { const e = 70 + (y - 31) * .62 + Math.sin(y * .3) * 2 + noise(x * .3, y * .3) * 3; if (x > e) set(x, y, A.tone(ASH, .4 + (noise(x * .25, y * .4) - .5) * .9, x, y)); }
+    for (let y = 31; y < 80; y++) { const t = (y - 31) / 49, c = 66 + t * 4, w = 3 + t * 32; for (let i = -w; i <= w; i++) { const e = i / w, X = c + i; if (Math.abs(e) > .9 && noise(X * .4, y * .4) > .5) continue; set(X, y, A.tone(['#3c2428', '#6c4030', '#a87044', '#dca868', '#f8d898'], .6 - e * .22 + (noise(X * .16, y * .32) - .5) * 1.1 - (Math.abs(e) > .8 ? .2 : 0), Math.round(X), y)); } }
+    A.fire(72, 128, x => 34 + (x - 72) * .62, x => 5 + (x - 72) * .22, 6, { even: 1 }); A.flameLight(106, 46, 44, 30, .55); fig(56, 47, 19, { pose: 'dig', hat: 'yellow', pack: 'blue', tool: pulaski(5) }); fig(70, 40, 13, { pose: 'dig', hat: 'red', pack: 'orange', tool: shovel(5), edge: 0 });
+    // the pulaski, close: axe on one side, grub hoe on the other
+    for (let i = 0; i <= 60; i++) { const q = i / 60, X = 14 + q * 42, Y = 28 + q * 40; for (let k = -2; k <= 2; k++) set(X + k * .7, Y - k * .7, k < -1 ? '#5c3024' : k > 1 ? '#ffe0a0' : k > 0 ? '#e8b060' : k === 0 ? '#c88848' : '#985830'); } 
+    poly([[52, 63], [60, 57], [73, 46], [79, 53], [66, 65], [60, 71]], (x, y, u, v) => { const q = (x - 52 + (63 - y)) / 40; return q > .92 ? '#ffffff' : A.tone(['#34444c', '#647880', '#a0b4b4', '#e4ece0'], .3 + q * .6 + (noise(x * .3, y * .3) - .5) * .3, x, y, .5); }); poly([[53, 62], [60, 70], [48, 77], [42, 78], [45, 72]], (x, y, u, v) => A.tone(['#24343c', '#546870', '#8ca4a4', '#d0dcd0'], .85 - v * .6 - u * .1, x, y, .5)); rect(55, 63, 5, 4, '#5c3024'); line(74, 46, 79, 53, '#ffffff', 2);
+    { const r = rand(9); for (let i = 0; i < 90; i++) { const a = r() * 6.28, q = r(); set(44 + Math.cos(a) * q * 13, 78 - Math.abs(Math.sin(a)) * q * 9 * r(), SOIL[Math.floor(r() * 4)]); } for (const [x, y] of [[33, 66], [30, 71], [36, 61], [58, 76]]) ball(x, y, 1.3, SOIL); } line(4, 76, 40, 70, '#5c3428'); line(60, 74, 98, 79, '#5c3428', 2);
+    A.embers(36, 60, 128, 2, 50, 3); A.nearGrass(3, 6, 9); A.finish();
+  };
+  S.camp = () => {   // fire camp in the evening: tents, a pot over the coals, people who rest
+    back(DUSK, { h: 44, light: [.3, -.8], streaks: [[4, 24, 34, 6]], mts: [[20, 4, .028], [12, 9, .04, .25]], rows: [[45, 9, 15, .35, 3], [51, 14, 24, .1, 5]] }); { const r = rand(9); for (let i = 0; i < 40; i++) set(r() * 128, r() * r() * 26, r() < .4 ? '#ffffff' : '#a898d8'); } A.light(.6, -.8);
+    A.ground(52, { seed: 3, grass: 60, pal: ['#0c1428', '#1c2c38', '#3c4840', '#8c7450'] }); tent(56, 57, 19, 12, CL.orange, .4); tent(82, 58, 21, 14, CL.yellow, .9); glow(92, 52, 20, 14, '#ffc060', .6); tent(4, 62, 30, 21, CL.orange, .8); glow(16, 52, 26, 20, '#ffc060', .5);
+    glow(68, 68, 60, 26, '#ff8a30', .75); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.28; A.rock(66 + Math.cos(a) * 9, 72 + Math.sin(a) * 3.4, 4, 3, i, ['#1c2030', '#4c4450', '#8c6c60', '#f0b078']); } line(60, 71, 74, 69, '#5c3428', 2); line(61, 69, 74, 72, '#7c4830', 2); A.fire(61, 74, 71, 16, 4); line(56, 72, 67, 50, '#4c3430'); line(79, 72, 67, 50, '#8c5c3c'); line(67, 50, 67, 56, '#24202c'); limb(65, 58, 2.6, 70, 58, 2.6, ['#141420', '#34343c', '#64605c', '#c89068']); for (let i = 0; i < 9; i++) A.ball(68 + Math.sin(i) * 1.5, 53 - i * 4, 1 + i * .35, ['#5c4870', '#785880', '#9c6c88', '#b8808c'], 0, .3);
+    A.log(28, 75, 48, 73, 2.6); fig(40, 76, 27, { pose: 'sit', hat: 0, hair: 'brown', beard: 1, tool: (h, u) => { rect(h[0][0] - 1, h[0][1] - 4 * u, 3, 3, STL[2]); set(h[0][0] - 1, h[0][1] - 4 * u, STL[3]); } }); A.log(86, 75, 112, 77, 2.8); fig(94, 77, 27, { dir: -1, pose: 'sit', hat: 0, hair: 'orange', long: 1, skin: 0, hands: [[5, -9], [3, -8]] }); fig(108, 78, 28, { dir: -1, pose: 'sit', hat: 'red', skin: 3, hands: [[4.4, -10], [2, -8]] });
+    A.embers(24, 58, 78, 10, 58, 5); A.trunk(125, 8, 4); A.nearSpruce(2, 92, 46, 5); A.nearGrass(3, 6, 9); A.finish();
+  };
+  S.birddog = () => {   // the small lead plane shows the line; the big one follows
+    back(GOLD, { h: 60, sun: [58, 12, 6], halo: 70, light: [.65, -.7], clouds: [[-24, 44, 84, 26, 5], [62, 50, 86, 26, 8]], mts: [[20, 6, .026, 0, .15], [12, 9, .04, .2]], rows: [[62, 4, 8, .5, 3], [68, 8, 14, .25, 5]] });
+    A.smoke(122, 66, 128, 14, 4, 10, 5, { n: 40, warm: .8 }); A.fire(112, 132, 67, 9, 3); A.stand(80, 14, 24, .02, 9, { gap: .34 });
+    for (let i = 0; i < 74; i++) { const q = i / 74, X = 72 - i, Y = 27 - Math.sin(q * 1.2) * 3; if (bay(Math.round(X), Math.round(Y)) > q * .8) { set(X, Y, '#fffbe0', .85); if (q > .1) set(X, Y + 1, '#fff0c0', .6); if (q > .4) set(X, Y - 1, '#fff0c0', .5); } }
+    A.light(.5, -.8); birddog(90, 25, 1); scooper(32, 46, 1, { bank: 10 }); A.nearSpruce(3, 88, 34, 4); A.nearSpruce(124, 90, 30, 7); A.finish();
+  };
+  S.airboss = () => {   // from the right-hand seat of the lead plane: the fire below, a bomber turning in
+    back(DAY, { h: 34, sun: [96, 9, 4], light: [.6, -.7], clouds: [[10, 26, 70, 18, 5], [84, 28, 60, 14, 8]], mts: [[12, 6, .026, 0, .2]] });
+    for (let y = 33; y < 80; y++) for (let x = 0; x < 128; x++) { const k = 40 / (y - 26), v = A.fbm(x * k * .05 + 4, k * 5.5), w = noise((x - 64) * k * .028 + 9, k * 2.4); set(x, y, mix(w < .27 ? '#3c94a4' : A.tone(['#0c3438', '#14503f', '#2f7a42', '#7cac4c'], v + .02 + (noise(x * .7, y * 1.3) - .5) * .4, x, y), DAY.haze, A.clamp((46 - y) / 16))); }
+    A.smoke(50, 50, 78, 4, 3, 11, 6, { n: 46, warm: .7 }); A.fire(30, 66, x => 52 - Math.sin((x - 30) / 11) * 2, 7, 3, { even: 1 }); A.flameLight(48, 50, 30, 12, .6); 
+    { const x = 92, y = 40; poly([[x - 9, y + 7], [x + 5, y - 11], [x + 9, y - 9], [x - 4, y + 9]], YEL[3]); poly([[x + 3, y - 9], [x + 5, y - 11], [x + 9, y - 9], [x + 7, y - 6]], RED[2]); limb(x - 10, y - 4, 1, x + 8, y + 2, 2, YEL); line(x - 12, y - 1, x - 8, y - 7, YEL[2], 2); set(x + 8, y + 1, GLS[2]); }
+    // the cockpit
+    const K = ['#0c141c', '#1c2830', '#34444a', '#5c706c'], shell = (pts) => poly(pts, (x, y) => A.tone(K, .32 + (noise(x * .07, y * .09) - .5) * .3 + (x - 64) / 500, x, y, .5)); shell([[0, 0], [128, 0], [128, 5], [70, 3], [60, 3], [0, 6]]); shell([[60, 0], [68, 0], [71, 62], [64, 62]]); line(68, 3, 71, 60, '#8ca49c'); shell([[0, 0], [5, 0], [0, 40]]); shell([[122, 0], [128, 0], [128, 80], [114, 80]]); line(122, 4, 115, 66, '#8ca49c');
+    for (let x = 0; x < 128; x++) { const t = 61 - Math.sin(x / 128 * 3.1) * 5; for (let y = Math.round(t); y < 80; y++) set(x, y, y - t < 1.2 ? '#a8b49c' : A.tone(K, .5 - (y - t) * .02 + (noise(x * .1, y * .2) - .5) * .2, x, y, .5)); } for (const [x, y, c, a] of [[14, 70, '#e8f0d0', .8], [28, 68, '#e8f0d0', 2.4], [42, 67, '#8cf0c0', 4.2]]) { disc(x, y, 5.6, '#5c706c'); disc(x, y, 4.7, '#0a1018'); for (let q = 0; q < 6.28; q += .7) set(x + Math.cos(q) * 4, y + Math.sin(q) * 4, c); line(x, y, x + Math.cos(a) * 3.4, y - Math.sin(a) * 3.4, '#ffb040'); } rect(52, 63, 17, 12, '#0a1018'); for (let y = 0; y < 10; y++) for (let x = 0; x < 15; x++) set(53 + x, 64 + y, noise(x * .3, y * .4) > .6 ? '#2c8cb0' : '#1c6450'); disc(59, 68, 1, '#ff7a24'); disc(64, 71, 1, '#ffe060'); 
+    // the officer, seen from behind, with a headset and a map
+    limb(98, 92, 15, 98, 73, 11, CL.blue, .02, .12); limb(98, 62, 4, 98, 58, 4, A.SK[1]); limb(97.5, 52, 7.6, 98.5, 50, 7.6, CL.brown, -.02, .15); limb(91, 55, 2.6, 91, 57, 2.6, CL.red); for (let a = 3.3; a < 6.2; a += .06) { set(98 + Math.cos(a) * 8.6, 51 + Math.sin(a) * 9, '#d8e0d0'); set(98 + Math.cos(a) * 7.8, 51 + Math.sin(a) * 8.2, '#5c706c'); } line(90, 59, 86, 62, '#d8e0d0'); set(85, 62, '#101820'); limb(89, 78, 4, 78, 73, 3, CL.blue, .1); limb(77, 72, 2.4, 73, 66, 1.6, A.SK[1], .1); line(73, 65, 71, 61, A.SK[1][2], 2); 
+    A.finish({ vig: .4 });
+  };
+  S.scoop2 = () => {   // the second scoop: skimming a lake at sunset, ten seconds to fill the tanks
+    back(DUSK, { h: 40, sun: [26, 28, 9], halo: 70, light: [-.6, -.7], clouds: [[54, 28, 90, 22, 5]], streaks: [[5, 6, 18, 9]], mts: [[20, 11, .026], [12, 4, .04, .25]], rows: [[41, 4, 9, .3, 3]] });
+    A.water(42, 80, { sun: 26, glints: 150, k: .12 }); scooper(72, 38, 1, { bank: 9 });
+    const r = rand(5); for (let i = 0; i < 90; i++) { const q = 1 - i / 90, X = 70 - q * 72, h = 3 + Math.sin(Math.min(1, q * 1.5) * 1.57) * 12 * (1 - q * .4); ball(X, 51 + q * 6 - h * r() * .7, 1.5 + q * 2.6 * (.5 + r() * .8), ['#a878a8', '#e0a8b4', '#ffe0d4', '#ffffff'], 0, .4); } for (let i = 0; i < 420; i++) { const q = Math.pow(r(), .8), X = 74 - q * 74, h = 6 + Math.sin(Math.min(1, q * 1.6) * 1.57) * 17 * (1 - q * .45), v = r(), Y = 52 + q * 7 - h * v; set(X + r() * 3, Y, ['#ffffff', '#ffe8dc', '#f0b8b8', '#b888b0'][Math.min(3, Math.floor(v * 2 + r() * 1.6))]); if (r() < .3) set(X + 1, Y, '#ffffff'); } for (let i = 0; i < 120; i++) { const q = r(); set(74 + q * 14, 50 - Math.sin(q * 3.1) * 5 * r() + q * 3, r() < .5 ? '#ffffff' : '#f0b8b8'); } for (let i = 0; i < 90; i++) { const X = i * .8, w = 1 + (74 - X) * .05; rect(X, 58 + w + noise(i, 2), 3, 1, '#ffe8dc', .8); rect(X, 53, 2, 1, '#c890b0', .7); }
+    A.rock(100, 81, 26, 11, 4, DUSK.rock); A.rock(120, 82, 14, 16, 6, DUSK.rock); A.nearSpruce(121, 74, 34, 5); A.nearGrass(2, 5, 12); A.finish();
+  };
+  S.shuttle = () => {   // the shuttle: one plane fills up on the lake while the other is already on its way to the fire
+    back(DAWN, { h: 42, sun: [64, 32, 7], halo: 60, light: [0, -.95], clouds: [[-20, 26, 64, 18, 4]], mts: [[24, 5, .024, 0, .2], [12, 8, .04, .2]], mid: () => A.smoke(116, 42, 100, -4, 3, 11, 5, { n: 44, warm: .8 }), rows: [[43, 4, 9, .4, 3]] }); A.fire(108, 126, 44, 9, 3); glow(116, 40, 24, 16, '#ff7a24', .6);
+    A.water(45, 80, { sun: 64, glints: 130, k: .1 }); A.light(.3, -.9); scooper(82, 16, 1, { bank: 9 }); scooper(48, 52, 1, { bank: 8 });
+    const r = rand(7); for (let i = 0; i < 60; i++) { const q = 1 - i / 60, X = 46 - q * 50, h = 2 + Math.sin(Math.min(1, q * 1.5) * 1.57) * 9; ball(X, 66 + q * 4 - h * r() * .6, 1.2 + q * 2 * (.5 + r() * .8), ['#7c90a8', '#d0b8b4', '#fff0dc', '#ffffff'], 0, .4); } for (let i = 0; i < 300; i++) { const q = Math.pow(r(), .8), X = 52 - q * 52, h = 2 + Math.sin(Math.min(1, q * 1.7) * 1.57) * 11 * (1 - q * .4), v = r(); set(X + r() * 3, 66 + q * 4 - h * v * v, ['#ffffff', '#fff0d8', '#f0c8b8', '#98a0b4'][Math.min(3, Math.floor(v * 2 + r() * 1.6))]); } for (let i = 0; i < 60; i++) rect(i * .9, 69 + noise(i, 1) * 2 + (60 - i) * .04, 3, 1, '#fff4e0', .8);
+    A.nearSpruce(4, 84, 40, 3); A.nearSpruce(122, 86, 44, 6); A.nearSpruce(110, 86, 24, 8); A.rock(84, 82, 18, 8, 3); A.nearGrass(3, 5, 12); A.finish();
+  };
+  S.fuelmap = () => {   // a fuel survey: counting dead wood and crowded young spruce along a tape
+    back(MIST, { h: 40, sun: [34, 8, 5], clouds: [], rows: [[40, 16, 28, .75, 3], [46, 22, 38, .5, 5], [52, 26, 44, .25, 8, { gap: .3 }]] }); A.ground(50, { seed: 5, grass: 130, pal: ['#12302c', '#34503a', '#747c3c', '#ccb858'] });
+    A.spruce(112, 66, 58, MIST.tree, 4); A.spruce(98, 60, 44, MIST.tree, 7); A.log(74, 66, 112, 72, 3); A.log(92, 76, 122, 66, 2.4); line(100, 64, 104, 56, '#7c5038', 2); A.log(8, 60, 34, 64, 2.2); for (const [x, y] of [[88, 74], [80, 78], [96, 70]]) line(x, y, x + 9, y - 3, '#a87850');
+    for (let i = 0; i <= 80; i++) { const q = i / 80, X = 12 + q * 100, Y = 73 - q * 9 + Math.sin(q * 3.1) * 2; set(X, Y, i % 8 < 4 ? '#ffe060' : '#e87028'); set(X, Y + 1, '#5c4c30', .5); } for (const [x, y] of [[12, 73], [112, 65]]) { line(x, y - 8, x, y + 2, '#e8e0c8'); rect(x + 1, y - 8, 5, 3, '#f06a28'); }
+    fig(52, 75, 34, { shirt: 'orange', vest: 'yellow', pants: 'khaki', hat: 'white', pack: 'teal', hands: [[5.4, -12.6], [4, -12]], nod: .7, skin: 2, tool: (h, u) => { rect(h[0][0] - 2, h[0][1] - 3, 9, 6, '#7c5038'); rect(h[0][0] - 1, h[0][1] - 3, 7, 5, '#fffbe4'); rect(h[0][0], h[0][1] - 2, 4, 1, '#8ca49c'); rect(h[0][0], h[0][1], 3, 1, '#8ca49c'); } }); fig(80, 70, 27, { dir: 1, pose: 'kneel', shirt: 'red', pants: 'jean', hat: 'orange', tool: (h, u) => { line(h[0][0] - 1, h[0][1], h[0][0] + 5, h[0][1] - 2, '#fff0a0', 2); } });
+    A.beams([[0, 8], [18, 12], [40, 7], [58, 12]], MIST.beam, .42); A.trunk(4, 10, 3); A.nearSpruce(124, 90, 50, 5); A.bough(8, 2, 36, 1, 4, 9); A.nearGrass(4, 6, 10); A.finish();
+  };
+  S.drone = () => {   // an ignition drone drops small spheres: a neat pattern of low fires
+    back(DAY, { h: 48, sun: [18, 12, 5], clouds: [[60, 36, 84, 28, 6], [-10, 40, 40, 12, 3]], mts: [[16, 4, .028, 0, .15]], rows: [[48, 6, 12, .5, 3], [54, 9, 15, .22, 6]] }); A.ground(55, { seed: 4, grass: 110, lift: .05 });
+    for (const [x, y, h] of [[84, 60, 6], [98, 66, 8], [66, 65, 7], [112, 60, 5], [80, 74, 11], [48, 72, 9]]) { for (let b = -3; b <= 2; b++) for (let a = -7; a <= 7; a++) if (a * a / 49 + b * b / 8 < 1) set(x + a, y + b, A.tone(ASH, .4 + noise(a * .5 + x, b) * .4, x + a, y + b)); A.smoke(x, y - 4, x + 12, y - 28, 1, 4, x, { n: 12, a: .55, cols: ['#8ca0a0', '#b4c0b4', '#d8dcc4', '#fff8dc'] }); A.fire(x - 5, x + 5, y, h, x); glow(x, y - 2, 13, 8, '#ff8a2a', .6); }
+    const cx = 62, cy = 20; for (const [a, b, s] of [[-24, -5, .8], [24, -5, .8], [-15, -8, .6], [15, -8, .6]]) { line(cx + a * .3, cy - 1, cx + a, cy + b + 2, DRK[2], 2); rect(cx + a - 1, cy + b, 3, 3, DRK[1]); for (let i = -9 * s * 1.3; i <= 9 * s * 1.3; i++) set(cx + a + i, cy + b - 1, Math.abs(i) < 2 ? '#24343c' : '#e8f4e0', Math.abs(i) < 2 ? 1 : .75); } 
+    hull(cx, cy, [[-11, -2, 3], [-7, -5, 5], [7, -5, 5], [11, -2, 3]], ['#1c2830', '#3c4c54', '#7c9094', '#dce8dc'], (a, v) => v > .42 && v < .6 ? CL.orange.slice(1) : null); set(cx - 9, cy + 1, '#ff5040'); set(cx + 9, cy + 1, '#60ff90'); limb(cx - 2, cy + 7, 3, cx + 3, cy + 7, 3, CL.orange); rect(cx - 1, cy + 10, 3, 2, DRK[1]); line(cx - 8, cy + 4, cx - 11, cy + 13, DRK[2]); line(cx + 8, cy + 4, cx + 11, cy + 13, DRK[2]); line(cx - 14, cy + 13, cx - 8, cy + 13, DRK[1]); line(cx + 8, cy + 13, cx + 14, cy + 13, DRK[1]);
+    for (const [x, y] of [[62, 36], [63, 44], [65, 53]]) { disc(x, y, 1.3, '#ffffff'); set(x + 1, y + 1, '#c87850'); set(x, y - 4, '#ffffff', .5); set(x, y - 3, '#ffffff', .5); }
+    fig(20, 75, 30, { hat: 'white', pack: 'blue', hands: [[4.6, -13], [4, -12.4]], tool: (h, u) => { rect(h[0][0] - 2, h[0][1] - 2, 7, 4, DRK[1]); rect(h[0][0] - 1, h[0][1] - 1, 4, 2, '#8cf0c0'); line(h[0][0] + 4, h[0][1] - 2, h[0][0] + 6, h[0][1] - 7, DRK[2]); }, skin: 1 }); A.bough(127, -2, 34, -1, 6, 9); A.nearSpruce(124, 90, 36, 5); A.nearGrass(4, 6, 10); A.finish();
+  };
+  S.mosaic = () => {   // the patchwork from above: old spruce, young aspen, fresh burn, meadow and water side by side
+    back(AUT, { h: 26, sun: [22, 9, 4], halo: 56, clouds: [[56, 22, 84, 18, 5]], mts: [[13, 5, .028, 0, .2]] });
+    const T = (x, y) => { const k = 30 / (y - 14), u = (x - 64) * k * .042, v = k * 3.6; let best = 9, id = 0, sec = 9; for (let i = Math.floor(u) - 1; i <= Math.floor(u) + 1; i++) for (let j = Math.floor(v) - 1; j <= Math.floor(v) + 1; j++) { const a = i + .15 + noise(i * 3.7 + 20, j * 5.3 + 20) * .8, b = j + .15 + noise(i * 7.1 + 9, j * 2.9 + 31) * .8, d = Math.hypot(u - a + (noise(x * .1, y * .15) - .5) * .25, v - b); if (d < best) { sec = best; best = d; id = Math.floor(noise(i * 5.9 + 3, j * 8.3 + 7) * 97) % 5; } else if (d < sec) sec = d; } return [id, sec - best]; };
+    const G = [['#0c3034', '#14483e', '#1c5c40'], ['#5c7c34', '#8ca444', '#c0c858'], ['#24202c', '#40343a', '#645048'], ['#7c5c2c', '#b88434', '#e8b84c'], ['#144038', '#2c6c40', '#4c8c44']]; for (let y = 25; y < 80; y++) for (let x = 0; x < 128; x++) { const [id] = T(x, y); set(x, y, mix(A.tone(G[id], .45 + (A.fbm(x * .15, y * .3) - .5) * 1.3, x, y), AUT.haze, A.clamp((36 - y) / 12) * .8)); }
+    const riv = y => 70 + Math.sin(y * .13) * 16 * (y - 20) / 40; const r = rand(8); for (let y = 27; y < 82; y += .5 + (y - 25) * .028) { const s = (y - 20) / 60, hz = A.clamp((40 - y) / 16) * .7; for (let x = -4 + r() * 4; x < 132; x += (2 + 5.4 * s) * (.6 + r() * .9)) { const yy = y + r() * 2, [id, e] = T(Math.max(0, Math.min(127, x)), Math.min(79, yy)); if (Math.abs(x - riv(yy)) < 2 + s * 7 + 2 || e < .07) continue; const h = 3 + s * 17; if (id === 0) A.spruce(Math.round(x), Math.round(yy), Math.max(4, h * (.8 + r() * .4)), A.mixAll(AUT.tree, AUT.haze, hz), Math.floor(r() * 99), { flat: 1 }); else if (id === 3 && r() < .8) A.crown(x, yy - h * .42, h * .27, h * .32, A.mixAll(AUT.leaf, AUT.haze, hz), Math.floor(r() * 99), 6, .6); else if (id === 4 && r() < .7) A.spruce(Math.round(x), Math.round(yy), Math.max(3, h * .5), A.mixAll(DAY.tree, AUT.haze, hz), Math.floor(r() * 99), { flat: 1, w: .5 }); else if (id === 2 && r() < .45) A.snag(x, yy, h * .7, Math.floor(r() * 99)); else if (id === 1 && r() < .3) A.crown(x, yy - 1, h * .16, h * .13, DAY.leaf, Math.floor(r() * 99), 4, .7); } }
+    for (let y = 27; y < 80; y++) { const w = .7 + Math.pow((y - 25) / 55, 1.5) * 8, c = riv(y); for (let i = -w; i <= w; i++) set(c + i, y, Math.abs(i) > w - 1 ? '#e8d090' : A.tone(['#1c5c74', '#3c8c9c', '#7cc0b8', '#d8ecc8'], .5 - i / w * .2 + (noise((c + i) * .12, y * .7) - .5) * .9, Math.round(c + i), y)); }
+    { const x = 34, y = 16; line(x - 8, y - 3, x - 2, y, '#2c2428', 2); line(x - 2, y, x + 5, y - 3, '#2c2428', 2); limb(x - 3, y, 1.2, x + 1, y + 1, 1, CL.brown); set(x + 2, y + 1, '#ffffff'); }
+    A.beams([[-6, 8], [16, 12], [40, 8]], AUT.beam, .28); A.bough(127, -3, 34, -1, 4, 9); A.nearSpruce(3, 92, 36, 5); A.finish();
+  };
+  S.heli = () => {   // helitack: a bucket on a long line, filled in the lake, emptied on a spot fire
+    back(GOLD, { h: 46, sun: [22, 14, 5], clouds: [[54, 36, 84, 26, 9]], mts: [[22, 8, .026, 0, .2], [10, 3, .045, .2]], rows: [[46, 5, 10, .5, 3]] }); A.smoke(108, 48, 122, -8, 5, 13, 5, { n: 44, warm: .8 }); A.stand(54, 12, 20, .12, 5, { x0: 70 }); A.ground(54, { seed: 3, x0: 60, grass: 40 });
+    A.water(50, 72, { bank: (x, y) => x < 76 + (y - 50) * -.6 + noise(y * .3, 4) * 6, sun: 24, glints: 80 }); A.ground(x => 70 - Math.max(0, x - 58) * .14, { seed: 8, grass: 90 }); for (let y = 50; y < 70; y++) set(76 + (y - 50) * -.6 + noise(y * .3, 4) * 6, y, '#f8dc90');
+    A.fire(84, 118, 60, 19, 5); A.flameLight(102, 52, 40, 24, .6); A.spruce(113, 62, 22, ['#0c1014', '#1c1418', '#38201c', '#8c3c1c', '#ff9a2a'], 4, { flat: 1 }); heli(56, 17, 1); line(58, 24, 86, 34, '#24242c'); line(84, 34, 82, 37, '#24242c'); line(86, 34, 90, 37, '#24242c'); fall(87, 45, 98, 60, 6, 24, WATER, 5, 1.4); bucket(86, 36, 1); A.mist(54, 64, '#fff4e0', .35, 5);
+    A.nearSpruce(5, 88, 50, 3); A.nearSpruce(18, 88, 30, 8); A.rock(98, 82, 22, 10, 5); A.nearGrass(4, 7, 12); A.finish();
+  };
+  S.night = () => {   // the night shift: headlamps along a glowing edge under the stars
+    back(NIGHT, { h: 46, sun: [24, 14, 7], moon: 1, halo: 40, light: [-.5, -.8], mts: [[20, 6, .026]], rows: [[46, 7, 12, .35, 3], [52, 12, 22, .1, 5]] }); A.smoke(112, 48, 86, -4, 6, 15, 5, { n: 44, warm: .8 });
+    A.ground(53, { seed: 4, grass: 70 }); A.fire(78, 134, x => 56 + Math.max(0, 96 - x) * .5, x => 5 + (x - 78) * .3, 6, { even: 1 }); A.flameLight(110, 54, 60, 34, .75); A.spruce(118, 62, 30, ['#080a14', '#140e16', '#2c1818', '#80301c', '#ff8a2a'], 4, { flat: 1 }); for (let i = 0; i < 70; i++) { const X = 60 + noise(i, 3) * 66, Y = 62 + noise(i, 8) * 14; set(X, Y, i % 3 ? '#c83c1c' : '#ffa030'); }
+    const cone = (x, y, a, n) => { for (let i = 2; i < n; i++) for (let k = -i * .3; k <= i * .3; k++) { const q = (1 - i / n) * .55; set(x + i * Math.cos(a) - k * Math.sin(a), y + i * Math.sin(a) + k * Math.cos(a), '#fff0b0', q * .55); } }; cone(38, 48, .55, 40); cone(74, 52, .7, 30); cone(17, 50, .3, 34);
+    A.light(.7, -.5); fig(10, 72, 27, { pose: 'walk', lamp: 1, hat: 'white', pack: 'orange', bias: -.12, tool: shovel(5), skin: 2 }); fig(30, 74, 31, { pose: 'dig', lamp: 1, hat: 'yellow', pack: 'blue', tool: pulaski(6), bias: -.04 }); fig(66, 73, 28, { pose: 'dig', lamp: 1, hat: 'red', pack: 'green', tool: shovel(6), skin: 1 }); for (const [x, y] of [[38, 48], [74, 52], [17, 50]]) glow(x, y, 7, 6, '#fff0b0', .8);
+    A.embers(44, 50, 128, 6, 54, 3); A.nearGrass(4, 6, 12); A.trunk(127, 6, 3); A.finish();
+  };
+  S.burnboss = () => {   // the burn boss, close: checklist and radio, a calm line of fire behind
+    back(GOLD, { h: 44, sun: [98, 18, 7], halo: 74, light: [.65, -.65], clouds: [[-16, 34, 60, 18, 4]], mts: [[14, 4, .03]], rows: [[44, 12, 20, .6, 3], [50, 18, 30, .35, 6]] }); A.ground(52, { seed: 4, grass: 90 });
+    for (const [x, y, h] of [[8, 60, 60], [76, 58, 56], [116, 60, 62]]) A.pine(x, y, h, x); A.smoke(96, 58, 70, 4, 4, 14, 7, { n: 26, a: .5, cols: ['#a89c84', '#ccb890', '#f0d8a0', '#fff4c8'] }); for (let y = 60; y < 80; y++) for (let x = 0; x < 128; x++) if (y > 63 + noise(x * .1, 3) * 3) set(x, y, A.tone(ASH, .42 + (noise(x * .2, y * .4) - .5) * .8, x, y)); A.fire(-4, 132, x => 64 + noise(x * .1, 3) * 3, 9, 5, { even: 1 }); A.flameLight(64, 62, 90, 22, .45); fig(106, 67, 21, { dir: -1, pose: 'walk', hat: 'red', pack: 'blue', tool: torch, hands: [[4.4, -11.4], [-3, -11]] });
+    fig(44, 102, 74, { dir: 1, hat: 'white', shirt: 'yellow', pack: 'orange', hair: 'grey', hands: [[6.6, -11.4], [8.6, -17.4]], sh: [.2, -18.4], tool: (h, u) => { rect(h[1][0] - 1, h[1][1] - 8, 5, 10, DRK[1]); rect(h[1][0] - 1, h[1][1] - 8, 1, 10, DRK[3]); line(h[1][0] + 2, h[1][1] - 8, h[1][0] + 2, h[1][1] - 18, DRK[2]); set(h[1][0] + 2, h[1][1] - 5, '#60ff90'); const X = h[0][0] - 4, Y = h[0][1] - 10; poly([[X, Y], [X + 19, Y - 3], [X + 21, Y + 17], [X + 2, Y + 20]], '#7c4c30'); poly([[X + 2, Y + 2], [X + 17, Y - 1], [X + 19, Y + 15], [X + 4, Y + 18]], (a, b, uu, v) => v > .86 ? '#e0d0a0' : '#fffbe4'); rect(X + 6, Y - 3, 7, 3, STL[2]); for (let i = 0; i < 4; i++) { rect(X + 5, Y + 4 + i * 3, 2, 2, i < 3 ? '#3c9c50' : '#d8a040'); line(X + 9, Y + 4 + i * 3, X + 15, Y + 3 + i * 3, '#8c9c94'); } } });
+    A.nearGrass(2, 6, 8); A.finish();
+  };
+  S.monitor = () => {   // a managed wildfire: far across the lake it does its work, and someone keeps watch
+    back(DUSK, { h: 38, sun: [28, 26, 7], halo: 70, light: [-.65, -.65], streaks: [[6, 6, 22, 3]], mts: [[22, 9, .024, 0, .25], [11, 4, .04, .2]], mid: () => A.smoke(92, 36, 116, -6, 3, 11, 8, { n: 46, warm: .7 }), rows: [[39, 5, 10, .3, 3]] }); A.fire(76, 110, 40, 9, 5, { gap: 2.6 }); for (const [x, h] of [[79, 7], [84, 9], [90, 6], [97, 9], [103, 7]]) A.spruce(x, 41, h, ['#0c0c20', '#1c1428', '#34202c', '#6c3430', '#e0703c'], x, { flat: 1 }); glow(92, 36, 34, 14, '#ff7a24', .4); A.water(41, 80, { sun: 28, glints: 110, k: .12 }); { const r = rand(4); for (let i = 0; i < 50; i++) rect(78 + r() * 30, 42 + r() * 14, 1 + r() * 3, 1, r() < .5 ? '#ff9a3c' : '#e8602c', .8); }
+    const g = x => 60 + Math.pow(Math.abs(x - 30) / 12, 1.5) * 1.1; for (let x = 0; x < 128; x++) for (let y = Math.round(g(x)); y < 80; y++) { const d = y - g(x); set(x, y, d < 1.3 ? '#ffb890' : A.tone(DUSK.rock, .5 - d * .012 + (noise(x * .12 + y * .06, y * .17) - .5) * .9 - (x - 30) / 260, x, y, .6)); } A.tufts(g, 80, 70, 4, ['#0c1a30', '#1c3440', '#5c5c50', '#d8a070']);
+    fig(36, 64, 33, { shirt: 'ranger', pants: 'khaki', hat: 'khaki', brim: 1, pack: 'red', hands: [[4.4, -20.6], [3.4, -19.6]], skin: 1, tool: (h, u) => { rect(h[0][0] - 1, h[0][1] - 2, 5, 2, DRK[1]); rect(h[0][0] - 1, h[0][1] + 1, 5, 1, DRK[2]); set(h[0][0] + 3, h[0][1] - 2, '#8ce0f0'); } }); line(58, 72, 62, 56, '#8c5c40'); line(66, 72, 62, 56, '#4c3438'); line(62, 74, 62, 56, '#c88c60'); rect(57, 51, 11, 5, DRK[2]); rect(57, 51, 11, 1, DRK[3]); rect(68, 52, 3, 3, DRK[1]); set(70, 53, '#8ce0f0');
+    A.nearSpruce(8, 88, 66, 4); A.nearSpruce(122, 90, 46, 7); A.nearSpruce(108, 90, 28, 9); A.nearGrass(3, 5, 10); A.finish();
+  };
+  S.coord = () => {   // coordinated attack: water from above and a crew on the edge, the same fire at the same moment
+    back(SMOKE, { h: 44, light: [-.6, -.75], sun: [14, 12, 4], mts: [[16, 6, .028]], rows: [[44, 7, 13, .5, 3]] }); A.smoke(76, 44, 118, -10, 8, 20, 6, { n: 66, warm: .9 }); A.stand(52, 14, 24, .14, 5); A.fire(52, 116, 56, 26, 7); A.flameLight(84, 46, 62, 40, .65); for (const [x, h] of [[62, 24], [94, 28], [108, 22]]) A.spruce(x, 58, h, ['#0a0a10', '#140e14', '#2a1618', '#7a2c1a', '#ff8a2a'], x, { flat: 1 });
+    A.ground(56, { seed: 5, grass: 60 }); path(60, 80, 76, 66, 40, 60, SOIL, 4, 2); fall(63, 23, 86, 56, 6, 34, WATER, 4, 1.4); A.mist(48, 62, '#fff0e0', .45, 4); scooper(62, 17, 1);
+    fig(16, 74, 29, { pose: 'dig', hat: 'red', pack: 'blue', tool: pulaski(6) }); fig(40, 73, 27, { pose: 'dig', hat: 'yellow', pack: 'orange', tool: shovel(6), skin: 1 }); fig(110, 75, 30, { dir: -1, hat: 'white', pack: 'green', hands: [[7.6, -19.6], [3.4, -17.6]], skin: 2 });
+    for (const [a, b] of [[27, 64], [30, 61], [53, 64], [50, 62]]) set(a, b, SOIL[3]); A.embers(40, 40, 128, 2, 50, 4); A.nearGrass(4, 6, 12); A.finish();
+  };
+  S.sat = () => {   // a satellite over the night side: two hot spots glow in the dark forest
+    A.begin(NIGHT, -.6, -.7); for (let y = 0; y < 80; y++) for (let x = 0; x < 128; x++) { const v = A.fbm(x * .03 + y * .02 + 4, y * .04 - x * .015); set(x, y, A.tone(['#040616', '#0a0f28', '#141c44', '#2c2c60', '#4c3c74'], v * 1.2 - .22, x, y)); } { const r = rand(6); for (let i = 0; i < 150; i++) { const q = r(); set(r() * 128, r() * 60, q < .1 ? '#ffffff' : q < .5 ? '#8c9cd0' : '#44548c'); } }
+    const ex = 58, ey = 176, R = 128; for (let y = 40; y < 80; y++) for (let x = 0; x < 128; x++) { const d = R - Math.hypot(x - ex, y - ey); if (d < -9) continue; if (d < 0) { const q = Math.pow(1 + d / 9, 2) * .8; set(x, y, x < 60 ? '#8cf0e8' : '#5cb8e8', Math.floor(q * 8 + bay(x, y)) / 8); continue; } const k = 1 + d * .05, lat = Math.sqrt(d) * 2.4, u = (x - ex) / (4 + d * .1), v = A.fbm(u * .55 + 7, lat * .28 + 2), w = noise(u * .5 + 3, lat * .5 + 8), cl = A.fbm(u * .3 + 30, lat * .5); let c = w < .3 ? A.tone(['#0c2c5c', '#1c5488', '#3c88ac'], .6 - d / 60 + (v - .5), x, y) : A.tone(['#0a2830', '#14483e', '#24683c', '#5c9844'], v * 1.1 + .06 - (x - 20) / 260, x, y); if (cl > .6) c = mix(c, '#e8f4f0', cl > .68 ? .75 : .4); if (d < 2) c = '#d8fff0'; set(x, y, mix(c, '#04081c', A.clamp((x - 50) / 110))); }
+    for (const [x, y, s] of [[76, 64, 2.4], [96, 71, 1.8]]) { glow(x, y, 15, 10, '#ff5a1c', 1); disc(x, y, s, '#ff7a1a'); disc(x, y, s - 1, '#ffe890'); set(x, y, '#ffffff'); for (let i = 0; i < 12; i++) set(x + 3 + i * 1.5, y - 2 - i * .6 + noise(i, x), '#a89c98', .6 - i * .04); }
+    for (let i = 0; i < 40; i++) { const q = i / 40; for (let k = -q * 17; k <= q * 17; k++) { const e = Math.abs(k) > q * 17 - 1.2; if (e || (i % 5 === 0)) set(62 + q * 22 + k, 31 + q * 36, '#7cf0e0', e ? .55 : .3); } }
+    { const T = (a, b) => [58 + a * .95 + b * .3, 22 + b * .95 - a * .28], quad = (a0, b0, a1, b1, c) => poly([T(a0, b0), T(a1, b0), T(a1, b1), T(a0, b1)], c), pan = (a0, a1) => { quad(a0 - .6, -7.6, a1 + .6, 7.6, '#c8d4d0'); quad(a0, -7, a1, 7, (x, y) => { const dx = x - 58, dy = y - 22, a = dx * .97 - dy * .29, b = dx * .27 + dy * .97; return Math.abs(b) < .6 || Math.abs(((a - a0) % 7 + 7) % 7) < .9 ? '#0c1c44' : A.tone(['#14347c', '#2458b0', '#4c90dc', '#b0e0f8'], .62 - (a - a0) * .012 - b * .035 + (noise(a * .4, b * .4) - .5) * .3, x, y); }); }; pan(-46, -13); pan(13, 46); line(...T(-14, 0), ...T(14, 0), '#a8b4b4', 2); quad(-8, -9, 8, 9, (x, y, u, v) => A.tone(['#7c4c1c', '#c88c2c', '#f0c850', '#fff4b0'], .85 - u * .5 - v * .22 + (noise(x * .6, y * .6) - .5) * .4, x, y)); quad(4, -9, 8, 9, (x, y) => (x + y) % 3 ? '#9c6420' : '#c88c2c'); quad(-6, -6, 2, -1, '#24343c'); quad(-5, -5, 1, -3, '#5c8c9c'); limb(...T(0, 10), 3.4, ...T(1, 12), 2.8, ['#24343c', '#5c7078', '#a8b8b4', '#f0f8ec']); disc(...T(1, 13), 1.6, '#0c1c2c'); line(...T(-3, -9), ...T(-5, -17), '#d8e4dc'); ball(...T(-5, -17), 1.8, WHI); }
+    A.finish({ vig: .3 });
+  };
+  S.workday = () => {   // a community workday in autumn: raking, pruning and hauling around the houses
+    back(AUT, { h: 42, sun: [20, 14, 5], clouds: [[46, 32, 80, 22, 7]], mts: [[16, 5, .028, 0, .15]], rows: [[42, 7, 12, .5, 3, { leafy: .3 }], [48, 10, 18, .25, 6, { leafy: .4 }]] }); A.ground(50, { seed: 5, grass: 80, lift: .12 }); house(62, 62, 32, { roof: ['#1c3c44', '#34646c', '#5c989c', '#b0e0cc'], metal: 1, lamp: .5 }); A.aspen(116, 66, 60, AUT.leaf, 4); A.aspen(10, 66, 62, AUT.leaf, 7); A.aspen(50, 58, 40, AUT.leaf, 3);
+    A.flowers(56, 80, 90, 6, ['#f08a2c', '#fcbc3c', '#c84a2a']); { const r = rand(4); for (let i = 0; i < 560; i++) { const a = r() * 3.14, q = Math.sqrt(r()); set(46 + Math.cos(a) * q * 12, 75 - Math.sin(a) * q * 9, AUT.leaf[Math.min(4, Math.max(0, Math.floor(1.2 + Math.sin(a) * q * 2.6 - Math.cos(a) * q * 1 + r() * 1.2)))]); } }
+    fig(24, 76, 31, { pose: 'dig', shirt: 'red', pants: 'jean', hat: 0, hair: 'orange', long: 1, tool: rake(8), gloves: 1 }); fig(72, 77, 30, { dir: -1, pose: 'dig', shirt: 'teal', pants: 'brown', hat: 'khaki', brim: 1, tool: rake(8), skin: 3, gloves: 1 }); { hull(104, 73, [[-11, -9, 0], [-8, -9, 2], [6, -9, 2], [10, -9, -4]], CL.green, null, -1); disc(97, 75, 3, DRK[0]); disc(97, 75, 1, STL[2]); line(110, 66, 118, 64, A.WOOD[1], 2); line(111, 74, 112, 78, DRK[2]); for (let i = 0; i < 9; i++) line(94 + i * 2, 65, 91 + i * 2.6 + noise(i, 3) * 4, 56 + noise(i, 7) * 6, i % 2 ? '#7c4c30' : '#4c7c3c'); } fig(121, 77, 31, { dir: -1, pose: 'walk', shirt: 'blue', pants: 'khaki', hat: 0, hair: 'grey', beard: 1, hands: [[4, -13], [3, -12]] }); fig(88, 70, 17, { dir: 1, pose: 'walk', shirt: 'yellow', pants: 'jean', hat: 0, hair: 'brown', skin: 1, tool: (h) => { line(h[0][0] - 3, h[0][1], h[0][0] + 7, h[0][1] - 4, '#7c4c30'); A.crown(h[0][0] + 7, h[0][1] - 5, 3, 2.4, DAY.tree, 3, 4, .7); } });
+    A.beams([[-6, 10], [16, 7], [34, 13]], AUT.beam, .3); { const r = rand(12); for (let i = 0; i < 26; i++) { const X = r() * 128, Y = r() * 60; rect(X, Y, 2, 1, AUT.leaf[2 + Math.floor(r() * 3)]); } } A.nearGrass(3, 6, 9); A.finish();
+  };
+  S.foam = () => {   // foam in the water: a white blanket that clings to the crowns
+    back(DAY, { h: 46, sun: [18, 12, 5], clouds: [[70, 40, 80, 26, 8]], mts: [[22, 12, .026, 0, .2]], rows: [[46, 5, 10, .5, 3], [53, 9, 16, .25, 5]] }); A.ground(56, { seed: 3, grass: 0 }); A.stand(64, 14, 24, .08, 11); fall(68, 23, 58, 60, 9, 70, FOAM, 5, 1.7); A.stand(84, 24, 40, 0, 17, { gap: .3 });
+    { const r = rand(5); for (let i = 0; i < 150; i++) { const x = 58 + (r() + r() - 1) * 56, y = 46 + r() * 34, e = 1 - Math.abs(x - 58) / 60, w = (2 + r() * 5) * e + 1; if (r() > e * 1.3) continue; for (let k = -w; k <= w; k++) { const h = (1 - Math.pow(k / w, 2)) * (1 + w * .3), X = x + k, Y = y + Math.abs(k) * .45; for (let q = -h; q <= 1; q++) set(X, Y + q, q > 0 ? '#5c98a8' : q > -1 ? '#a8d0d8' : q < 1 - h ? '#ffffff' : '#e0f4ec'); if (r() < .2) line(X, Y, X, Y + 2 + r() * 3, '#c4e4e0'); } } }
+    scooper(66, 17, 1); A.beams([[-8, 10], [16, 8]], DAY.beam, .28); A.nearSpruce(122, 92, 58, 4); A.nearSpruce(2, 90, 44, 6); A.finish();
+  };
+  const WINTER = look({ sky: ['#080f30', '#101c4c', '#1c3468', '#34548a', '#7c84b4'], cloud: ['#28386a', '#3c5084', '#6478a8', '#a8b0d4'], far: ['#2c4478', '#48639a', '#90a8d4', '#e8ecff'], haze: '#6c80b8', tree: ['#060c26', '#0f1c40', '#203a62', '#8ca8d4', '#f0f6ff'], ground: ['#30488c', '#6c88c4', '#b8ccf0', '#f4f8ff'], rock: ['#131f48', '#24386c', '#4a649c', '#c4d4f4'], water: '#1c3470', glint: '#e0ecff', sun: ['#f6f8ff', '#a0b0e0'], front: '#040820', rim: '#8ca4dc', shade: '#08103c', gold: '#fff0d0', smoke: ['#3c4c80', '#5c70a4', '#8ca0cc', '#c8d4f0'], stars: 1 });
+  S.radio = () => {   // the radio network: a repeater mast on a snowy ridge links the crews, even in the longest night
+    back(WINTER, { h: 54, mts: [[26, 5, .024, 0, .5], [14, 9, .04, .2, .3]] }); for (const [q, c, ph, k] of [[22, '#38f0a0', 0, 1], [30, '#30c8c0', 2.2, .7], [15, '#8a6cff', 4.1, .7]]) for (let x = 0; x < 128; x++) { const y = q + 7 * Math.sin(x * .045 + ph) + 3 * Math.sin(x * .12 + ph), ray = noise(x * .28 + ph * 9, 2), h = 8 + 20 * ray; for (let j = 0; j < h; j++) { const X = x, Y = y - j; if (Y < 0) break; const o = A.get(X, Y), cc = A.c3(c), a = Math.floor(k * (.25 + .6 * ray) * Math.pow(1 - j / h, 1.3) * 7 + bay(x, Math.round(Y))) / 7; set(X, Y, o.map((v, i) => v + (255 - v) * cc[i] / 255 * a)); } } 
+    A.range(54, 26, A.mixAll(WINTER.far, WINTER.tree[1], .1), 5, .024, .5); A.stand(56, 6, 11, .3, 3); A.stand(63, 10, 18, .1, 5);
+    const g = x => 60 + Math.pow(Math.abs(x - 84) / 15, 1.5) * 1.7; A.ground(g, { seed: 4, grass: 0, lift: .12, dark: .35 }); for (const [x, y, h] of [[108, 68, 24], [120, 74, 32], [58, 68, 20], [46, 72, 26]]) A.spruce(x, y, h, WINTER.tree, x);
+    { const x = 84, by = 61; line(x, 10, x - 26, 66, '#7c90b8', 1, .6); line(x, 24, x + 24, 66, '#7c90b8', 1, .6); for (let y = 6; y < by; y++) { const w = 1.6 + (y - 6) * .055; set(x - w, y, '#ffd0b0'); set(x + w, y, '#5c6c98'); if ((y - 6) % 6 === 0) line(x - w, y, x + w, y, '#a8b4d0'); const q = ((y - 6) % 6) / 6; set(x - w + q * 2 * w, y, '#d87048'); set(x + w - q * 2 * w, y, '#8c5060'); } rect(x, 0, 1, 7, '#e8f0ff'); disc(x, 5, 1.4, '#ff4030'); glow(x, 5, 16, 12, '#ff5040', .8); ball(x - 6, 20, 3.4, WHI); disc(x - 7, 20, 1.4, '#8ca4bc'); ball(x + 6, 27, 3, WHI, -.1); disc(x + 7, 27, 1.2, '#6c84a4'); rect(x - 3, 13, 7, 1, STL[3]); rect(x - 4, 11, 1, 5, STL[3]); rect(x + 4, 11, 1, 5, STL[2]);
+      for (const R of [11, 17, 23]) for (let a = 0; a < 6.28; a += .03) if (Math.abs(Math.cos(a)) > .8) set(x + Math.cos(a) * R * 1.1, 7 + Math.sin(a) * R, '#8cf0ff', .95 - R * .025);
+      rect(x + 8, 52, 17, 10, '#4c5c84'); rect(x + 8, 52, 9, 10, '#7c8cac'); rect(x + 10, 55, 4, 7, '#2c3860'); rect(x + 18, 55, 4, 3, '#ffd070'); poly([[x + 6, 52], [x + 27, 52], [x + 24, 48], [x + 9, 48]], '#f4f8ff'); rect(x + 7, 52, 20, 1, '#a8bce0'); glow(x + 20, 57, 11, 9, '#ffc060', .7); }
+    fig(26, 77, 36, { shirt: 'orange', pants: 'jean', hat: 'red', pack: 'brown', hands: [[4.2, -18.6], [-2.8, -11]], tool: (h, u) => { rect(h[0][0], h[0][1] - 4, 3, 6, DRK[1]); line(h[0][0] + 2, h[0][1] - 5, h[0][0] + 2, h[0][1] - 11, DRK[3]); set(h[0][0] + 1, h[0][1] - 3, '#60ff90'); } }); for (const R of [5, 8]) for (let a = -1.2; a < .6; a += .12) set(36 + Math.cos(a) * R, 40 + Math.sin(a) * R, '#8cf0ff', .9);
+    { const r = rand(3); for (let i = 0; i < 70; i++) set(r() * 128, r() * 80, '#ffffff', .5 + r() * .5); } A.nearSpruce(3, 92, 60, 4); A.bough(0, -2, 30, 1, 6, 8); A.nearGrass(1, 6, 7); A.finish();
+  };
+  // ---------- one painting, made once ----------
+  const ALIAS = { plane: 'bomber', shovel: 'crew', drop: 'retard', drop2: 'sprink', flame: 'rx', stripes: 'brk', leaf: 'aspen', wave: 'peat', people: 'edu', house: 'smart', shield: 'evac', eye: 'look', cards: 'aid', bolt: 'brief' };   // the old shared pictures
+  const pick = g => S[g] ? g : S[ALIAS[g]] ? ALIAS[g] : 'patrol';
+  // every card has its own picture now: point each card at the one with its name
+  if (typeof CARDS !== 'undefined') for (const k in CARDS) if (S[k]) CARDS[k].g = k;
+  function render(g) {
+    const key = pick(g); if (cache[key]) return cache[key];
+    const [c, cx] = ART.mk(CW, CH);
+    try { S[key](); } catch (e) { if (typeof console !== 'undefined') console.warn('CARDART ' + g + ': ' + e.message); }
+    cx.putImageData(A.image(), 0, 0);
+    return cache[key] = c;
+  }
+
   return {
     W: CW, H: CH, sprite,
     draw(canvas, g) {
-      canvas.width = CW; canvas.height = CH;
+      canvas.width = CW * 3; canvas.height = CH * 3;   // three pixels for one: the browser can then shrink it to any width and all art pixels stay equal
       const c = canvas.getContext('2d'); c.imageSmoothingEnabled = false;
-      c.clearRect(0, 0, CW, CH);
-      c.drawImage(render(g), 0, 0);
+      c.clearRect(0, 0, CW * 3, CH * 3);
+      c.drawImage(render(g), 0, 0, CW * 3, CH * 3);
       return canvas;
     },
-    ids: Object.keys(S).filter(k => k[0] !== '_')
+    ids: Object.keys(S)
   };
 })();

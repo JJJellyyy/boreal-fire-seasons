@@ -63,6 +63,7 @@ const SFX = (() => {
     dig(t) { for (let i = 0; i < 3; i++) noise(t + i * .14, .08, 'bandpass', 700, 1.5, .4, .003); },
     click(t) { tone(t, .06, 'sine', 740, .12, 990, .003); },
     babble(t) { const n = 4 + Math.floor(Math.random() * 4), b = 260 + Math.random() * 260; for (let i = 0; i < n; i++) tone(t + i * .07, .05, 'square', b * (0.8 + Math.random() * .6), .035, null, .004); },   // cartoon voice
+    geese(t) { [0, .16, .42, .55, .85].forEach((d, i) => { tone(t + d, .11, 'sawtooth', i % 2 ? 420 : 350, .05, i % 2 ? 330 : 440, .02); }); },
     loon(t) { tone(t, .5, 'sine', 520, .1, 760, .08); tone(t + .55, .9, 'sine', 760, .1, 640, .1); },
     moose(t) { tone(t, .8, 'sawtooth', 110, .08, 80, .1); },
     tower(t) { for (let i = 0; i < 4; i++) noise(t + i * .12, .06, 'bandpass', 1100 - i * 120, 3, .35, .002); },

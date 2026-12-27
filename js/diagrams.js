@@ -1,1636 +1,667 @@
 // ---------- Boreal Fire Seasons: animated field-note diagrams ----------
 // DIAGRAMS[id](ctx, t) draws one frame of a looping pixel-art explainer on a 192x108 canvas.
-// t = milliseconds since the diagram opened. Each function clears the whole canvas itself.
-// Depends on ART (art.js). Only DIAGRAMS is global.
+// t = milliseconds since the diagram opened. Each picture covers the whole canvas and runs back into its own beginning.
+// The paint (skies, land, trees, fire, smoke, light, panels) is in diagpaint.js, the sprites in art.js. Only DIAGRAMS is global.
 
 const DIAGRAMS = (() => {
-  const W = 192, H = 108;
-  const FIRE = ['#e0322a', '#ff7a1a', '#ffd23f', '#fff3b0'];
-  const FWI = ['#3fae4a', '#2f7fd6', '#f2c230', '#f08a24', '#e0322a'];
-  const DRYPAL = ['#2a1a0a', '#6a4a22', '#8a6230', '#a8783a', '#c89a52'];
-  const PANEL = '#14201a', PANEL2 = '#22342a';
+  const { W, H, mk, srand, cl, lerp, sm, bay, rgb, mix, rnd, R, memo, noise, fbm, buf, M, pal, tree, backdrop, soil, land, ASH, strip, grove, trees, bigSpruce, bigAspen, clump, flame, glow, lit, blaze, torch, embers, puff, plume, mirror, grade, motes, wind: air, INK, panel, txt, tw, tag, bar, thermo, disc, arrow, check, drop, pix } = DP;
+  const ph = (t, L) => (((t % L) + L) % L) / L, seg = (p, a, b) => cl((p - a) / (b - a), 0, 1), ease = sm;
+  const FIRE = ['#e0322a', '#ff7a1a', '#ffd23f', '#fff3b0'], FWI = ['#4fae4a', '#3b8ad0', '#f0c038', '#f08a2c', '#e0402c'];
 
-  // ---------- small helpers ----------
-  const R = (c, x, y, w, h, col) => {
-    w = Math.round(w); h = Math.round(h); if (w <= 0 || h <= 0) return;
-    c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), w, h);
+  // every picture is a loop of L ms; its last moments melt into its first, so nothing jumps
+  let sheet = null;
+  const loop = (L, f) => (c, t) => {
+    const clean = x => { x.setTransform(1, 0, 0, 1, 0, 0); x.imageSmoothingEnabled = false; x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; }, p = ph(t, L), left = (1 - p) * L;
+    clean(c); f(c, t, p); clean(c);
+    if (left < 600) { sheet = sheet || mk(W, H); clean(sheet[1]); f(sheet[1], t, 0); c.globalAlpha = ease(1 - left / 600); c.drawImage(sheet[0], 0, 0); c.globalAlpha = 1; }
   };
-  const ph = (t, L) => (((t % L) + L) % L) / L;
-  const cl = (v, a, b) => (v < a ? a : v > b ? b : v);
-  const seg = (p, a, b) => cl((p - a) / (b - a), 0, 1);
-  const ease = k => k * k * (3 - 2 * k);
-  const lerp = (a, b, k) => a + (b - a) * k;
-  const q = (k, n) => Math.round(cl(k, 0, 1) * n) / n;
-  function hx(h) { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
-  function mix(a, b, k) {
-    k = cl(k, 0, 1); const A = hx(a), B = hx(b);
-    return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * k).toString(16).padStart(2, '0')).join('');
-  }
-  function rnd(i) { let n = (i * 374761393 + 668265263) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); n ^= n >>> 16; return (n >>> 0) / 4294967296; }
-  const pmix = (pal, to, k) => pal.map((col, i) => mix(col, to[i], q(k, 4)));
-  function begin(c) { c.imageSmoothingEnabled = false; c.globalAlpha = 1; }
+  const veil = (c, k, img) => { if (k <= 0) return; c.globalAlpha = cl(k); c.drawImage(img, 0, 0); c.globalAlpha = 1; };
+  const grades = (c, a, b, k, t, o = {}) => { grade(c, a, t, { ...o, k: 1 - k }); grade(c, b, t, { ...o, k }); };
 
-  function sky(c, top, bot, y0 = 0, y1 = H, band = 3) {
-    for (let y = y0; y < y1; y += band) R(c, 0, y, W, Math.min(band, y1 - y), mix(top, bot, (y - y0) / Math.max(1, y1 - y0)));
+  // ---------- figures, houses, machines ----------
+  function person(c, x, base, col, torchOn, hat) {
+    x = Math.round(x); base = Math.round(base); c.globalAlpha = .35; R(c, x - 2, base - 1, 9, 2, '#04141c'); c.globalAlpha = 1;
+    c.drawImage(ART.person(col, !!torchOn), x - 4, base - 13);
+    if (hat) { R(c, x - 2, base - 14, 5, 2, '#ffd23f'); R(c, x - 2, base - 14, 2, 1, '#fff0a0'); R(c, x - 3, base - 12, 7, 1, '#c99020'); }
   }
-  function disc(c, cx, cy, r, col) {
-    cx = Math.round(cx); cy = Math.round(cy); r = Math.max(0, Math.round(r));
-    for (let dy = -r; dy <= r; dy++) { const hw = Math.floor(Math.sqrt(Math.max(0, (r + 0.35) * (r + 0.35) - dy * dy))); R(c, cx - hw, cy + dy, hw * 2 + 1, 1, col); }
+  const ROOF = [['#8a3a2a', '#5e241c', '#c4684a'], ['#3a5a8a', '#283e64', '#6c90bc'], ['#6c5030', '#4a3422', '#a07c4c']];
+  function cabin(c, x, base, r = 0, warm = .5, seed = 0, t = 0) {
+    c.globalAlpha = .35; R(c, x - 10, base - 1, 27, 3, '#04141c'); c.globalAlpha = 1; c.drawImage(ART.cabin(ROOF[r], false, seed), Math.round(x - 11), Math.round(base - 19));
+    if (warm) glow(c, x - 5, base - 5, 16, 12, '#d88428', warm * (1 + .08 * Math.sin(t / 370 + x)));
   }
-  // a round billow of smoke or cloud: dark lower right rim, body, lit upper left with a few ragged pixels between the tones
-  function billow(c, cx, cy, r, col) {
-    cx = Math.round(cx); cy = Math.round(cy); r = Math.max(1, Math.round(r));
-    const T = [mix(col, '#1c1a20', 0.28), col, mix(col, '#ffffff', 0.16), mix(col, '#ffffff', 0.34)], lim = (r + 0.35) * (r + 0.35);
-    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
-      if (dx * dx + dy * dy > lim) continue;
-      const l = -(dx + dy * 1.2) / r + ((dx + dy) & 1 ? 0.16 : -0.16);
-      R(c, cx + dx, cy + dy, 1, 1, T[l > 0.95 ? 3 : l > 0.3 ? 2 : l > -0.75 ? 1 : 0]);
-    }
+  const JET = { r: '#d23a28', y: '#ffc832', l: '#ffe88c', d: '#c08a1c', b: '#9fdcf4', k: '#33343c', w: '#fff8dc', g: '#7c5c14' };
+  const PLANE = ['.rr.........................', 'rrry......kkk....kkk........', 'yyyy...llllllllllllllllll...', '.yyyy..yyyyyyyyyyyyyyyyyy...', '.yyyyyyyddyyyyyyydyyyybbyy..', '..llllllllllllllllllllbbyyy.', '..rrrrrrrrrrrrrrrrrrrrrrrrrr', '...ddddddddddddddddddddddd..', '......gggggggggggggggggg....', '.........k..........k.......'];
+  function plane(c, x, y, t) { x = Math.round(x) - 14; y = Math.round(y) - 6; pix(c, x, y, PLANE, JET); const f = Math.floor(t / 60) % 2; for (const X of [13, 20]) { c.globalAlpha = .8; R(c, x + X, y - 1 + f, 1, 5 - f * 2, '#f4f8f0'); c.globalAlpha = 1; } }
+  const HELI = ['.............kk.........', '...........krrrrk.......', 'r..........rrrrrbbb.....', 'rr........lrrrrrbwbb....', '.lllllllllrrrrrrrbbbb...', '..ddddddddrrrrrrrrbbr...', '..........wwwwwwwwwwr...', '...........dddddddddd...', '............k.....k.....', '..........kkkkkkkkkkkk..'];
+  function heliS(c, x, y, t) {
+    pix(c, Math.round(x) - 14, Math.round(y), HELI, { r: '#e03c2c', l: '#ff7a5c', d: '#8c1f20', b: '#8fd8f0', w: '#fff0d8', k: '#2c2e38' });
+    const f = Math.floor(t / 45) % 3, w = [20, 13, 6][f]; c.globalAlpha = .75; R(c, x - w, y - 1, w * 2, 1, '#e8f0f0'); c.globalAlpha = 1; R(c, x - 15, y + (f ? 0 : 1), 1, f ? 5 : 3, '#e8f0f0');
   }
-  // smoke that has room to spread is a clump of three billows instead of one ball
-  function clump(c, x, y, r, col) {
-    if (r < 3) { billow(c, x, y, r, col); return; }
-    billow(c, x - r * 0.75, y + r * 0.3, r * 0.65, col); billow(c, x + r * 0.8, y + r * 0.15, r * 0.7, col); billow(c, x, y - r * 0.15, r * 0.9, col);
-  }
-  function puff(c, x, y, r, col, shade) { disc(c, x + 1, y + 1, r, shade); disc(c, x, y, r, col); }
-  function ground(c, y, top, body, y1 = H) {
-    R(c, 0, y, W, y1 - y, body); R(c, 0, y, W, 2, top);
-    const sp = mix(top, body, 0.55);
-    for (let x = 0; x < W; x += 3) if (rnd(x * 13 + y) < 0.45) R(c, x, y + 3 + ((x * 7) % Math.max(1, Math.min(9, y1 - y - 4))), 1, 1, sp);
-  }
-  function far(c, y, col, s = 1) { // distant jagged treeline
-    for (let x = 0; x < W; x += 3) { const h = 3 + Math.floor(rnd(x * 7 + s) * 6); R(c, x, y - h, 2, h, col); R(c, x + 1, y - h + 2, 2, h - 2, col); }
-    R(c, 0, y - 2, W, 3, col);
-  }
-  function cloud(c, x, y, w, cols, r0 = 4) { // cols: [shadow, body, light]
-    const n = Math.max(2, Math.round(w / (r0 + 5)));
-    for (let i = 0; i < n; i++) { const cx = x + r0 + 1 + i * (w - 2 * r0 - 2) / (n - 1), r = r0 + (i > 0 && i < n - 1 ? Math.ceil(r0 / 2) : 0) + ((i * 5) % 2); disc(c, cx + 1, y + 1, r, cols[0]); }
-    for (let i = 0; i < n; i++) { const cx = x + r0 + 1 + i * (w - 2 * r0 - 2) / (n - 1), r = r0 + (i > 0 && i < n - 1 ? Math.ceil(r0 / 2) : 0) + ((i * 5) % 2); disc(c, cx, y, r, cols[1]); }
-    for (let i = 0; i < n; i++) { const cx = x + r0 + 1 + i * (w - 2 * r0 - 2) / (n - 1), r = r0 - 3 + (i > 0 && i < n - 1 ? 2 : 0); disc(c, cx - 2, y - 2, r, cols[2]); }
-    R(c, x + 2, y + r0 - 1, w - 4, 3, cols[0]);
-  }
-
-  // shaded cumulus / cumulonimbus: puffy clusters lit from the upper left, flat dark base. Cached per size+palette.
-  // pal: [base, shadow, body, lit, highlight]
-  const CUC = {};
-  function cumulus(c, x, y, w, h, seed, pal) {
-    const key = w + '_' + h + '_' + seed + pal.join();
-    let cv = CUC[key];
-    if (!cv) {
-      const mk = ART.mk(w, h); cv = mk[0]; const g = mk[1], r = ART.srand(seed * 13 + w * 7 + h);
-      const mask = new Uint8Array(w * h), blobs = [];
-      const n = Math.max(4, Math.round(w / 9));
-      for (let i = 0; i < n; i++) { const k = i / (n - 1), br = h * (0.18 + r() * 0.12); blobs.push([3 + br * 0.5 + (w - 6 - br) * k + (r() - 0.5) * 3, h - br * 0.55 - 2, br]); }
-      const m = Math.max(5, Math.round(w / 12));
-      for (let i = 0; i < m; i++) {
-        const k = i / (m - 1), lift = Math.exp(-(((k - 0.38) / 0.3) ** 2)), br = h * (0.16 + r() * 0.08) * (0.75 + lift * 0.6);
-        blobs.push([6 + (w - 12) * k + (r() - 0.5) * 5, h * (0.66 - lift * 0.42) + (r() - 0.5) * 3, br]);
-      }
-      blobs.sort((a, b) => a[1] - b[1]);
-      const Lx = -0.62, Ly = -0.62, Lz = 0.48;
-      for (const [bx, by, br] of blobs) {
-        const dk = cl(by / h - 0.3, 0, 1) * 0.5, cols = [1, 2, 3, 4].map(i => mix(pal[i], pal[0], i === 4 ? dk * 0.4 : dk));
-        for (let py = Math.floor(by - br); py <= Math.ceil(by + br); py++) for (let px = Math.floor(bx - br); px <= Math.ceil(bx + br); px++) {
-          const xx = px + 0.5 - bx, yy = py + 0.5 - by;
-          if (xx * xx + yy * yy > br * br || px < 0 || py < 0 || px >= w || py >= h) continue;
-          const nx = xx / br, ny = yy / br, nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny));
-          const sh = nx * Lx + ny * Ly + nz * Lz + (rnd(px * 31 + py * 17 + seed) - 0.5) * 0.05;
-          const col = sh > 0.78 ? cols[3] : sh > 0.42 ? cols[2] : sh > 0.0 ? cols[1] : cols[0];
-          g.fillStyle = col; g.fillRect(px, py, 1, 1); mask[py * w + px] = 1;
-        }
-      }
-      for (let px = 0; px < w; px++) { // fill holes between puffs
-        let top = -1; for (let py = 0; py < h; py++) if (mask[py * w + px]) { top = py; break; }
-        if (top >= 0) for (let py = top; py < h - 5; py++) if (!mask[py * w + px]) {
-          let below = false; for (let qy = py + 1; qy < h; qy++) if (mask[qy * w + px]) { below = true; break; }
-          if (below) { g.fillStyle = mix(pal[1], pal[0], 0.3); g.fillRect(px, py, 1, 1); mask[py * w + px] = 1; }
-        }
-      }
-      for (let py = h - 5; py < h; py++) for (let px = 0; px < w; px++) if (mask[py * w + px]) {
-        if (py === h - 1 && rnd(px >> 2) < 0.4) { g.clearRect(px, py, 1, 1); continue; }
-        g.fillStyle = py >= h - 2 ? pal[0] : py === h - 5 ? mix(pal[0], pal[1], 0.7) : mix(pal[0], pal[1], 0.35); g.fillRect(px, py, 1, 1);
-      }
-      CUC[key] = cv;
-    }
-    c.drawImage(cv, Math.round(x), Math.round(y));
-  }
-  const CU_STORM = ['#1a1e28', '#2c3442', '#424c5e', '#5e6a80', '#8290a8'], CU_FLASH = ['#5a6070', '#7a8294', '#9aa2b4', '#bcc4d4', '#e4e8f0'];
-  const CL_WHITE = ['#b8c8d4', '#f2f6f8', '#ffffff'], CL_STORM = ['#1c222c', '#3a4250', '#56606e'];
-
-  // flames: ART sprite (upright) and a leaning hand-drawn flame
-  function fl(c, x, base, h, t, s = 0) {
-    h = Math.max(3, Math.min(40, Math.round(h)));
-    const f = (((Math.floor(t / 90) + s) % 4) + 4) % 4, img = ART.flame(h, f);
-    c.drawImage(img, Math.round(x - img.width / 2), Math.round(base - img.height + 1));
-  }
-  function lflame(c, x, base, h, lean, t, s = 0) {
-    h = Math.max(3, Math.round(h));
-    for (let j = 0; j < h; j++) {
-      const p = j / h, w = Math.sin(t / 70 + j * 0.9 + s * 1.7);
-      const hw = Math.max(0, Math.round((1 - p) * h * 0.22 + 0.4 + w * 0.6 * (1 - p)));
-      const ox = Math.round(x + lean * p * p * h * 0.8 + w * p * 0.8), y = Math.round(base - j);
-      R(c, ox - hw, y, hw * 2 + 1, 1, p > 0.75 ? FIRE[1] : FIRE[0]);
-      if (hw >= 1) R(c, ox - hw + 1, y, hw * 2 - 1, 1, p > 0.55 ? FIRE[2] : FIRE[1]);
-      if (hw >= 2 && p < 0.55) R(c, ox - hw + 2, y, hw * 2 - 3, 1, p < 0.25 ? FIRE[2] : FIRE[3]);
-    }
-  }
-  function smokeCol(c, x, base, n, t, s, dark = '#4a4440', light = '#a8a29a', drift = 0.4, speed = 2600) {
-    for (let i = 0; i < n; i++) {
-      const a = ((t / speed) + i / n + rnd(s + i) * 0.1) % 1, r = 1 + Math.round(a * 4);
-      clump(c, x + Math.sin(a * 6 + i) * 2 + a * 30 * drift, base - 4 - a * 34, r, mix(dark, light, a));
-    }
-  }
-
-  function tree(c, kind, x, base, h, pal, seed = 1) {
-    h = Math.max(4, Math.round(h)); let img, dy;
-    if (kind === 'spruce') { img = ART.spruce(h, pal || ART.PAL.spruce.summer, seed); dy = h + 1; }
-    else if (kind === 'pine') { img = ART.pine(h, pal || ART.PAL.pine.summer, seed); dy = h + 2; }
-    else if (kind === 'aspen') { img = ART.aspen(h, pal || ART.PAL.aspen.summer, seed); dy = h + 2; }
-    else { img = ART.snag(h, seed); dy = h + 1; }
-    c.drawImage(img, Math.round(x - img.width / 2), Math.round(base - dy));
-  }
-  function person(c, x, base, col, torch, hat) {
-    c.drawImage(ART.person(col, !!torch), Math.round(x - 4), Math.round(base - 12));
-    if (hat) { R(c, x - 2, base - 13, 5, 2, '#f2c230'); R(c, x - 3, base - 12, 7, 1, '#c99a20'); }
-  }
-  function cabin(c, x, base, roof, seed = 0) { c.drawImage(ART.cabin(roof || ['#8a3a2a', '#6a2a1a', '#b05a3a'], false, seed), Math.round(x - 11), Math.round(base - 19)); }
-
   function bolt(c, x, y0, y1, s) {
-    let cx = x; const pts = [];
-    for (let y = y0; y <= y1; y++) {
-      if (y > y0 && (y - y0) % 4 === 0) cx += (rnd(s * 31 + y) < 0.5 ? -1 : 1) * (rnd(s + y * 3) < 0.35 ? 2 : 1);
-      pts.push([cx, y]);
-    }
-    pts.forEach(([px, py]) => R(c, px - 1, py, 3, 1, '#ffe680'));
-    pts.forEach(([px, py]) => R(c, px, py, 1, 1, '#ffffff'));
-    return cx;
+    let X = x; const pts = []; for (let y = y0; y <= y1; y++) { if (y > y0 && (y - y0) % 4 === 0) X += (rnd(s * 31 + y) < .5 ? -1 : 1) * (rnd(s + y * 3) < .4 ? 3 : 1); pts.push([X, y]); }
+    glow(c, X, y1, 26, 18, '#c8b8ff', .9); glow(c, x, (y0 + y1) / 2, 16, (y1 - y0) * .7, '#8c7cff', .5); pts.forEach(([a, y]) => R(c, a - 1, y, 3, 1, '#b8a8ff')); pts.forEach(([a, y]) => R(c, a, y, 1, 1, '#ffffff'));
+    for (const k of [.35, .6]) { const [a, y] = pts[Math.floor(pts.length * k)], d = rnd(s + k * 90) < .5 ? -1 : 1; for (let j = 0; j < 7; j++) R(c, a + d * j, y + j * (j % 2 ? 1 : .8), 1, 1, '#c8bcff'); }
   }
-  function arrowH(c, x, y, len, col, dir = 1) { // shaft 2px tall at y..y+1, tip at x + dir*len
-    len = Math.round(len); if (len < 2) return;
-    R(c, dir > 0 ? x : x - len, y, len, 2, col);
-    const tip = x + dir * len;
-    for (let i = 0; i < 4; i++) R(c, tip - dir * i, y - i, 1, 2 + 2 * i, col);
-  }
-  function arrowV(c, x, y, len, col, dir = 1) { // shaft 2px wide at x..x+1, dir 1 = down
-    len = Math.round(len); if (len < 2) return;
-    R(c, x, dir > 0 ? y : y - len, 2, len, col);
-    const tip = y + dir * len;
-    for (let i = 0; i < 4; i++) R(c, x - i, tip - dir * i, 2 + 2 * i, 1, col);
-  }
-  function thermo(c, x, y, h, k) { // chunky panel gauge (same dark panels as the other meters), red fill rises with heat
-    R(c, x - 2, y - 2, 9, h + 9, PANEL); R(c, x - 1, y - 1, 7, h + 7, PANEL2);
-    R(c, x + 1, y + 1, 3, h, '#0e1612');
-    const fh = Math.max(1, Math.round(h * cl(k, 0, 1)));
-    R(c, x + 1, y + 1 + h - fh, 3, fh, '#e0322a'); R(c, x + 1, y + 1 + h - fh, 1, fh, '#ff6a50'); R(c, x + 3, y + 1 + h - fh, 1, fh, '#b02820');
-    R(c, x + 1, y + h + 2, 3, 3, '#e0322a'); R(c, x + 1, y + h + 2, 1, 1, '#ff9a80');
-    for (let i = 3; i < h - 1; i += 5) R(c, x + 5, y + 1 + i, 1, 1, '#5a7a68');
-  }
-  function drop(c, x, y, s, col = '#3b8bd9') { // shaded drop: round part centred at (x,y), radius s
-    if (s < 1) return;
-    const dk = mix(col, '#0a2050', 0.4), lt = mix(col, '#ffffff', 0.55);
-    disc(c, x, y, s, dk);
-    for (let r = 0; r < s + 1; r++) { const w = 1 + 2 * Math.floor(r * s / (s + 1)); R(c, x - (w >> 1), y - 2 * s - 1 + r, w, 1, r > 0 ? col : dk); if (w > 1) R(c, x + (w >> 1), y - 2 * s - 1 + r, 1, 1, dk); }
-    if (s > 1) disc(c, x - 1, y - 1, s - 1, col);
-    R(c, x - Math.ceil(s / 2), y - Math.floor(s / 3) - 1, 1, Math.max(1, Math.floor(s / 2)), lt);
-    if (s > 2) R(c, x - Math.ceil(s / 2) + 1, y - Math.floor(s / 3) - 2, 1, 1, '#ffffff');
-  }
-  function sun(c, x, y, r, col, t) { // soft glowing halo + shaded disc, light from upper left
-    const pulse = Math.floor(t / 400) % 2;
-    c.globalAlpha = 0.2; disc(c, x, y, r + 3 + pulse, mix(col, '#ffffff', 0.5));
-    c.globalAlpha = 0.35; disc(c, x, y, r + 1 + pulse, col); c.globalAlpha = 1;
-    disc(c, x, y, r, mix(col, '#c04010', 0.3));
-    disc(c, x - 1, y - 1, Math.max(1, r - 1), col);
-    if (r > 3) disc(c, x - 2, y - 2, Math.max(1, r - 4), mix(col, '#ffffff', 0.5));
-    if (r > 2) R(c, x - Math.floor(r / 2) - 1, y - Math.floor(r / 2) - 1, 2, 2, '#fffbe0');
-  }
-  function check(c, x, y, col = '#4fd65a') {
-    [[0, 3], [1, 4], [2, 5], [3, 4], [4, 3], [5, 2], [6, 1], [7, 0]].forEach(([dx, dy]) => { R(c, x + dx, y + dy, 2, 2, '#1f6a2a'); });
-    [[0, 3], [1, 4], [2, 5], [3, 4], [4, 3], [5, 2], [6, 1], [7, 0]].forEach(([dx, dy]) => R(c, x + dx, y + dy - 1, 2, 2, col));
-  }
-  function mflame(c, x, y) { // 5x7 flame icon
-    R(c, x + 2, y, 1, 1, FIRE[1]); R(c, x + 1, y + 1, 3, 2, FIRE[1]); R(c, x, y + 3, 5, 3, FIRE[0]); R(c, x + 1, y + 3, 3, 3, FIRE[1]); R(c, x + 2, y + 3, 1, 3, FIRE[2]); R(c, x + 1, y + 6, 3, 1, FIRE[0]);
-  }
-  // pixel patterns
-  function pix(c, x, y, rows, map) { rows.forEach((row, j) => { for (let i = 0; i < row.length; i++) { const k = map[row[i]]; if (k) R(c, x + i, y + j, 1, 1, k); } }); }
-  const FL7 = ['...a...', '...ba..', '..bab..', '..bccb.', '.bccdb.', '.bcddcb', '.acddca', '..acca.', '...aa..'];
-  const FL5 = ['..a..', '.bab.', '.bcb.', 'bcdcb', 'acdca', '.aaa.'];
-  const BOLT = ['..ly', '.ly.', 'lyye', '.ye.', 'ye..', 'e...'];
-  const IGC = { a: '#c0301a', b: '#ff7a1a', c: '#ffd23f', d: '#fff3b0', l: '#fff3b0', y: '#ffd23f', e: '#c8961a' };
-  // "fire started" icon, 13x13 box: bolt + new flame, a lit match, or a single flame with sparks
-  function igIcon(c, x, y, kind) {
-    if (kind === 'bolt') { pix(c, x + 1, y, BOLT, IGC); pix(c, x + 5, y + 5, FL5, IGC); R(c, x + 3, y + 11, 9, 1, '#6a4a2a'); R(c, x + 4, y + 11, 3, 1, '#8a6a3a'); }
-    else if (kind === 'match') {
-      pix(c, x + 3, y, FL7, IGC);
-      R(c, x + 5, y + 8, 3, 2, '#a8302a'); R(c, x + 5, y + 8, 1, 1, '#d85a3a'); R(c, x + 7, y + 9, 1, 1, '#7a2018');
-      R(c, x + 6, y + 10, 1, 3, '#e8c890'); R(c, x + 7, y + 10, 1, 3, '#a8885a');
-    } else {
-      pix(c, x + 3, y + 1, FL7, IGC);
-      R(c, x + 1, y + 2, 1, 1, '#ffd23f'); R(c, x + 11, y + 4, 1, 1, '#ff7a1a'); R(c, x + 10, y + 1, 1, 1, '#fff3b0');
-      R(c, x + 2, y + 10, 9, 2, '#6a4a2a'); R(c, x + 2, y + 10, 9, 1, '#8a6a3a'); R(c, x + 10, y + 10, 1, 2, '#c89a52');
-    }
-  }
-  // "area burned" icon: a 4x3 map grid (17x13) with a blackened burned patch
-  function mapIcon(c, x, y) {
-    R(c, x, y, 17, 13, '#2a5a32');
-    const burnt = { '1,0': 1, '1,1': 1, '2,1': 1, '2,2': 1 };
-    for (let j = 0; j < 3; j++) for (let i = 0; i < 4; i++) {
-      const tx = x + 1 + i * 4, ty = y + 1 + j * 4;
-      if (burnt[i + ',' + j]) { R(c, tx, ty, 3, 3, '#2a1e18'); R(c, tx, ty, 1, 1, '#5a4a40'); R(c, tx + 2, ty + 2, 1, 1, '#140e0a'); }
-      else { R(c, tx, ty, 3, 3, (i + j) % 2 ? '#4f8f55' : '#5fa058'); R(c, tx, ty, 1, 1, '#8cc06a'); R(c, tx + 2, ty + 2, 1, 1, '#3b7042'); }
-    }
-    R(c, x + 5, y + 4, 3, 1, '#2a1e18'); R(c, x + 8, y + 5, 1, 3, '#2a1e18'); R(c, x + 9, y + 8, 3, 1, '#2a1e18');
-    R(c, x + 10, y + 6, 1, 1, '#ff7a1a');
-  }
-  function snowflake(c, x, y, col = '#ffffff') { R(c, x + 3, y, 1, 7, col); R(c, x, y + 3, 7, 1, col); R(c, x + 1, y + 1, 1, 1, col); R(c, x + 5, y + 1, 1, 1, col); R(c, x + 1, y + 5, 1, 1, col); R(c, x + 5, y + 5, 1, 1, col); }
+  function hose(c, x0, y0, x1, y1, t, arc, n = 9) { for (let i = 0; i < n; i++) { const q = (t / 480 + i / n) % 1, x = lerp(x0, x1, q), y = lerp(y0, y1, q) - Math.sin(q * Math.PI) * arc; R(c, x, y, 2, 1 + (i & 1), i % 3 ? '#8fd8f4' : '#f0fcff'); } glow(c, x1, y1, 8, 6, '#a8d8e0', .4); }
 
-  // 3x5 pixel font for numbers and a few letters
-  const FONT = {
-    0: '111101101101111', 1: '010110010010111', 2: '111001111100111', 3: '111001011001111', 4: '101101111001001',
-    5: '111100111001111', 6: '111100111101111', 7: '111001001010010', 8: '111101111101111', 9: '111101111001111',
-    '%': '1100111010001000101110011', '.': '000000000000010', '+': '000010111010000', '!': '010010010000010', '-': '000000111000000',
-    A: '010101111101101', C: '111100100100111', D: '110101101101110', F: '111100110100100', H: '101101111101101',
-    J: '001001001101111', K: '101101110101101', M: '1000111011101011000110001', N: '110101101101101', O: '111101101101111',
-    R: '110101110101101', S: '111100111001111', Y: '101101010010010', T: '111010010010010', E: '111100110100111', P: '110101110100100', U: '101101101101111', I: '111010010010111', L: '100100100100111', W: '1000110001101011010101010', G: '111100101101111', B: '110101110101110', V: '101101101101010', ' ': '000000000000000'
-  };
-  function txt(c, s, x, y, col, sc = 1, shadow) {
-    s = String(s); let cx = Math.round(x);
-    for (const ch of s) {
-      const g = FONT[ch], gw = g && g.length === 25 ? 5 : 3;
-      if (g) for (let i = 0; i < g.length; i++) if (g[i] === '1') {
-        if (shadow) R(c, cx + (i % gw) * sc + sc, y + Math.floor(i / gw) * sc + sc, sc, sc, shadow);
-        R(c, cx + (i % gw) * sc, y + Math.floor(i / gw) * sc, sc, sc, col);
-      }
-      cx += (gw + 1) * sc;
-    }
+  // ---------- small signs ----------
+  const FL7 = ['...a...', '...ba..', '..bab..', '..bccb.', '.bccdb.', '.bcddcb', '.acddca', '..acca.', '...aa..'], FL5 = ['..a..', '.bab.', '.bcb.', 'bcdcb', 'acdca', '.aaa.'], BOLT = ['..ly', '.ly.', 'lyye', '.ye.', 'ye..', 'e...'];
+  const IGC = { a: '#c83418', b: '#ff7a1a', c: '#ffc838', d: '#fff6c4', l: '#fff3b0', y: '#ffd23f', e: '#c8961a' };
+  function igIcon(c, x, y, kind) {   // how a fire starts, 13x13: a bolt with a new flame, a lit match, or one flame
+    if (kind === 'bolt') { pix(c, x + 1, y, BOLT, IGC); pix(c, x + 5, y + 5, FL5, IGC); R(c, x + 3, y + 11, 9, 1, '#6a4a2a'); R(c, x + 4, y + 11, 3, 1, '#a07c48'); }
+    else if (kind === 'match') { pix(c, x + 3, y, FL7, IGC); R(c, x + 5, y + 8, 3, 2, '#a8302a'); R(c, x + 5, y + 8, 1, 1, '#e87a5a'); R(c, x + 6, y + 10, 1, 3, '#f0d8a0'); R(c, x + 7, y + 10, 1, 3, '#a8885a'); }
+    else { pix(c, x + 3, y + 1, FL7, IGC); R(c, x + 1, y + 2, 1, 1, '#ffd23f'); R(c, x + 11, y + 4, 1, 1, '#ff7a1a'); R(c, x + 2, y + 10, 9, 2, '#6a4a2a'); R(c, x + 2, y + 10, 9, 1, '#a07c48'); }
   }
-  const tw = (s, sc = 1) => [...String(s)].reduce((a, ch) => a + ((FONT[ch] && FONT[ch].length === 25) ? 6 : 4) * sc, 0) - sc;
+  function mapIcon(c, x, y) {   // area burned, 17x13: a little map with a black patch
+    R(c, x, y, 17, 13, INK.line); R(c, x + 1, y + 1, 15, 11, '#2c6e3e'); const burnt = (a, b) => Math.hypot((a - 8) / 6, (b - 6) / 4) < .7 + .5 * noise(a * .6, b * .7);
+    for (let b = 1; b < 12; b++) for (let a = 1; a < 16; a++) R(c, x + a, y + b, 1, 1, burnt(a, b) ? ((a + b) % 3 ? '#1c1418' : '#4a3a34') : (a * 3 + b * 5) % 7 < 2 ? '#8cc050' : (a + b) % 2 ? '#3c8a44' : '#246038'); R(c, x + 11, y + 4, 1, 1, '#ff8a2a'); R(c, x + 5, y + 9, 1, 1, '#ff8a2a');
+  }
+  const flakeS = (c, x, y, col = '#ffffff') => { R(c, x + 3, y, 1, 7, col); R(c, x, y + 3, 7, 1, col); for (const [a, b] of [[1, 1], [5, 1], [1, 5], [5, 5]]) R(c, x + a, y + b, 1, 1, col); };
+  const sunS = (c, x, y) => { disc(c, x + 3, y + 3, 2, '#ffd23f'); R(c, x + 2, y + 2, 1, 1, '#fffbe0'); for (const [a, b] of [[3, -1], [3, 7], [-1, 3], [7, 3], [0, 0], [6, 0], [0, 6], [6, 6]]) R(c, x + a, y + b, 1, 1, '#ffb83a'); };
+  const logS = (c, x, y, w = 12) => { R(c, x, y, w, 3, '#6a4424'); R(c, x, y, w, 1, '#b4824a'); R(c, x + w - 2, y, 2, 3, '#e0b878'); R(c, x + w - 1, y + 1, 1, 1, '#8a5a2b'); };
+  function shares(c, p, bolts) {   // two bars, fires started and area burned: lightning from the left, people from the right
+    panel(c, 0, 68, W, 40, 1); const k = .2 + .8 * ease(seg(p, 0, .4)), DIM = '#35525a', col = bolts ? '#ffce3a' : '#ff8430';
+    [[45, 0], [81, 1]].forEach(([v, r]) => {
+      const y = 74 + r * 17, bw = 124, x0 = 26, a = Math.round(bw * v / 100 * k), b = Math.round(bw * (100 - v) / 100 * k), ca = bolts ? col : DIM, cb = bolts ? DIM : col;
+      if (r) mapIcon(c, 4, y - 2); else igIcon(c, 6, y - 2, bolts ? 'bolt' : 'match'); R(c, x0 - 1, y - 1, bw + 2, 11, INK.slot);
+      const fill = (x, w, q) => { R(c, x, y, w, 9, q); R(c, x, y, w, 1, mix(q, '#fff6d0', .5)); R(c, x, y + 7, w, 2, mix(q, '#401408', .22)); for (let i = 0; i < w; i += 2) R(c, x + i + (r & 1), y + 6, 1, 1, mix(q, '#401408', .14)); }; fill(x0, a, ca); fill(x0 + bw - b, b, cb);
+      const i1 = bolts ? '#7a5210' : '#7c9a9c', i2 = bolts ? '#7c9a9c' : '#7a2c0c'; if (a > 8) [[2, 0], [1, 1], [1, 2], [0, 3], [1, 3], [2, 3], [1, 4], [0, 5], [0, 6]].forEach(([dx, dy]) => R(c, x0 + 3 + dx, y + 1 + dy, 1, 1, i1)); if (b > 8) { const X = x0 + bw - 7; R(c, X + 1, y + 1, 2, 2, i2); R(c, X, y + 3, 4, 3, i2); R(c, X, y + 6, 1, 2, i2); R(c, X + 3, y + 6, 1, 2, i2); }
+      txt(c, Math.round((bolts ? v : 100 - v) * k) + '%', 154, y - 1, col, 2, '#04090c');
+    });
+  }
+  function meter(c, x, y, w, label, value, k, col) { panel(c, x, y, w, 44); txt(c, label, x + Math.floor((w - tw(label)) / 2), y + 4, INK.text); txt(c, value, x + Math.floor((w - tw(value, 2)) / 2), y + 12, mix(col, '#fff4d0', .45), 2, '#04090c'); bar(c, x + 5, y + 27, w - 10, 6, k, col); for (let i = 0; i < 5; i++) R(c, x + 6 + Math.round(i * (w - 13) / 4), y + 35, 1, i % 2 ? 1 : 2, INK.line); }
 
-  // split bars: fires vs area, lightning (yellow) vs people (orange)
-  function splitBars(c, p, hiLightning) {
-    R(c, 0, 68, W, 40, PANEL); R(c, 0, 68, W, 1, '#2f4a3a');
-    const k = 0.2 + 0.8 * ease(seg(p, 0, 0.4)), rows = [[45, 0], [81, 1]];
-    const LC = '#ffd23f', HC = '#ff7a1a', DIM = '#46564e';
-    rows.forEach(([v, r]) => {
-      const y = 75 + r * 17, bw = 124, x0 = 26;
-      if (r === 0) igIcon(c, 6, y - 2, hiLightning ? 'bolt' : 'match'); else mapIcon(c, 4, y - 2);
-      R(c, x0 - 1, y - 1, bw + 2, 11, '#0e1a14');
-      const wl = Math.round(bw * v / 100 * k), wh = Math.round(bw * (100 - v) / 100 * k);
-      const cl1 = hiLightning ? LC : DIM, cl2 = hiLightning ? DIM : HC;
-      R(c, x0, y, wl, 9, cl1); R(c, x0, y, wl, 1, mix(cl1, '#ffffff', 0.4));
-      R(c, x0 + bw - wh, y, wh, 9, cl2); R(c, x0 + bw - wh, y, wh, 1, mix(cl2, '#ffffff', 0.4));
-      if (wl > 8) { const bx = x0 + 3; [[2, 0], [1, 1], [1, 2], [0, 3], [1, 3], [2, 3], [1, 4], [0, 5], [0, 6]].forEach(([dx, dy]) => R(c, bx + dx, y + 1 + dy, 1, 1, hiLightning ? '#5a4a10' : '#2a3a32')); }
-      if (wh > 8) { const bx = x0 + bw - 7; R(c, bx + 1, y + 1, 2, 2, hiLightning ? '#2a3a32' : '#6a2a0a'); R(c, bx, y + 3, 4, 3, hiLightning ? '#2a3a32' : '#6a2a0a'); R(c, bx, y + 6, 1, 2, hiLightning ? '#2a3a32' : '#6a2a0a'); R(c, bx + 3, y + 6, 1, 2, hiLightning ? '#2a3a32' : '#6a2a0a'); }
-      const num = Math.round((hiLightning ? v : 100 - v) * k);
-      txt(c, num + '%', 154, y - 1, hiLightning ? LC : HC, 2);
+  // ---------- fire that crosses a grove, row by row ----------
+  // o: rows, mood, ash: burnt land, x(j): where the front stands in row j, back(j): the slow edge upwind, h(j): flames, lean, dry, state(o, j)
+  function front(c, t, o) {
+    const n = o.rows.length;
+    o.rows.forEach((rw, j) => { const xr = o.x(j), xl = o.back ? o.back(j) : -5, ya = j ? Math.round((o.rows[j - 1].y + rw.y) / 2) : 0, yb = j < n - 1 ? Math.round((rw.y + o.rows[j + 1].y) / 2) : H; if (xr > xl && o.ash) { const a = Math.max(0, Math.round(xl)), b = Math.min(W, Math.round(xr)); if (b > a) c.drawImage(o.ash, a, ya, b - a, yb - ya, a, ya, b - a, yb - ya); } });
+    o.rows.forEach((rw, j) => {
+      const xr = o.x(j), xl = o.back ? o.back(j) : -99, h = o.h(j);
+      trees(c, rw, o.mood, z => { if (o.state) { const s = o.state(z, j); if (s !== undefined) return s; } if (z.x > xr + 1 || z.x < xl - 1) return 0; const d = Math.min(xr - z.x, z.x - xl); return d < 5 ? .5 : d < 13 ? 1 : 2; }, o.dry || 0);
+      if (o.back && xl > -6 && h > 1) blaze(c, xl, xl + 6, rw.y, Math.min(8, h * .45), t, j + 9, .1, 4);
+      if (h > 1 && xr > -8 && xr < W + 24) { const w = (o.deep || 13) * (.6 + .4 * j / n); lit(c, xr - w * .4, rw.y - h * .3, h * 1.5, (o.lit || .55), t); blaze(c, xr - w, xr, rw.y, h, t, j + 1, o.lean || 0, 4); }
     });
   }
 
-  // labelled meter panel: TEMP (red, rising) and HUMIDITY (blue, falling). Words + numbers so nobody has to decode an icon.
-  function meter(c, x, y, w, label, value, k, col, hi, lo, icon, t) {
-    R(c, x, y, w, 52, PANEL); R(c, x + 1, y + 1, w - 2, 50, PANEL2);
-    txt(c, label, x + Math.floor((w - tw(label)) / 2), y + 4, '#cfe0d4');
-    txt(c, value, x + Math.floor((w - tw(value, 2)) / 2), y + 12, hi, 2);
-    const bx = x + Math.floor(w / 2) - 4, by = y + 25, bh = 18;
-    R(c, bx, by, 8, bh, '#0e1612');
-    const fh = Math.max(1, Math.round(bh * cl(k, 0, 1)));
-    R(c, bx, by + bh - fh, 8, fh, col); R(c, bx, by + bh - fh, 2, fh, hi); R(c, bx + 6, by + bh - fh, 2, fh, lo);
-    icon(c, x + 6, by + bh - 3, t);
+  // ---------- a wall of earth, for looks underground ----------
+  // layers: [[lower edge, [dark, mid, light, fleck], grain]]; o: { stones: y, roots, water }
+  function wall(k, y0, layers, o = {}) {
+    return memo('wl' + k, () => {
+      const b = buf(), e = srand(k.length * 57 + 5), y1 = layers[layers.length - 1][0];
+      for (let X = 0; X < W; X++) for (let y = y0; y < y1; y++) {
+        let i = 0; while (i < layers.length - 1 && y > layers[i][0] + 3 * (noise(X * .06, i * 7 + 2) - .5)) i++; const C = layers[i][1], g = layers[i][2] || .3, v = noise(X * .08 + i * 9, y * g) * .6 + noise(X * .31, y * g * 1.7 + 4) * .4 + (bay(X, y) - .5) * .2; b.set(X, y, C[v > .68 ? 2 : v > .4 ? 1 : 0]);
+        if (C[3] && noise(X * .5 + 9, y * .9 + i * 5) > .8) b.set(X, y, C[3]);
+      }
+      if (o.roots) for (let n = 0; n < o.roots; n++) { let X = e() * W, y = y0 + 1; const l = 8 + e() * 16, d = e() < .5 ? -1 : 1; for (let j = 0; j < l; j++) { b.set(X, y + j, o.rootc || '#8a5c38'); if (j < l * .4) b.set(X + 1, y + j, '#5a3826'); if (e() < .4) X += d * (e() < .8 ? 1 : -1); if (j > 4 && e() < .12) for (let q = 1; q < 5; q++) b.set(X - d * q, y + j + q * .7, o.rootc || '#8a5c38'); } }
+      if (o.stones) for (let n = 0; n < 34; n++) { const X = e() * W, y = o.stones + 2 + e() * (y1 - o.stones - 4), w = 2 + e() * 5, h = 1 + w * .4; for (let j = 0; j < h; j++) for (let q = -w * .5; q < w * .5; q++) if (Math.hypot(q / (w * .5), (j - h / 2) / (h * .7)) < 1) b.set(X + q, y + j, j < 1 ? '#c0b49c' : q < 0 ? '#8c8478' : '#5c5650'); b.set(X + w * .2, y + h, '#2c2420'); }
+      return b.done();
+    });
   }
-  function humidity(c, x, y, L, t) {
-    const rh = Math.round(85 - 70 * L);
-    meter(c, x, y, 40, 'HUMIDITY', rh + '%', rh / 100, '#3b8bd9', '#8fd3ff', '#245a9a', (c, ix, iy) => drop(c, ix, iy, 3, '#3b8bd9'), t);
+  const wetOf = (k, img, y0) => memo('wt' + k, () => { const [s, x] = mk(W, H); x.drawImage(img, 0, 0); x.globalCompositeOperation = 'source-atop'; x.globalAlpha = .56; for (let y = y0; y < H; y++) R(x, 0, y, W, 1, mix('#2484ac', '#103c68', (y - y0) / (H - y0))); return s; });
+  function waterline(c, y, t, x0 = 0, x1 = W) {   // the water table: a bright, softly rocking edge with light sinking below it
+    for (let x = x0; x < x1; x++) { const w = Math.round(Math.sin(x * .16 + t / 520) * .7); R(c, x, y + w, 1, 1, (x + Math.floor(t / 300)) % 9 < 6 ? '#8fe0f4' : '#e0fcff'); c.globalAlpha = .35; R(c, x, y + w + 1, 1, 2, '#5cb8dc'); c.globalAlpha = 1; }
+    for (let i = 0; i < 9; i++) { const q = (t / (2600 + i * 210) + rnd(i)) % 1; c.globalAlpha = .5 * Math.sin(q * Math.PI); R(c, x0 + rnd(i + 4) * (x1 - x0 - 8), y + 5 + rnd(i + 9) * Math.max(4, H - y - 16), 3 + rnd(i) * 5, 1, '#7cc8e8'); } c.globalAlpha = 1;
   }
-  function tempMeter(c, x, y, L, t) {
-    const tc = Math.round(12 + 23 * L);
-    meter(c, x, y, 34, 'TEMP', tc + 'C', 0.15 + 0.8 * L, '#e0322a', '#ff8a6a', '#a01e18', (c, ix, iy) => { R(c, ix - 1, iy - 3, 3, 4, '#ff7a1a'); R(c, ix, iy - 5, 1, 2, '#ffd23f'); R(c, ix, iy - 2, 1, 2, '#ffd23f'); R(c, ix - 2, iy + 1, 5, 1, '#6a4a2a'); }, t);
+  function coals(c, cx, cy, rx, ry, n, t, k = 1, s = 0) {   // smouldering: a heart of ember in the dark, no flames
+    glow(c, cx, cy, rx * 1.9, ry * 1.9, '#b83c10', .6 * k); glow(c, cx, cy, rx * 1.2, ry * 1.2, '#ff7a20', (.5 + .12 * Math.sin(t / 240)) * k);
+    for (let i = 0; i < n * k; i++) { const a = rnd(i + s) * 6.283, q = Math.sqrt(rnd(i + s + 50)), pu = .5 + .5 * Math.sin(t / 210 + i * 1.9); R(c, cx + Math.cos(a) * q * rx, cy + Math.sin(a) * q * ry, 1 + (i % 3 === 0), 1, pu > .75 ? '#fff0a0' : pu > .5 ? '#ffc030' : pu > .22 ? '#ff7a1a' : '#b02c14'); }
   }
 
   // ---------- 1. Fire Weather Index ----------
-  function fwi(c, t) {
-    begin(c);
-    const p = ph(t, 5200);
-    let L = ease(seg(p, 0.06, 0.78)); if (p > 0.9) L = 1 - ease(seg(p, 0.9, 1));
-    sky(c, mix('#6fb8e6', '#e88a4a', L), mix('#cfe9f4', '#f8d890', L), 0, 84);
-    const sr = 4 + Math.round(L * 6);
-    sun(c, 16, 16, sr, mix('#fff1a0', '#ff9a2a', L), t, mix('#ffe680', '#ffb040', L));
-    tempMeter(c, 34, 4, L, t);
-    humidity(c, 72, 4, L, t);
-    const nw = Math.floor(L * 5 + 0.3);
-    for (let i = 0; i < nw; i++) {
-      const y = 46 + i * 6 - (i % 2) * 2, x = ((t / (14 - i) + i * 41) % 140) - 24;
-      R(c, x, y, 14, 1, '#ffffff'); R(c, x + 10, y - 1, 5, 1, '#ffffff'); R(c, x + 15, y - 2, 1, 1, '#ffffff');
-    }
-    ground(c, 84, mix('#4f8f3a', '#a88a44', L), mix('#3a2a1a', '#5a4024', L));
-    const pal = pmix(ART.PAL.spruce.summer, DRYPAL, L * 0.85);
-    for (let i = 0; i < 7; i++) tree(c, 'spruce', 8 + i * 15 + (i % 2) * 3, 85, 16 + (i * 5) % 9, pal, i);
-    // gauge
-    R(c, 118, 4, 72, 102, PANEL); R(c, 119, 5, 70, 100, PANEL2);
-    const li = Math.min(4, Math.floor(L * 5));
-    for (let i = 0; i < 5; i++) {
-      const y = 92 - (i + 1) * 17 + 3, lit = i <= li;
-      R(c, 140, y, 24, 14, lit ? FWI[i] : mix(FWI[i], PANEL2, 0.72));
-      if (lit) { R(c, 140, y, 24, 2, mix(FWI[i], '#ffffff', 0.35)); R(c, 140, y + 12, 24, 2, mix(FWI[i], '#000000', 0.2)); }
-      if (i === li && Math.floor(t / 240) % 2) { R(c, 139, y - 1, 26, 1, '#ffffff'); R(c, 139, y + 14, 26, 1, '#ffffff'); R(c, 139, y, 1, 14, '#ffffff'); R(c, 164, y, 1, 14, '#ffffff'); }
-    }
-    const py = Math.round(91 - L * 80);
-    for (let i = 0; i < 5; i++) R(c, 130 + i, py - (4 - i), 1, (4 - i) * 2 + 1, '#ffffff');
-    R(c, 124, py - 1, 6, 3, '#ffffff');
-    fl(c, 177, 96, 3 + L * 17, t);
-    R(c, 168, 97, 18, 2, '#4a3020');
-  }
+  const fwi = loop(5200, (c, t, p) => {
+    let L = ease(seg(p, .06, .74)); if (p > .92) L = 1 - ease(seg(p, .92, 1));
+    c.drawImage(backdrop('day', 50, { k: 'fwi', sun: [104, 20, 5], clouds: [[-8, 47, 70, 26, 5], [118, 50, 80, 30, 11]] }), 0, 0); veil(c, L, backdrop('heat', 50, { k: 'fwi', sun: [104, 20, 9] }));
+    c.drawImage(land('day', 50, 96, { k: 'fwi' }), 0, 0); veil(c, L, land('heat', 50, 96, { k: 'fwi' }));
+    const g = grove('fwi', -4, 196, [[56, 9, 14, 5, 'sssp'], [66, 14, 20, 12, 'ssap'], [80, 20, 28, 27, 'sspa'], [95, 28, 36, 44, 'sps']]); g.forEach((r, i) => trees(c, r, 'day', z => (i > 2 && z.x > 56 && z.x < 92 ? -1 : 0), L));
+    air(c, t, 0, 146, 48, 78, 2 + Math.round(L * 5), .3 + .5 * L); grades(c, 'day', 'heat', L, t, { beams: [[20, 16], [64, 24]] }); motes(c, t, L > .5 ? 'ash' : 'pollen', 14, 40, 96);
+    const tc = Math.round(12 + 23 * L), rh = Math.round(85 - 70 * L); meter(c, 4, 4, 36, 'TEMP', tc + 'C', .12 + .82 * L, '#ec5030'); meter(c, 43, 4, 42, 'HUMIDITY', rh + '%', rh / 100, '#3b9bd9');
+    panel(c, 142, 3, 47, 102); const li = Math.min(4, Math.floor(L * 5));
+    for (let i = 0; i < 5; i++) { const y = 85 - i * 19, on = i <= li, col = on ? FWI[i] : mix(FWI[i], INK.bg, .74); R(c, 154, y - 1, 18, 17, INK.slot); R(c, 155, y, 16, 15, col); R(c, 155, y, 16, 1, mix(col, '#fff6d0', on ? .55 : .15)); R(c, 155, y + 12, 16, 3, mix(col, '#1c0c20', .25)); if (on) for (let q = 0; q < 16; q += 2) R(c, 155 + q, y + 11, 1, 1, mix(col, '#1c0c20', .2)); if (i === li) { glow(c, 163, y + 7, 22, 18, FWI[i], .4 + .15 * Math.sin(t / 220)); } }
+    const y = Math.round(96 - L * 82); for (let i = 0; i < 4; i++) R(c, 149 + i, y - 3 + i, 1, 7 - 2 * i, i ? INK.hi : '#fff4c8'); logS(c, 173, 98, 13); glow(c, 179, 92 - L * 10, 12 + L * 12, 14 + L * 18, '#c8501a', .7); flame(c, 179, 98, 5 + L * 26, t); flame(c, 176, 99, 3 + L * 12, t, 3); flame(c, 183, 99, 3 + L * 10, t, 6);
+  });
 
   // ---------- 2. Wind ----------
-  function wind(c, t) {
-    begin(c);
-    const p = ph(t, 5000), k = lerp(0.06, 1, seg(p, 0, 0.88));
-    sky(c, '#7fbfe6', '#d6edf5', 0, 86);
-    far(c, 74, '#5f8f8a', 2);
-    ground(c, 86, '#4f8f3a', '#3a2a1a');
-    const x0 = 62, xr = x0 + k * 122, xl = x0 - k * 24;
-    if (k > 0) R(c, xl, 86, xr - xl, 2, '#2a2420');
-    for (let i = 0; i < 21; i++) {
-      const x = 4 + i * 9, burnt = k > 0 && x > xl + 1 && x < xr - 3;
-      tree(c, burnt ? 'snag' : 'spruce', x, 86, 18 + (i * 7) % 8, null, i);
-    }
-    if (k > 0) for (let i = 0; i < 12; i++) {
-      const a = ((t / 3000) + i / 12) % 1, sx = lerp(xl, xr, rnd(i)) + a * 40, sy = 66 - a * 44;
-      clump(c, sx, sy, 2 + a * 4, mix('#4a4440', '#c0bab2', a));
-    }
-    if (k > 0) {
-      for (let j = 0; j < 4; j++) lflame(c, xr - j * 5, 87, 15 + ((j * 5) % 7), 1, t, j);
-      for (let j = 0; j < 2; j++) lflame(c, xl + j * 4, 87, 4 + j, 0.8, t, j + 7);
-    }
-    // wind arrow + streaks
-    for (let i = 0; i < 5; i++) { const x = ((t / 7 + i * 53) % 220) - 20, y = 22 + i * 7; R(c, x, y, 10, 1, '#ffffff'); R(c, x + 10, y - 1, 3, 1, '#ffffff'); }
-    arrowH(c, 70, 9, 46, '#ffffff', 1);
-    // speed arrows
-    R(c, x0 - 1, 94, 2, 10, '#ffffff');
-    arrowH(c, x0 + 2, 98, Math.min(120, xr - x0 - 2), '#ff7a1a', 1);
-    arrowH(c, x0 - 2, 98, x0 - xl - 2, '#ffd23f', -1);
-  }
+  const wind = loop(5000, (c, t, p) => {
+    const k = lerp(.06, 1, seg(p, 0, .88)), x0 = 62, xr = x0 + k * 122, xl = x0 - k * 24, gy = 90, F = [.55, .8, 1, .92];
+    c.drawImage(backdrop('gold', 40, { k: 'wind', sun: [34, 20, 5], clouds: [[60, 38, 74, 22, 8], [-20, 36, 50, 14, 3], [140, 40, 70, 26, 21]] }), 0, 0); c.drawImage(land('gold', 40, gy, { k: 'wind' }), 0, 0);
+    plume(c, xr - 12, 56, t, { n: 20, h: 58, dx: 96, r0: 4, r1: 13, a: 'soot', b: 'mid', warm: 1, sp: 3000, al: .85, bend: 1.1 });
+    front(c, t, { rows: grove('wind', -2, 196, [[47, 9, 13, 5, 's'], [58, 13, 18, 9, 'sssp'], [72, 19, 26, 14, 'ssp'], [88, 25, 33, 21, 'sss']]), mood: 'gold', ash: land('gold', 40, gy, { k: 'windash', ramp: ASH }), x: j => x0 + (xr - x0) * F[j], back: j => x0 - (x0 - xl) * F[j], h: j => 12 + j * 6, lean: .8, deep: 18 });
+    embers(c, xr - 14, xr, 74, 44, t, 16, 34); air(c, t, 0, W, 14, 66, 7, .6); grade(c, 'gold', t, { beams: [[4, 18]] }); lit(c, xr - 8, 78, 26, .5, t);
+    tag(c, 'WIND', 78, 5); arrow(c, 107, 9, 34, 0, '#fff4d8');
+    R(c, x0 - 1, 93, 3, 12, '#0a1c22'); R(c, x0, 94, 1, 10, '#fff4d8'); arrow(c, x0 + 3, 98, Math.min(122, xr - x0 - 3), 0, '#ff8a2a'); arrow(c, x0 - 3, 98, x0 - xl - 3, 2, '#ffd23f');
+  });
 
   // ---------- 2b. Spot fires: an ember jumps the river ----------
-  function spot(c, t) {
-    begin(c);
-    const p = ph(t, 6000), gy = 84, rx0 = 70, rx1 = 98, lx = 144;
-    const fly = seg(p, 0.1, 0.46), landed = p >= 0.46, g = ease(seg(p, 0.54, 0.96));
-    sky(c, '#8a9aa4', '#f0c08a', 0, gy);
-    far(c, gy - 4, '#7a7a6a', 12);
-    // big smoke plume leaning downwind
-    for (let i = 0; i < 12; i++) { const a = ((t / 3200) + i / 12) % 1; clump(c, 30 + a * 70 + Math.sin(a * 7 + i) * 3, 52 - a * 46, 3 + a * 7, mix('#3a3430', '#9a928a', a)); }
-    // ground with a river gap
-    R(c, 0, gy, W, H - gy, '#3a2a1a'); R(c, 0, gy, W, 2, '#4f7a34'); R(c, 0, gy, 66, 2, '#241c16');
-    for (let x = 0; x < W; x += 3) if (rnd(x * 13) < 0.45) R(c, x, gy + 4 + (x * 7) % 9, 1, 1, '#4a3622');
-    R(c, rx0 - 3, gy, rx1 - rx0 + 6, 3, '#c8b070'); R(c, rx0, gy, rx1 - rx0, 9, '#2f6fa8'); R(c, rx0, gy, rx1 - rx0, 1, '#8fd3ff');
-    for (let i = 0; i < 4; i++) R(c, rx0 + 2 + ((t / 70 + i * 9) % (rx1 - rx0 - 6)), gy + 3 + (i % 3) * 2, 4, 1, '#4f8fc8');
-    txt(c, 'RIVER', rx0 + 4, gy + 11, '#c8e4f4');
-    // crown fire on the left
-    for (let i = 0; i < 9; i++) tree(c, 'spruce', 4 + i * 7, gy + 1, 26 + (i * 5) % 8, ART.PAL.scorch, i);
-    for (let i = 0; i < 6; i++) lflame(c, 6 + i * 10 + (i & 1) * 2, gy + 1, (i & 1 ? 20 : 30) + ((i * 7) % 6) + Math.sin(t / 200 + i) * 2, 0.45, t, i);
-    for (let i = 0; i < 12; i++) fl(c, 3 + i * 5, gy + 1, 5 + (i * 3) % 4, t, i + 40);
-    // right forest; trees near the landing spot scorch as the spot fire grows
-    for (let i = 0; i < 11; i++) {
-      const x = 104 + i * 8, d = Math.abs(x - lx), burnt = landed && d < g * 22 - 4;
-      tree(c, 'spruce', x, gy + 1, 20 + (i * 5) % 7, burnt ? ART.PAL.scorch : null, i + 3);
-    }
-    // small embers swirling up off the main fire
-    for (let i = 0; i < 10; i++) {
-      const a = ((t / 1700) + i / 10) % 1, x = 20 + rnd(i) * 40 + a * 46, y = 50 - a * 40 + Math.sin(a * 9 + i) * 3;
-      R(c, x, y, 1, 1, a < 0.5 ? '#ffd23f' : a < 0.8 ? '#ff7a1a' : '#a8301a');
-    }
-    // the firebrand: lofted in the plume, carried over the river, lands in the forest
-    const path = k => [lerp(46, lx, k), (1 - k) * (1 - k) * 46 + 2 * (1 - k) * k * -14 + k * k * (gy - 2)];
-    if (p > 0.1 && !landed) {
-      for (let j = 8; j >= 1; j--) {
-        const k = fly - j * 0.018; if (k < 0) continue;
-        const [x, y] = path(k); R(c, x, y, 1, 1, j < 3 ? '#ff7a1a' : j < 6 ? '#a8301a' : '#6a5a50');
-      }
-      const [x, y] = path(fly), fr = Math.floor(t / 100) % 2;
-      R(c, x - 1, y - 1, 4, 4, fr ? '#a8301a' : '#c0401a'); R(c, x, y, 2, 2, '#ffd23f'); R(c, x, y, 1, 1, '#fff3b0');
-    }
-    if (landed) {
-      const gl = (Math.floor(t / 120) % 2) ? '#ff7a1a' : '#ffd23f';
-      if (p < 0.6) { R(c, lx - 1, gy - 1, 3, 2, '#a8301a'); R(c, lx, gy - 1, 1, 1, gl); smokeCol(c, lx, gy + 2, 2, t, 5, '#8a847c', '#d0ccc6', 0.3, 1600); }
-      if (p >= 0.54) {
-        const hw = Math.round(2 + g * 20), n = Math.max(1, Math.round(hw / 5));
-        for (let j = -n; j <= n; j++) { const x = lx + j * Math.round(hw / Math.max(1, n)), e = 1 - Math.abs(j) / (n + 1); lflame(c, x, gy + 1, 3 + g * 16 * e + (j & 1), 0.4, t, j + 20); }
-        if (g > 0.2) smokeCol(c, lx + 4, gy - 10 - g * 10, 5, t, 7, '#3a3430', '#9a928a', 0.5);
-      }
-    }
-    // landing marker: dashed line from the fire front to the new spot fire
-    if (landed) { for (let x = 60; x < lx - 4; x += 4) R(c, x, gy + 19, 2, 1, '#ffd23f'); arrowH(c, lx - 6, gy + 19, 4, '#ffd23f', 1); }
-    // wind
-    txt(c, 'WIND', 130, 5, '#ffffff', 1, '#3a4a52');
-    arrowH(c, 150, 7, 34, '#ffffff', 1);
-    for (let i = 0; i < 4; i++) { const x = ((t / 8 + i * 61) % 230) - 30, y = 16 + i * 8; R(c, x, y, 9, 1, '#ffffff'); R(c, x + 9, y - 1, 3, 1, '#ffffff'); }
-  }
+  const spot = loop(6000, (c, t, p) => {
+    const gy = 93, lx = 148, ly = 82, fly = seg(p, .1, .46), landed = p >= .46, g = ease(seg(p, .54, .94)), A = y => lerp(112, 62, Math.pow(seg(y, 46, gy), 1.15)) + Math.sin(y * .16) * 2.5, B = y => lerp(115, 106, seg(y, 46, gy)) + Math.sin(y * .13 + 1) * 3;
+    c.drawImage(backdrop('dusk', 45, { k: 'spot', sun: [168, 34, 5], clouds: [[120, 40, 70, 18, 13]] }), 0, 0); c.drawImage(land('dusk', 45, gy, { k: 'spot' }), 0, 0); strip(c, land('dusk', 45, gy, { k: 'spotash', ramp: ASH }), 0, 62);
+    plume(c, 34, 50, t, { n: 24, h: 52, dx: 120, r0: 7, r1: 16, a: 'soot', b: 'mid', warm: 1.5, sp: 5200, al: .9, bend: 1.05, w: 14 });
+    const L = grove('spotL', -3, 104, [[50, 10, 14, 6, 's'], [62, 16, 22, 9, 's'], [76, 22, 30, 13, 's'], [91, 28, 36, 15, 's']]), Q = grove('spotR', 108, 196, [[50, 9, 13, 5, 's'], [60, 13, 19, 8, 'ssp'], [74, 19, 26, 13, 'ssp'], [91, 25, 34, 19, 's']]);
+    lit(c, 28, 60, 52, .8, t);
+    L.forEach((r, j) => { const r1 = { y: r.y, list: memo('sl' + j, () => r.list.filter(z => z.x < A(z.y) - 5)) }; for (const z of r1.list) if (z.z < .55) { tree(c, 'spruce', z.x, z.y, z.h, pal('spruce', 'dusk', 0, 1), z.s, 0); torch(c, z.x, z.y, z.h, .75 + z.z * .4, t, z.s, .4, .17); } trees(c, r1, 'dusk', z => (z.z < .55 ? -1 : 1), 0, 0); });
+    blaze(c, 0, 56, gy - 1, 10, t, 4, .3, 6);
+    Q.forEach((r, j) => {
+      trees(c, { y: r.y, list: memo('sq' + j, () => r.list.filter(z => z.x > B(z.y) + 5)) }, 'dusk', z => (landed && Math.hypot(z.x - lx, (z.y - ly) * 2) < g * 26 - 5 ? 1 : 0));
+      if (landed && j > 1) { const w = g * 21 * (j === 2 ? 1 : .62); if (p > .54) { lit(c, lx, ly - 8, 10 + g * 24, .7 * g, t); blaze(c, lx - w, lx + w, j === 2 ? 80 : 90, 4 + g * 20, t, 20 + j, .15, 5); } }
+    });
+    mirror(c, A, B, 48, H, t, { mood: 'dusk', deep: '#144a5c', glint: '#ffd8a0', n: 34, k: 1.05 });
+    for (let y = 48; y < gy; y++) { R(c, A(y) - 1, y, 1, 1, '#c89a58'); R(c, B(y), y, 1, 1, '#a87c4c'); }
+    if (landed) { if (p > .54) plume(c, lx + 3, ly - 8 - g * 10, t, { n: 12, h: 44, dx: 30, r0: 2 + g * 2, r1: 4 + g * 6, a: 'soot', b: 'mid', warm: g, s: 5, al: .9 }); else plume(c, lx, ly, t, { n: 6, h: 14, dx: 5, r0: 1, r1: 2, a: 'pale', b: 'white', sp: 1500 }); }
+    grade(c, 'dusk', t); lit(c, 26, 66, 44, .45, t); embers(c, 6, 60, 60, 50, t, 26, 62);
+    const at = k => [lerp(40, lx, k), (1 - k) * (1 - k) * 44 + 2 * (1 - k) * k * -22 + k * k * ly];
+    if (landed) { for (let i = 2; i < 40; i++) if (i % 2) { const [x, y] = at(i / 40); c.globalAlpha = .75 * seg(p, .46, .52); R(c, x, y, 2, 1, '#ffd23f'); } c.globalAlpha = 1; if (p < .58) { glow(c, lx, ly, 12, 9, '#ff8a2a', .8); R(c, lx - 1, ly - 1, 3, 2, Math.floor(t / 120) % 2 ? '#ff7a1a' : '#ffd23f'); } }
+    else if (p > .1) { for (let j = 12; j >= 1; j--) { const k = fly - j * .016; if (k < 0) continue; const [x, y] = at(k); R(c, x, y, j < 5 ? 2 : 1, 1, j < 3 ? '#ffb02e' : j < 6 ? '#ff6a1a' : j < 9 ? '#a8301a' : '#6a4a48'); } const [x, y] = at(fly); glow(c, x, y, 16, 14, '#ff7a20', .9); R(c, x - 1, y - 1, 4, 3, '#ff7a1a'); R(c, x, y - 1, 2, 2, '#fff0a0'); }
+    tag(c, 'RIVER', 71, 96); tag(c, 'WIND', 127, 4); arrow(c, 156, 8, 28, 0, '#fff4d8'); air(c, t, 70, W, 14, 40, 4, .4);
+  });
 
   // ---------- 3. Lightning ----------
-  function lightning(c, t) {
-    begin(c);
-    const p = ph(t, 5000);
-    const strikes = [[0.08, 30, 1], [0.2, 62, 2], [0.32, 94, 3]];
-    let flash = 0; strikes.forEach(([ts]) => { if (p >= ts && p < ts + 0.025) flash = 1; });
-    sky(c, flash ? '#8a9ab0' : '#2e3a4c', flash ? '#c8d0d8' : '#6a7a88', 0, 60);
-    far(c, 56, flash ? '#4a6a5a' : '#2a3e38', 5);
-    ground(c, 60, '#3f6f34', '#2f2418', 68);
-    R(c, 130, 60, 62, 2, '#6a9a4a');
-    for (let i = 0; i < 22; i++) tree(c, 'spruce', 3 + i * 6, 61, 10 + (i * 3) % 5, ART.PAL.spruce.summer, i);
-    cabin(c, 150, 61, null, 0); cabin(c, 172, 61, ['#3a5a8a', '#2a4a6a', '#5a7aa8'], 1);
-    smokeCol(c, 148, 50, 3, t, 9, '#9a9a9a', '#d8d8d8', 0.2, 3000);
-    // "far away" dashed measure between forest and town
-    for (let x = 108; x < 138; x += 4) R(c, x, 64, 2, 1, '#c8d8c8');
-    strikes.forEach(([ts, x, s]) => {
-      if (p >= ts && p < ts + 0.05) bolt(c, x, 25, 58, s);
-      const g = seg(p, ts + 0.01, ts + 0.5);
-      if (g > 0) {
-        smokeCol(c, x, 50 - g * 6, 4, t, s * 11, '#3a3430', '#8a847c', 0.3, 2400);
-        const n = 1 + Math.floor(g * 3);
-        for (let j = 0; j < n; j++) fl(c, x + (j - (n - 1) / 2) * 5, 61, 4 + g * 7 - (j % 2) * 2, t, j + s);
-      }
-    });
-    cumulus(c, 2, 0, 124, 30, 4, flash ? CU_FLASH : CU_STORM);
-    strikes.forEach(([ts, x, s]) => { if (p >= ts && p < ts + 0.05) bolt(c, x, 25, 36, s); });
-    splitBars(c, p, true);
-  }
+  const lightning = loop(5000, (c, t, p) => {
+    const ST = [[.08, 28, 1, 51], [.2, 64, 2, 56], [.32, 100, 3, 52]]; let fl = 0; ST.forEach(([s]) => { if (p >= s && p < s + .07) fl = Math.max(fl, 1 - (p - s) / .07); });
+    c.drawImage(backdrop('storm', 42, { k: 'light', clouds: [[90, 38, 110, 22, 17], [-10, 27, 74, 34, 4], [44, 26, 84, 34, 9]], amp: 11 }), 0, 0); c.drawImage(land('storm', 42, 63, { k: 'light', y1: 68 }), 0, 0);
+    for (let i = 0; i < 34; i++) { const q = (t / 520 + rnd(i)) % 1; c.globalAlpha = .22; R(c, rnd(i + 3) * 122 - q * 4, 26 + q * 30, 1, 3, '#c8d0f0'); } c.globalAlpha = 1;
+    if (fl) { c.globalCompositeOperation = 'screen'; c.globalAlpha = fl * .4; R(c, 0, 0, W, 68, '#8c84d8'); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
+    const g = grove('light', -2, 128, [[47, 7, 10, 4.5, 's'], [54, 10, 14, 7, 'ssp'], [63, 13, 18, 11, 's']]);
+    ST.forEach(([s, x, i, y]) => { if (p >= s && p < s + .06) bolt(c, x, 18, y, i); });
+    g.forEach((r, j) => { trees(c, r, 'storm', z => { let b = 0; ST.forEach(([s, x]) => { const q = seg(p, s + .03, s + .55); if (Math.abs(z.x - x) < q * 11 - 1) b = 1; }); return b; }); ST.forEach(([s, x, i, y]) => { const q = seg(p, s + .01, s + .5); if (q > 0 && j === (y > 54 ? 1 : 0)) { lit(c, x, y - 4, 12 + q * 12, .8 * q, t); blaze(c, x - 2 - q * 8, x + 2 + q * 8, y + 2, 5 + q * 11, t, i, .15, 4); } }); });
+    ST.forEach(([s, x, i, y]) => { const q = seg(p, s + .03, s + .3); if (q > 0) plume(c, x + 2, y - 8, t, { n: 9, h: 30, dx: 14, r0: 2, r1: 6, a: 'soot', b: 'mid', warm: 1, s: i, al: .8 * q }); });
+    [[140, 2, 58], [174, 1, 57], [156, 0, 63]].forEach(([x, r, y], i) => cabin(c, x, y, r, .8, i, t)); plume(c, 161, 42, t, { n: 8, h: 26, dx: 9, r0: 1, r1: 3, a: 'mid', b: 'pale', s: 9, al: .6 }); tree(c, 'spruce', 187, 64, 18, pal('spruce', 'storm'), 5); tree(c, 'spruce', 131, 60, 14, pal('spruce', 'storm'), 8);
+    grade(c, 'storm', t, { y1: 68 }); for (let x = 108; x < 142; x += 4) R(c, x, 65, 2, 1, INK.hi); R(c, 107, 63, 1, 5, INK.hi); R(c, 143, 63, 1, 5, INK.hi); shares(c, p, true);
+  });
 
   // ---------- 4. Human-caused ----------
-  function human(c, t) {
-    begin(c);
-    const p = ph(t, 5600), gy = 60, cx = 50, land = 66;
-    sky(c, '#7fbfe6', '#d6edf5', 0, gy);
-    cloud(c, 112, 12, 30, CL_WHITE);
-    far(c, 56, '#5f8f8a', 3);
-    ground(c, gy, '#4f8f3a', '#3a2a1a', 68);
-    R(c, 57, gy, 50, 2, '#a89048'); R(c, 57, gy + 1, 50, 1, '#7a6a30');
-    const lit = p >= 0.22, burn = seg(p, 0.24, 0.6), xr = lerp(land, 104, burn), xl = lerp(land, 58, seg(p, 0.24, 0.5));
-    if (lit) { R(c, xl, gy, xr - xl, 2, '#2a2420'); for (let x = Math.ceil(xl); x < xr - 3; x += 4) R(c, x, gy + 1, 1, 1, '#6a6460'); }
-    // dry grass tufts
-    for (let x = 57; x < 107; x += 2) {
-      if (lit && x >= xl && x < xr - 2) { R(c, x, gy - 1, 1, 1, '#2a2420'); continue; }
-      const h = 2 + (rnd(x) < 0.4 ? 1 : 0);
-      R(c, x, gy - h, 1, h, '#b89a48'); R(c, x, gy - h, 1, 1, '#e0c870'); R(c, x + 1, gy - 1, 1, 1, '#7a6a30');
-    }
-    for (let i = 0; i < 5; i++) tree(c, 'spruce', 4 + i * 7, 61, 14 + (i * 3) % 5, null, i);
-    // forest edge that catches
-    [[110, 17], [118, 21], [127, 16]].forEach(([x, h], i) => {
-      const k = seg(p, 0.6 + i * 0.05, 0.8 + i * 0.05);
-      tree(c, 'spruce', x, 61, h, pmix(ART.PAL.spruce.summer, ART.PAL.scorch, k * 0.8), i + 3);
-      if (k > 0) { const ch = k * h; for (let y = 0; y < ch; y += 4) fl(c, x + ((y / 4) % 2 ? 2 : -2), gy + 1 - y, 5 + (y % 3), t, y + i); if (k > 0.6) fl(c, x, gy + 1 - ch + 4, 6 + k * 6, t, i); }
-    });
-    cabin(c, 142, 61, null, 0); cabin(c, 161, 61, ['#3a5a8a', '#2a4a6a', '#5a7aa8'], 1); cabin(c, 180, 61, null, 1);
-    person(c, 39, 61, '#3b7fc4');
-    // campfire: glow, logs, flame, stone ring
-    c.globalAlpha = 0.25; disc(c, cx, gy - 4, 7, '#ffb040'); c.globalAlpha = 1;
-    R(c, cx - 4, gy - 3, 8, 1, '#8a6a3a'); R(c, cx - 3, gy - 2, 7, 1, '#5a3a20'); R(c, cx + 3, gy - 3, 1, 1, '#c89a52');
-    fl(c, cx, gy - 2, 8 + (Math.floor(t / 180) % 2), t, 1);
-    [-7, -4, 2, 5].forEach(s => { R(c, cx + s, gy - 2, 3, 2, '#7a7a72'); R(c, cx + s, gy - 2, 2, 1, '#a8a8a0'); R(c, cx + s + 2, gy - 1, 1, 1, '#55554e'); });
-    // embers float up and drift sideways
-    for (let i = 0; i < 5; i++) {
-      const per = 1500 + i * 170, a = ((t + i * 397) / per) % 1;
-      const ex = cx + Math.round(Math.sin(a * 9 + i * 2) * 1.5 + a * a * (i % 3 === 0 ? -8 : 12)), ey = gy - 9 - Math.round(a * 22);
-      R(c, ex, ey, 1, 1, a < 0.3 ? '#fff3b0' : a < 0.6 ? '#ffd23f' : a < 0.85 ? '#ff7a1a' : '#a8301a');
-      if (a < 0.5) R(c, ex, ey + 1, 1, 1, '#c0501a');
-    }
-    // one big ember jumps out and lands in the dry grass
-    if (p > 0.05 && p < 0.25) {
-      const k = seg(p, 0.05, 0.19), ex = Math.round(lerp(cx + 1, land, k)), ey = Math.round(lerp(gy - 10, gy - 2, k) - Math.sin(k * Math.PI) * 12);
-      if (k < 1) {
-        const k0 = Math.max(0, k - 0.08), px = Math.round(lerp(cx + 1, land, k0)), py = Math.round(lerp(gy - 10, gy - 2, k0) - Math.sin(k0 * Math.PI) * 12);
-        R(c, px, py, 1, 1, '#a8301a');
-        R(c, ex, ey, 2, 2, '#ff7a1a'); R(c, ex, ey, 1, 1, '#fff3b0');
-      } else {
-        const bl = Math.floor(t / 110) % 2;
-        R(c, land, gy - 2, 2, 2, bl ? '#ffd23f' : '#ff7a1a');
-        R(c, land, gy - 5 - Math.round(seg(p, 0.19, 0.25) * 4), 1, 2, '#c8c4be');
-      }
-    }
-    // ground fire creeping through the grass
-    if (lit) {
-      for (let x = Math.ceil(xl) + 3; x < xr - 6; x += 3) if ((Math.floor(t / 150) + x) % 3) R(c, x, gy - 1, 1, 1, (x + Math.floor(t / 90)) % 2 ? '#ff7a1a' : '#a8301a');
-      if (burn < 1) for (let j = 0; j < 3; j++) lflame(c, Math.round(xr) - j * 4, gy + 1, 4 + (j % 2) + (j === 0 ? 1 : 0), 0.6, t, j);
-      if (xl > 59) lflame(c, Math.round(xl), gy + 1, 3, -0.3, t, 5);
-      smokeCol(c, Math.round((xl + xr) / 2), gy - 2, 4, t, 3, '#5a5450', '#b0aaa2', 0.5);
-    }
-    splitBars(c, p, false);
-  }
+  const human = loop(5600, (c, t, p) => {
+    const gy = 62, cx = 46, land0 = 66, on = p >= .22, burn = seg(p, .24, .6), xr = lerp(land0, 106, burn), xl = lerp(land0, 57, seg(p, .24, .5));
+    c.drawImage(backdrop('dusk', 40, { k: 'human', sun: [96, 29, 5], clouds: [[-10, 34, 60, 15, 6], [124, 36, 80, 20, 12]], amp: 13 }), 0, 0); c.drawImage(land('dusk', 40, gy, { k: 'human', y1: 68, light: [80, 54, 60, 14] }), 0, 0); if (on) c.drawImage(land('dusk', 40, gy, { k: 'humash', ramp: ASH, y1: 68 }), Math.round(xl), 52, Math.max(0, Math.round(xr - xl)), 16, Math.round(xl), 52, Math.max(0, Math.round(xr - xl)), 16);
+    const g = grove('human', -3, 40, [[48, 10, 14, 6, 's'], [56, 15, 21, 10, 'sp'], [63, 18, 26, 18, 's']]); g.forEach(r => trees(c, r, 'dusk', z => (z.x > 28 && z.y > 58 ? -1 : 0))); trees(c, grove('human2', 106, 196, [[48, 10, 15, 6, 's']])[0], 'dusk');
+    for (let i = 0; i < 58; i++) { const x = 56 + rnd(i) * 51, y = 52 + rnd(i + 70) * 11, h = 2 + rnd(i + 9) * 3; if (on && x > xl && x < xr - 1) { R(c, x, y - 1, 1, 1, '#1c1414'); continue; } R(c, x, y - h, 1, h, i % 3 ? '#a08438' : '#6c6030'); R(c, x, y - h, 1, 1, '#f4d478'); }   // dry grass
+    [[133, 0, 57], [152, 1, 60], [174, 2, 58]].forEach(([x, r, y], i) => cabin(c, x + 6, y, r, .8, i, t));
+    [[109, 19, 57], [116, 24, 62], [125, 18, 59]].forEach(([x, h, y], i) => { const k = seg(p, .6 + i * .05, .8 + i * .05); tree(c, 'spruce', x, y, h, pal('spruce', 'dusk', 0, k * .8), i + 3); if (k > 0) { lit(c, x, y - 8, 16, k * .6, t); torch(c, x, y, h, k, t, i, .1, .16); } });
+    lit(c, cx, gy - 5, 17, .85, t); person(c, 34, gy, '#3b7fc4'); R(c, 25, gy - 3, 6, 3, '#5a3a24'); R(c, 25, gy - 3, 6, 1, '#a8784a');
+    R(c, cx - 4, gy - 2, 9, 1, '#8a5c34'); flame(c, cx - 2, gy - 1, 8, t, 4); flame(c, cx + 2, gy - 1, 7, t, 7); flame(c, cx, gy - 1, 12 + Math.sin(t / 200), t, 1); [-6, -3, 2, 5].forEach(s => { R(c, cx + s, gy - 2, 3, 2, '#5c5c60'); R(c, cx + s, gy - 2, 2, 1, '#c8b4a0'); }); embers(c, cx - 2, cx + 3, gy - 9, 26, t, 7, 9, 3);
+    if (p > .05 && !on) { const k = seg(p, .05, .19), at = q => [lerp(cx + 1, land0, q), lerp(gy - 10, gy - 3, q) - Math.sin(q * Math.PI) * 13]; for (let j = 5; j > 0; j--) if (k < 1 && k - j * .035 > 0) { const [x, y] = at(k - j * .035); R(c, x, y, 1, 1, j > 3 ? '#8a2c1a' : '#ff7a1a'); } const [x, y] = at(k); glow(c, x, y, 10, 8, '#ff7a20', .8); R(c, x, y, 2, 2, '#ffb02e'); R(c, x, y, 1, 1, '#fffbe0'); }
+    if (on) { lit(c, xr - 4, gy - 5, 17, .6 * (1 - .4 * burn), t); if (burn < 1) { blaze(c, xr - 9, xr, 56, 6, t, 2, .4, 3); blaze(c, xr - 8, xr + 1, gy, 9, t, 3, .4, 3); } if (xl > 58) blaze(c, xl, xl + 4, gy, 5, t, 5, -.2, 3); for (let i = 0; i < 9; i++) if (rnd(i + Math.floor(t / 260)) > .4) R(c, lerp(xl, xr, rnd(i + 30)), 54 + rnd(i + 60) * 8, 1, 1, i % 2 ? '#ff7a1a' : '#c03a18'); plume(c, (xl + xr) / 2, gy - 6, t, { n: 12, h: 46, dx: 34, r0: 2, r1: 8, a: 'mid', b: 'pale', warm: 1, s: 3, al: .75 * seg(p, .22, .4) }); }
+    grade(c, 'dusk', t, { y1: 68 }); shares(c, p, false);
+  });
 
   // ---------- 5. Crown fire ----------
-  function crown(c, t) {
-    begin(c);
-    const p = ph(t, 6400);
-    const s1 = seg(p, -0.03, 0.26), s2 = seg(p, 0.3, 0.55), s3 = seg(p, 0.58, 0.8);
-    const heat = s1 * 0.15 + s2 * 0.3 + s3 * 0.55;
-    sky(c, mix('#7fbfe6', '#b85a30', heat), mix('#d6edf5', '#f0a858', heat), 0, 92);
-    if (s3 > 0) for (let i = 0; i < 8; i++) { const a = ((t / 4000) + i / 8) % 1; clump(c, 70 + i * 9 + a * 20, 30 - a * 26, 5 + a * 6, mix('#4a3c34', '#8a7a6e', a)); }
-    ground(c, 92, s1 > 0.5 ? '#3a3a26' : '#4a7a30', '#3a2a1a');
-    const trees = [[16, 34], [42, 44], [96, 66], [148, 50], [176, 38]];
-    const sf = 106; // the surface fire is already burning under the trees; the story is how it climbs
-    trees.forEach(([x, h], i) => {
-      const center = i === 2, burnt = center ? s3 > 0.65 : s3 > 0.9;
-      const pal = burnt ? ART.PAL.scorch : pmix(ART.PAL.spruce.summer, ART.PAL.scorch, center ? s3 * 0.8 : s3 * 0.5);
-      tree(c, 'spruce', x, 93, h, pal, i + 1);
-    });
-    // ladder fuels: dead lower branches on the big tree
-    for (let y = 0; y < 30; y += 4) {
-      const lit = s2 > 0 && y < s2 * 40, col = lit ? '#ff7a1a' : '#7a6a58';
-      const side = (y / 4) % 2 ? 1 : -1;
-      for (let d = 0; d < 6; d++) R(c, 96 + side * (2 + d), 88 - y - Math.floor(d / 2), 1, 1, col);
-    }
-    // surface fire
-    for (let x = 30; x < sf; x += 6) {
-      const h = 4 + ((x * 7) % 3);
-      fl(c, x, 93, x > sf - 10 ? h + 1 : h - 1, t, x);
-    }
-    // climbing
-    if (s2 > 0) { const ch = s2 * 40; for (let y = 0; y < ch; y += 5) fl(c, 96 + ((y / 5) % 2 ? 4 : -4), 92 - y, 7 + (y % 3), t, y); }
-    // crowning
-    const crownT = (x, h, k, s) => {
-      if (k <= 0) return;
-      const top = h * lerp(0.4, 1, k);
-      for (let y = 4; y < top; y += 6) {
-        const hw = Math.round((1 - y / h) * h * 0.18);
-        fl(c, x - hw * 0.6, 93 - y, 8 + (y % 4), t, s + y); fl(c, x + hw * 0.6, 93 - y, 8 + ((y + 2) % 4), t, s + y + 1);
-      }
-      fl(c, x, 93 - top + 6, 8 + k * h * 0.25, t, s);
-    };
-    crownT(96, 66, s3, 0);
-    crownT(42, 44, seg(s3, 0.35, 1), 5); crownT(148, 50, seg(s3, 0.5, 1), 9);
-    // a wildland firefighter (yellow shirt, helmet) can still fight the low surface fire with a hose...
-    const back = seg(s3, 0.15, 0.95) * 90;
-    [[134, 0], [120, 3]].forEach(([x0, ph]) => {
-      const fx = x0 + back;
-      if (fx > W + 6) return;
-      person(c, fx, 93, '#e8b020', false, true);
-      if (s3 <= 0.05) {
-        R(c, fx - 6, 85, 3, 2, '#3a3a3a');                            // hose nozzle
-        for (let i = 0; i < 7; i++) { const q = ((t / 500) + i / 7 + ph * .1) % 1, xx = fx - 7 - q * (fx - 7 - sf), yy = 85 - Math.sin(q * Math.PI) * (ph ? 15 : 6) + q * 5; R(c, xx, yy, 2, 2, i % 2 ? '#8fd3ff' : '#3b8bd9'); }
-      } else { R(c, fx - 1, 66, 3, 7, '#e0322a'); R(c, fx - 1, 74, 3, 2, '#e0322a'); }   // ...a crown fire is too intense: pull back
-    });
-    // stage labels: which kind of fire is burning now
-    const st = [['SURFACE', 18], ['LADDER', 84], ['CROWN', 152]], cur = s3 > 0 ? 2 : s2 > 0 ? 1 : 0;
-    R(c, 0, 96, W, 12, '#2a1e14');
-    st.forEach(([w, x], i) => txt(c, w, x, 99, i === cur ? '#ffd23f' : '#6a5a48'));
-  }
+  const crown = loop(6400, (c, t, p) => {
+    const gy = 94, s2 = seg(p, .3, .55), s3 = seg(p, .58, .8), hot = s2 * .25 + s3 * .75, sf = 107;   // the surface fire already burns under the trees; the story is how it climbs
+    c.drawImage(backdrop('dusk', 56, { k: 'crown', sun: [150, 34, 6], clouds: [[-6, 40, 70, 24, 6], [110, 44, 90, 22, 15]] }), 0, 0); veil(c, hot, backdrop('fire', 56, { k: 'crown', clouds: [[-6, 40, 90, 34, 6], [80, 40, 120, 36, 15]] })); c.drawImage(land('dusk', 56, gy, { k: 'crown', y1: 97 }), 0, 0); strip(c, land('dusk', 56, gy, { k: 'crownash', ramp: ASH, y1: 97 }), 0, sf - 8);
+    if (s3 > 0) plume(c, 96, 44, t, { n: 20, h: 44, dx: 50, r0: 8, r1: 17, a: 'soot', b: 'mid', warm: 2, al: s3 * .85, w: 60, sp: 4200 });
+    grove('crown', -2, 196, [[62, 14, 20, 6, 's'], [72, 20, 28, 12, 's']]).forEach((r, j) => { if (s3 > .3) { const w = seg(s3, .3, 1); blaze(c, 96 - w * 88, 96 + w * 88, r.y - 2, 26 * w, t, j, .1, 6); } trees(c, r, 'dusk', z => (s3 > .4 && Math.abs(z.x - 96) < (s3 - .3) * 130 ? 1 : 0)); });
+    lit(c, 60, gy - 6, 44, .5 + .3 * s3, t); blaze(c, 14, 88, gy - 9, 6, t, 8, .2, 6);
+    const T = [[18, 48, 91], [46, 60, 88], [146, 62, 88], [178, 52, 92], [96, 84, gy]];
+    T.forEach(([x, h, y], i) => { const mid = i === 4, b = mid ? s2 * .3 + s3 : s3 > .75 ? 1 : s3 * .6, g = bigSpruce(h, pal('spruce', 'dusk', 0, Math.min(1, b)), i + 1); c.globalAlpha = .4; c.drawImage(ART.castShadow(g), x - (g.width >> 1), y - 1); c.globalAlpha = 1; c.drawImage(g, x - (g.width >> 1), y - g.height + 2); if (!mid) torch(c, x, y, h, seg(s3, [.55, .3, .4, .65][i], 1), t, i * 9, .1, .16); });
+    for (let y = 0; y < 34; y += 4) { const s = (y / 4) % 2 ? 1 : -1, on = s2 > 0 && y < s2 * 40; for (let d = 0; d < 8; d++) { const X = 96 + s * (3 + d), Y = 90 - y + Math.floor(d / 3); R(c, X, Y, 1, 1, on ? (d + Math.floor(t / 90)) % 2 ? '#ff7a1a' : '#ffd23f' : d % 2 ? '#a09078' : '#c8b898'); } }   // dead lower branches
+    if (s2 > 0) { lit(c, 96, 90 - s2 * 24, 26, .6 * s2, t); for (let y = 0; y < s2 * 42; y += 4) for (const s of [-1, 1]) flame(c, 96 + s * (5 + rnd(y) * 5) * (1 - y / 90), gy - y, 8 + rnd(y + s) * 6, t, y + s); } torch(c, 96, gy, 84, s3, t, 3, .05, .19); if (s3 > 0) lit(c, 96, 40, 62, s3 * .7, t);
+    blaze(c, 22, sf, gy, 8, t, 2, .3, 4); const back = seg(s3, .15, .95) * 90;
+    [[134, 0], [119, 2]].forEach(([x0, k]) => { const x = x0 + back; if (x > W + 6) return; if (s3 <= .05) hose(c, x - 6, 85 + k, sf - 2, gy - 3, t, k ? 11 : 6); person(c, x, gy + k - 1, '#e8b020', false, true); if (s3 <= .05) R(c, x - 6, 85 + k, 4, 2, '#34343c'); else { R(c, x - 1, 67, 3, 7, '#0a2229'); R(c, x, 67, 1, 5, '#ffd23f'); R(c, x, 73, 1, 1, '#ffd23f'); } });
+    embers(c, 40, 150, 70, 60, t, Math.round(6 + s3 * 30), 24); grades(c, 'dusk', 'fire', hot, t, { y1: 97 });
+    panel(c, 0, 96, W, 12, 1); const cur = s3 > 0 ? 2 : s2 > 0 ? 1 : 0; [['SURFACE', 18], ['LADDER', 84], ['CROWN', 152]].forEach(([w, x], i) => { txt(c, w, x, 100, i === cur ? '#ffd23f' : '#5c7c7c'); if (i < 2) for (let q = 0; q < 3; q++) R(c, [62, 125][i] + q * 4, 102, 2, 1, i < cur ? '#ff8a2a' : '#35525a'); });
+  });
 
   // ---------- 6. Prescribed burn ----------
-  function rxburn(c, t) {
-    begin(c);
-    const p = ph(t, 6400), A = p < 0.5, a = ease(seg(p, 0.04, 0.44)), b = seg(p, 0.52, 0.94);
-    const hot = A ? 0 : seg(p, 0.5, 0.56);
-    sky(c, mix('#86c4ec', '#e8965a', hot), mix('#dcf0f8', '#f6d08a', hot), 0, 88);
-    if (A) { cloud(c, 40, 14, 28, CL_WHITE); cloud(c, 112, 22, 20, CL_WHITE); }
-    else sun(c, 40, 16, 7, '#ffb040', t, '#ff8a2a');
-    thermo(c, 6, 6, 24, A ? 0.2 : 0.9);
-    if (A) snowflake(c, 14, 8, '#e8f6ff');
-    ground(c, 88, '#5a8a3a', '#3a2a1a');
-    const xf = A ? 96 + a * 96 : 192, xw = A ? 0 : Math.min(112, b * 134);
-    R(c, 96, 88, xf - 96, 3, '#3a3026');
-    if (!A) R(c, 0, 88, Math.min(xw, 96), 3, '#1e1814');
-    // ground fuel: litter tufts
-    for (let x = 0; x < W; x += 2) {
-      const left = x < 96;
-      const has = left ? (A || x > xw) : x >= xf;
-      if (has) R(c, x, 85 + (rnd(x) < 0.5 ? 0 : 1), 1, 3 + (left ? 1 : 0), (x % 4) ? '#8a6a3a' : '#a88a4a');
-    }
-    // treated stand marker line
-    for (let y = 30; y < 88; y += 4) R(c, 96, y, 1, 2, '#ffffff');
-    for (let i = 0; i < 12; i++) { const x = 4 + i * 8; const burnt = !A && x < xw - 2; tree(c, burnt ? 'snag' : 'spruce', x, 89, 17 + (i * 5) % 6, null, i); }
-    for (let i = 0; i < 6; i++) tree(c, 'pine', 106 + i * 15, 89, 22 + (i * 3) % 4, null, i);
-    if (A && a > 0 && a < 1) {
-      for (let j = 0; j < 3; j++) fl(c, xf - 2 - j * 5, 89, 4 + (j % 2), t, j);
-      person(c, xf - 18, 89, '#c0563a', true, true);
-    }
-    if (!A) {
-      if (xw < 96) { for (let j = 0; j < 5; j++) lflame(c, xw - j * 6, 89, 18 + ((j * 3) % 5), 0.4, t, j); }
-      else {
-        const h = lerp(16, 3, seg(xw, 96, 112)) * (1 - seg(b, 0.82, 0.94));
-        if (h > 2) for (let j = 0; j < 3; j++) lflame(c, xw - j * 6, 89, h * (1 - j * 0.15), 0.3, t, j);
-      }
-      if (xw > 4) smokeCol(c, Math.min(xw, 96) - 20, 70, 6, t, 4, '#3a3430', '#9a948c', 0.5);
-    }
-    // fuel bar (treated stand)
-    R(c, 172, 4, 16, 50, PANEL); R(c, 173, 5, 14, 48, PANEL2);
-    const fu = A ? 1 - 0.75 * a : 0.25;
-    const fh = Math.round(44 * fu);
-    R(c, 175, 51 - fh, 10, fh, mix('#3fae4a', '#e0322a', fu));
-    R(c, 175, 51 - fh, 10, 1, '#ffffff');
-    R(c, 174, 56, 12, 3, '#8a5a2b'); R(c, 174, 56, 12, 1, '#a8783a'); R(c, 185, 56, 1, 3, '#c89a52');
-  }
+  const rxburn = loop(6400, (c, t, p) => {
+    const A = p < .5, a = ease(seg(p, .04, .44)), b = seg(p, .52, .94), hot = seg(p, .49, .56), gy = 92, xf = A ? 98 + a * 98 : 196, xw = A ? -20 : lerp(-8, 112, cl(b * 1.2));
+    c.drawImage(backdrop('day', 46, { k: 'rx', clouds: [[26, 38, 62, 20, 7], [104, 42, 62, 22, 16]] }), 0, 0); veil(c, hot, backdrop('heat', 46, { k: 'rx', sun: [44, 20, 7] })); c.drawImage(land('day', 46, gy, { k: 'rx' }), 0, 0); veil(c, hot, land('heat', 46, gy, { k: 'rx' }));
+    const ash = land('day', 46, gy, { k: 'rxash', ramp: ['#1c2018', '#34301f', '#54492c', '#84703c'] }), blk = land('day', 46, gy, { k: 'rxblk', ramp: ASH }); if (xf > 98) { strip(c, ash, 98, xf); } if (xw > 0) strip(c, blk, 0, Math.min(98, xw));
+    const L = grove('rxL', -2, 95, [[52, 11, 15, 5, 's'], [62, 15, 20, 8, 's'], [76, 20, 27, 11, 's'], [91, 25, 33, 15, 's']]), Q = grove('rxR', 102, 194, [[53, 14, 18, 13, 'p'], [64, 19, 24, 19, 'p'], [77, 25, 31, 24, 'p'], [90, 32, 38, 34, 'p']]);
+    if (!A && xw > 4) plume(c, Math.min(xw, 92) - 14, 58, t, { n: 18, h: 56, dx: 60, r0: 5, r1: 14, a: 'soot', b: 'mid', warm: 1.5, al: .9 * (1 - seg(b, .86, .98)) + .1 });
+    for (let i = 0; i < 70; i++) { const x = rnd(i) * W, y = lerp(56, gy - 1, rnd(i + 40)), here = x < 98 ? x > xw : x > xf; if (!here) continue; if (i % 7 === 0) { R(c, x, y, 6, 1, '#b48a58'); R(c, x, y + 1, 6, 1, '#4a3020'); } else { R(c, x, y - 2, 1, 2, '#c09a50'); R(c, x + 1, y - 1, 1, 1, '#7a5a34'); } }   // litter, dead wood
+    [0, 1, 2, 3].forEach(j => {
+      trees(c, L[j], 'day', z => (z.x < xw - 3 ? (z.x < xw - 12 ? 2 : 1) : 0), hot * .5); trees(c, Q[j], 'day', null, hot * .3); const y = L[j].y;
+      if (A && a > 0 && a < 1) { lit(c, xf - 5, y - 2, 10, .4, t); blaze(c, xf - 9, xf, y, 6 + j, t, j, .2, 4); plume(c, xf - 6, y - 5, t, { n: 6, h: 20, dx: 9, r0: 1, r1: 4, a: 'pale', b: 'white', s: j, al: .4 }); }
+      if (!A && b > 0) { const x = Math.min(xw, 96); if (xw < 98) { lit(c, x - 8, y - 14, 30, .55, t); blaze(c, x - 20, x, y, 20 + j * 7, t, j, .5, 4); } else { const h = lerp(20, 5, seg(xw, 97, 106)) * (1 - seg(b, .84, .96)); lit(c, xw - 4, y - 3, h * 1.6, .5, t); blaze(c, xw - 10, xw, y, h, t, j, .4, 4); } }
+    });
+    if (A && a > 0 && a < 1) { person(c, xf - 20, gy - 1, '#c0563a', true, true); glow(c, xf - 16, gy - 11, 9, 8, '#ff8a2a', .7); } if (!A) embers(c, xw - 20, xw, 66, 44, t, 20, 40);
+    for (let y = 32; y < gy; y += 4) { R(c, 98, y, 1, 2, '#fff4d8'); R(c, 99, y, 1, 2, '#0a2229'); } grades(c, 'day', 'heat', hot, t, { beams: [[112, 18], [150, 10]] });
+    thermo(c, 4, 4, 26, lerp(.2, .92, hot)); panel(c, 19, 4, 13, 13); if (hot < .5) flakeS(c, 22, 7, '#d8f4ff'); else sunS(c, 22, 7); const fu = A ? 1 - .75 * a : .25; panel(c, 170, 3, 18, 58); bar(c, 174, 7, 10, 42, fu, mix('#5aae4a', '#ec5030', fu), true); logS(c, 173, 53);
+  });
 
   // ---------- 7. Regrowth: a simple, linear 0-60 year timeline ----------
-  function regrowth(c, t) {
-    begin(c);
-    const p = ph(t, 10000), Y = 60 * seg(p, 0.08, 0.9);         // years since the fire
-    const smoke = 1 - seg(p, 0, 0.1), green = seg(Y, 0.3, 3);
-    sky(c, mix('#7fbfe6', '#a09890', smoke), mix('#d6edf5', '#d8c8b0', smoke), 0, 84);
-    far(c, 80, mix('#6a9a8a', '#7a7068', smoke), 7);
-    ground(c, 84, mix('#2a2420', '#5a9a3a', green), mix('#1c1410', '#3a2a1a', green), 90);
-    if (green < 1) for (let i = 0; i < 40; i++) if (rnd(i + 5) > green) R(c, rnd(i) * 190, 84 + rnd(i + 9) * 5, 1, 1, '#8a8480');
-    // snags fall over during the first ~15 years
-    const snags = [20, 52, 88, 122, 158, 182];
-    snags.forEach((x, i) => {
-      const fall = 4 + i * 2.2;
-      if (Y < fall) tree(c, 'snag', x, 85, 20 + (i * 7) % 8, null, i);
-      else if (Y < 30) { R(c, x - 6, 83, 12, 2, '#2a221c'); R(c, x - 6, 83, 12, 1, '#3a302a'); }
-    });
-    if (p < 0.05) for (let i = 0; i < 12; i++) fl(c, 6 + i * 16, 86, (8 + (i * 5) % 6) * (1 - seg(p, 0.02, 0.05)), t, i);
-    if (smoke > 0) for (let i = 0; i < 3; i++) smokeCol(c, 30 + i * 60, 80, 2, t, i * 7, '#6a6460', '#b8b2aa', 0.2, 3400);
-    // fireweed: blooms in years 1-10, shaded out by year ~20
-    const fw = seg(Y, 0.5, 2.5) * (1 - seg(Y, 10, 22));
-    for (let i = 0; i < 24; i++) {
-      const x = Math.round(4 + i * 8 + rnd(i) * 4), h = Math.round(fw * (5 + rnd(i + 30) * 4));
-      if (h < 1) continue;
-      R(c, x, 85 - h, 1, h, '#3f7a2e'); R(c, x - 1, 85 - Math.ceil(h / 2), 1, 1, '#5a9e3e'); R(c, x + 1, 85 - Math.ceil(h / 3), 1, 1, '#5a9e3e');
-      if (h > 3) { R(c, x - 1, 85 - h - 1, 3, 2, '#e06aa8'); R(c, x, 85 - h - 2, 1, 1, '#f8a8d0'); }
+  const GROW = [[8, 86, 'aspen'], [20, 62, 'spruce'], [29, 88, 'pine'], [38, 70, 'aspen'], [47, 82, 'spruce'], [56, 58, 'aspen'], [62, 74, 'pine'], [72, 88, 'aspen'], [80, 63, 'spruce'], [86, 78, 'aspen'], [98, 59, 'pine'], [103, 86, 'spruce'], [112, 70, 'aspen'], [121, 64, 'spruce'], [127, 88, 'pine'], [137, 76, 'aspen'], [145, 60, 'aspen'], [151, 84, 'spruce'], [160, 69, 'pine'], [168, 88, 'aspen'], [174, 62, 'spruce'], [181, 77, 'pine'], [189, 87, 'spruce'], [2, 72, 'spruce'], [92, 90, 'aspen'], [118, 57, 'spruce']].concat(Array.from({ length: 22 }, (_, i) => [Math.round(rnd(i + 400) * 190), Math.round(55 + rnd(i + 440) * 24), i % 5 < 3 ? 'spruce' : i % 5 === 3 ? 'pine' : 'aspen'])).sort((a, b) => a[1] - b[1]);
+  const regrowth = loop(10000, (c, t, p) => {
+    const Y = 60 * seg(p, .08, .9), smk = 1 - seg(p, .02, .13), green = seg(Y, .3, 4), old = seg(Y, 32, 58), gy = 89, hz = 46;   // Y: years since the fire
+    const o = { k: 'grow', sun: [140, 24, 5], clouds: [[-8, 40, 80, 26, 5], [84, 42, 60, 20, 12], [142, 44, 70, 30, 19]] }; c.drawImage(backdrop('day', hz, o), 0, 0); veil(c, old * .8, backdrop('gold', hz, o)); veil(c, smk, backdrop('fire', hz, { k: 'grow', clouds: [[-8, 40, 120, 34, 5], [84, 42, 120, 34, 12]] }));
+    c.drawImage(land('day', hz, gy, { k: 'growash', ramp: ASH, y1: 92 }), 0, 0); veil(c, green, land('day', hz, gy, { k: 'grow', y1: 92 })); veil(c, old * .7, land('gold', hz, gy, { k: 'grow', y1: 92 }));
+    if (smk > 0) [30, 90, 150].forEach((x, i) => plume(c, x, 78, t, { n: 10, h: 60, dx: 24, r0: 2, r1: 11, a: 'mid', b: 'pale', s: i * 7, al: .7 * smk, warm: 1 - seg(p, .02, .07) }));
+    const items = [];
+    [[15, 80, 30], [50, 66, 22], [84, 86, 34], [116, 72, 26], [150, 90, 34], [178, 68, 24], [64, 90, 28], [134, 60, 18], [34, 58, 17]].forEach(([x, y, h], i) => items.push([y - .5, () => { const f = 5 + i * 1.7, k = ease(seg(Y, f, f + 1.6)), gone = seg(Y, f + 9, f + 18), a = (1 - gone); if (a <= 0) return; c.globalAlpha = a; if (k <= 0) tree(c, 'snag', x, y, h, null, i, 0); else { const g = ART.snag(h, i); c.save(); c.translate(x, y); c.rotate(k * 1.5 * (i % 2 ? 1 : -1)); c.drawImage(g, -5, -g.height + 1); c.restore(); } c.globalAlpha = 1; }]));
+    const fw = seg(Y, .5, 2.8) * (1 - seg(Y, 11, 23));
+    if (fw > 0) for (let i = 0; i < 120; i++) { const y = lerp(50, gy, Math.pow(rnd(i + 200), .8)), s = .4 + .6 * (y - 50) / 38, x = rnd(i) * W, h = Math.round(fw * (5 + rnd(i + 30) * 5) * s); if (h < 1 || noise(x * .05, y * .08) < .3) continue; items.push([y, () => { const X = Math.round(x + Math.sin(t / 700 + x * .1) * .5 * s); R(c, X, y - h, 1, h, '#3f7a3a'); if (s > .7) { R(c, X - 1, y - h * .4, 1, 1, '#6cb048'); R(c, X + 1, y - h * .3, 1, 1, '#2c5e34'); } if (h > 2) { R(c, X, y - h - 1, 1, Math.max(2, h * .55), '#d0489c'); R(c, X - (s > .6 ? 1 : 0), y - h, 1, Math.max(1, h * .4), '#f48cc8'); R(c, X, y - h - 2, 1, 1, '#ffd0ec'); if (s > .75) R(c, X + 1, y - h + 1, 1, h * .3, '#9c3080'); } }]); }
+    GROW.forEach(([x, y, kind], i) => items.push([y, () => {   // aspen resprouts from roots in year 1 and shoots up; pine and spruce start as seedlings and end tallest
+      const s = .45 + .55 * (y - 56) / 32, as = kind === 'aspen'; if (Y < (as ? 1 : 2) + rnd(i) * 2) return; const h = Math.round(s * (as ? lerp(3, 30 + i % 3 * 3, 1 - (1 - seg(Y, 1, 20)) ** 2) : lerp(2, 50 + i % 3 * 6, seg(Y, 2, 60) ** 1.1)));
+      if (h > 7) { tree(c, kind, x, y, h, pal(kind, 'day'), i + 1); return; } const L = as ? ['#a8dc60', '#5ca84a'] : ['#5c9c54', '#1f5c40']; R(c, x, y - h, 1, h, '#5a3a24'); R(c, x - 1, y - h, 2, 1, L[0]); R(c, x + 1, y - h + 1, 1, 1, L[1]); if (h > 3) { R(c, x - 1, y - h + 2, 3, 1, L[1]); R(c, x - 1, y - h + 2, 1, 1, L[0]); } if (as && h > 3) for (const d of [-3, 3]) { R(c, x + d, y - h * .6, 1, h * .6, '#5a3a24'); R(c, x + d - 1, y - h * .6, 2, 1, L[0]); }
+    }]));
+    if (p < .06) { const f = 1 - seg(p, .025, .06); [56, 68, 88].forEach((y, j) => items.push([y + .1, () => { lit(c, 96, y - 6, 60, f * .6, t); blaze(c, -2, 194, y, (10 + j * 7) * f, t, j, .2, 7); }])); }
+    items.sort((a, b) => a[0] - b[0]).forEach(i => i[1]());
+    if (Y > 6) { for (let i = 0; i < 5; i++) { const x = (t * .012 + i * 7 + (i % 2) * 3) % 230 - 20, y = 16 + i * 2 + Math.sin(t / 900 + i) * 2, f = Math.floor(t / 170 + i) % 2; c.globalAlpha = seg(Y, 6, 9) * .8; R(c, x, y, 1, 1, '#1c3444'); R(c, x - 1, y - f, 1, 1, '#1c3444'); R(c, x + 1, y - f, 1, 1, '#1c3444'); } c.globalAlpha = 1; }
+    if (smk > 0) grade(c, 'fire', t, { k: smk, y1: 92 }); grades(c, 'day', 'gold', old, t, { k: 1, y1: 92, beams: Y > 3 ? [[70, 16], [100, 26], [150, 12]] : null }); if (Y > 1.5) motes(c, t, 'pollen', 18, 40, 88);
+    if (p < .15) {   // the fire's first year: heat opens the cones, seeds fall onto the ash
+      c.globalAlpha = 1 - seg(p, .135, .15); const q = c.globalAlpha; panel(c, 143, 4, 45, 46, .95 * q); c.globalAlpha = q; const o1 = seg(p, 0, .07), cx = 165; R(c, 145, 9, 40, 2, '#7a4a2c'); R(c, 145, 9, 40, 1, '#b4784a'); cone(c, cx, 11, o1, 7); if (p < .075) { flame(c, cx - 11, 48, 9, t, 1); flame(c, cx + 11, 48, 11, t, 2); flame(c, cx + 2, 48, 8, t, 4); glow(c, cx, 44, 20, 12, '#c8501a', .6 * q); }
+      c.globalAlpha = q; for (let i = 0; i < 5; i++) { const a = seg(p, .045 + i * .015, .095 + i * .012); if (a > 0 && a < 1) seedS(c, cx - 8 + i * 4 + Math.sin(a * 10 + i) * 2, 28 + a * 18, t, i); } c.globalAlpha = 1;
     }
-    // trees: aspen & birch resprout from roots in year 1 and shoot up fast; pine and spruce start as seedlings and grow slowly,
-    // ending as the tallest trees of a mature mixed forest
-    const TR = [[10, 'aspen'], [26, 'pine'], [40, 'aspen'], [54, 'spruce'], [68, 'pine'], [82, 'aspen'], [96, 'spruce'], [110, 'pine'], [124, 'aspen'], [138, 'spruce'], [152, 'pine'], [166, 'aspen'], [180, 'spruce']];
-    TR.forEach(([x, kind], i) => {
-      let h;
-      if (kind === 'aspen') { if (Y < 1) return; h = lerp(3, 22 + (i % 3) * 2, 1 - (1 - seg(Y, 1, 18)) ** 2); }
-      else { if (Y < 2) return; h = lerp(2, 32 + (i % 3) * 3, seg(Y, 2, 60) ** 1.15); }
-      h = Math.round(h);
-      if (h < 8) {
-        const leaf = kind === 'aspen' ? ['#78bd52', '#5a9e3e'] : ['#2a663a', '#1b4c2c'];
-        R(c, x, 85 - h, 1, h, '#5a3a20'); R(c, x - 1, 85 - h, 3, 1, leaf[0]); if (h > 4) R(c, x - 1, 85 - h + 2, 3, 1, leaf[1]);
-        if (kind === 'aspen' && h > 3) { R(c, x + 3, 84 - (h >> 1), 1, (h >> 1) + 1, '#5a3a20'); R(c, x + 2, 84 - (h >> 1), 3, 1, leaf[0]); } // root suckers
-      } else tree(c, kind, x, 85, h, null, i);
+    const stage = p < .05 ? 'FIRE' : Y < 1 ? 'ASH' : Y < 10 ? 'FIREWEED' : Y < 45 ? 'YOUNG FOREST' : 'MATURE FOREST'; panel(c, 3, 3, Math.max(tw(stage), tw('YEAR 60')) + 9, 19); txt(c, 'YEAR ' + Math.floor(Y), 7, 6); txt(c, stage, 7, 13, '#ffd23f');
+    panel(c, 0, 91, W, 17, 1); const X0 = 12, X1 = 168, at = y => Math.round(lerp(X0, X1, y / 60)); bar(c, X0 - 1, 95, X1 - X0 + 3, 4, Y / 60, '#6cb84a'); for (let y = 0; y <= 60; y += 10) { const x = at(y); R(c, x, 94, 1, 6, INK.line); txt(c, y, x - Math.floor(tw(y) / 2), 102, INK.text); } txt(c, 'YR', 177, 102, INK.mute); for (let i = 0; i < 4; i++) R(c, at(Y) - 3 + i, 92 + i, 7 - 2 * i, 1, i ? '#ffd23f' : '#fff4c0');
+  });
+  function seedS(c, x, y, t, i) { const f = Math.floor(t / 100 + i) % 2; x = Math.round(x); y = Math.round(y); R(c, x, y, 2, 1, '#2c1810'); R(c, f ? x + 2 : x - 3, y - 1, 3, 1, '#f4e4b0'); R(c, f ? x + 2 : x - 2, y, 1, 1, '#c8a868'); }   // a winged seed, spinning
+  // a jack pine cone, sealed with resin or with its scales flared open. rows: how many scales high (7 small, 11 large)
+  function cone(c, cx, y0, open, rows) {
+    const big = rows > 8, HW = big ? [4, 7, 9, 10, 10, 10, 9, 8, 6, 4, 2] : [2, 4, 5, 5, 4, 3, 2], CL = ['#dcc49c', '#b09468', '#806048', '#4c382c'], OP = ['#f4c07a', '#c47e3e', '#7c4422', '#341c12'], P = CL.map((a, i) => mix(a, OP[i], open)), rh = big ? 4 : 3, gap = Math.round(open * (big ? 1.7 : 1)), sw = big ? 5 : 4;
+    R(c, cx, y0 - 1, big ? 3 : 2, 5, '#8a5a34'); R(c, cx, y0 - 1, 1, 5, '#d08c54');
+    HW.forEach((hw, r) => {
+      const X = cx + 1 - Math.round((big ? 10 : 2) * (r / (rows - 1)) ** 2), y = y0 + 2 + r * (rh + gap), w = hw + Math.round(open * (big ? 3 : 2)); if (gap) R(c, X - hw + 1, y + 2, hw * 2 - 2, gap + rh - 1, '#1c0e0a');
+      for (let x = -w; x < w; x++) { const rt = x / hw; for (let d = 0; d < rh; d++) { const u = (x + 60 + (r % 2) * (sw >> 1) + (x < 0 ? d : sw - d) * (open < .5 && big ? 1 : 0)) % sw, tip = Math.abs(u - (sw - 1) / 2) < 1; let k = d === 0 ? (tip ? 0 : 1) : d < rh - 1 ? 1 : 2; if (rt > .35) k++; if (rt < -.55 && d < 2) k--; if (u === sw - 1) k = open > .3 ? 3 : Math.max(k, 2); if (open > .3 && u === sw - 1 && d >= rh - 2) continue; if (d === rh - 1 && !tip && u !== sw - 1) k++; R(c, X + x, y + d, 1, 1, P[cl(k, 0, 3)]); if (open < .35 && tip && d === rh - 2 && rnd(x * 7 + r + 50) < .4) R(c, X + x, y + d, 1, 1, '#fff0a8'); } }
+      if (open > .3) { R(c, X - w - 1, y - 1, big ? 3 : 2, 1, P[0]); R(c, X + w - (big ? 2 : 1), y - 1, big ? 3 : 2, 1, P[1]); }
     });
-    // cone inset during the fire's first year: heat opens the cones, seeds fall onto the ash
-    if (p < 0.13) {
-      R(c, 146, 4, 42, 40, '#5a6a62'); R(c, 147, 5, 40, 38, '#1e2c26');
-      const o = seg(p, 0.0, 0.07), cx = 167;
-      if (p < 0.07) { fl(c, cx - 8, 42, 6, t, 1); fl(c, cx + 8, 42, 7, t, 2); }
-      R(c, cx, 8, 1, 4, '#5a3a20');
-      for (let r = 0; r < 7; r++) {
-        const y = 12 + r * 3, hw = [2, 3, 4, 4, 4, 3, 2][r], gap = Math.round(o * (r % 2 ? 2 : 1));
-        R(c, cx - hw - gap, y, hw + 1, 2, r % 2 ? '#8a5a2b' : '#a8703a');
-        R(c, cx + 1 + gap, y, hw, 2, r % 2 ? '#6a4020' : '#8a5a2b');
-        if (o > 0.3) { R(c, cx - gap, y, gap, 2, '#2a1a10'); R(c, cx + 1, y, gap, 2, '#2a1a10'); }
-        if (o < 0.5) R(c, cx - hw, y, 1, 1, '#c8b070');
-      }
-      for (let i = 0; i < 4; i++) {
-        const a = seg(p, 0.04 + i * 0.015, 0.085 + i * 0.015);
-        if (a > 0 && a < 1) { const sx = cx - 6 + i * 4 + Math.sin(a * 10 + i) * 2, sy = 30 + a * 10; R(c, sx, sy, 1, 1, '#3a2010'); R(c, sx + 1, sy - 1, 2, 1, '#d8c890'); }
-      }
-    }
-    // stage label + year counter
-    const stage = p < 0.05 ? 'FIRE' : Y < 1 ? 'ASH' : Y < 10 ? 'FIREWEED' : Y < 45 ? 'YOUNG FOREST' : 'MATURE FOREST';
-    txt(c, 'YEAR ' + Math.floor(Y), 4, 4, '#ffffff', 1, '#2a3a32');
-    txt(c, stage, 4, 12, '#ffd23f', 1, '#2a3a32');
-    // linear timeline 0..60 years
-    R(c, 0, 90, W, 18, PANEL);
-    const X0 = 12, X1 = 168, yx = y => Math.round(lerp(X0, X1, y / 60));
-    R(c, X0, 96, X1 - X0, 1, '#5a6a62');
-    R(c, X0, 95, Math.max(0, yx(Y) - X0), 3, '#4f8f3a');
-    for (let y = 0; y <= 60; y += 10) { const x = yx(y); R(c, x, 94, 1, 5, '#8a9a92'); txt(c, y, x - Math.floor(tw(y) / 2), 101, '#c8d8d0'); }
-    txt(c, 'YR', 176, 101, '#8a9a92');
-    const tx = yx(Y);
-    for (let i = 0; i < 4; i++) R(c, tx - 3 + i, 91 + i, 7 - 2 * i, 1, '#ffd23f');
   }
 
   // ---------- 8. Fuel build-up ----------
-  function fuel(c, t) {
-    begin(c);
-    const p = ph(t, 6400), g = seg(p, 0.02, 0.68), f = seg(p, 0.72, 0.92);
-    sky(c, mix('#7fbfe6', '#c8502a', f), mix('#d6edf5', '#f0a050', f), 0, 86);
-    far(c, 76, mix('#6a9a8a', '#8a5a40', f), 4);
-    ground(c, 86, f > 0 ? '#3a3020' : '#4a7a30', '#3a2a1a');
-    const xf = f * 230 - 20;
-    for (let i = 0; i < 14; i++) { // dead logs on the ground
-      const thr = 0.1 + rnd(i + 100) * 0.8; if (g < thr) continue;
-      const x = Math.round(rnd(i + 200) * 160);
-      R(c, x, 84, 7, 2, '#6a4a2a'); R(c, x, 84, 7, 1, '#8a6a3a'); R(c, x + 6, 84, 1, 2, '#a8885a');
-    }
-    const slots = [];
-    for (let i = 0; i < 26; i++) slots.push({ x: 4 + i * 6.3 + rnd(i) * 3, thr: i % 4 === 0 ? 0 : 0.05 + rnd(i * 3 + 1) * 0.85, i });
-    slots.sort((a, b) => a.thr - b.thr);
-    slots.forEach(s => {
-      if (g < s.thr) return;
-      const h = Math.min(26, 10 + Math.round((g - s.thr) * 22) + (s.i % 3));
-      const burnt = f > 0 && s.x < xf - 16;
-      tree(c, burnt ? 'snag' : (s.i % 5 === 3 && g > 0.5 ? 'snag' : 'spruce'), s.x, 87, h, null, s.i);
+  const fuel = loop(6400, (c, t, p) => {
+    const g = seg(p, .02, .68), f = seg(p, .72, .92), hot = seg(p, .7, .82), gy = 92, xf = f * 250 - 20, late = 1 - seg(p, .9, 1) * .3;
+    const o = { k: 'fuel', sun: [120, 22, 5], clouds: [[60, 40, 80, 24, 7], [-20, 38, 60, 20, 3]] }; c.drawImage(backdrop('day', 44, o), 0, 0); veil(c, hot, backdrop('fire', 44, { k: 'fuel', clouds: [[-10, 40, 110, 32, 7], [90, 38, 120, 34, 3]] })); c.drawImage(land('day', 44, gy, { k: 'fuel', light: [90, 70, 90, 30] }), 0, 0);
+    if (f > 0) plume(c, Math.min(xf, 190) - 26, 58, t, { n: 24, h: 66, dx: 50, r0: 8, r1: 18, a: 'soot', b: 'mid', warm: 2, w: 46, sp: 4000 });
+    const G = grove('fuel', -2, 196, [[50, 11, 16, 5, 's'], [59, 15, 22, 7, 'sssp'], [70, 20, 29, 10, 's'], [81, 25, 34, 13, 'sssa'], [92, 29, 38, 18, 's']]), ash = land('day', 44, gy, { k: 'fuelash', ramp: ASH }); if (f > 0) strip(c, ash, 0, xf - 6);
+    G.forEach((r, j) => {
+      for (let i = 0; i < 9; i++) { const q = rnd(i + j * 20 + 100); if (g < .1 + q * .8) continue; const x = rnd(i + j * 31 + 7) * 184, y = r.y + 3 + rnd(i + j) * 5 - 4, w = 5 + rnd(i + 3) * 6; if (f > 0 && x < xf) continue; R(c, x, y - 1, w, 1, '#c49a68'); R(c, x, y, w, 1, '#6a4428'); R(c, x, y + 1, w, 1, '#1c1814'); if (i % 3 === 0) R(c, x + 2, y - 3, 1, 2, '#8a6440'); }   // dead logs
+      if (f > 0 && f < 1) { lit(c, xf - 20, r.y - 18, 44, .5, t); blaze(c, Math.max(-6, xf - 54), Math.min(W + 6, xf), r.y - 1, 24 + j * 6, t, j, .3, 6); }
+      for (const z of r.list) { const thr = z.z < .24 ? 0 : .04 + z.z * .8; if (g < thr) continue; const h = Math.max(4, z.h * cl(.42 + (g - thr) * 1.3)), st = f > 0 && z.x < xf - 2 ? (z.x < xf - 26 ? 2 : 1) : 0; if (st === 2 || (z.s % 9 === 4 && g > .5 && !st)) tree(c, 'snag', z.x, z.y, h, null, z.s, 0); else tree(c, z.k, z.x, z.y, h, pal(z.k, 'day', 0, st), z.s, .3); }
     });
-    if (f > 0) {
-      for (let x = Math.max(-10, xf - 60); x < Math.min(W + 10, xf); x += 6) lflame(c, x, 88, 20 + ((x * 7) % 9) + (x > xf - 15 ? 6 : 0), 0.35, t, x);
-      for (let i = 0; i < 6; i++) { const a = ((t / 2600) + i / 6) % 1; clump(c, xf - 40 + i * 6, 52 - a * 40, 4 + a * 6, mix('#3a3430', '#7a7068', a)); }
-    }
-    if (p > 0.92) smokeCol(c, 96, 80, 8, t, 2, '#3a3430', '#9a948c', 0.3);
-    // year counter
-    const yr = Math.round(g * 80);
-    txt(c, 'YR', 4, 4, '#ffffff', 2, '#1a2a22');
-    txt(c, yr, 24, 4, '#ffd23f', 2, '#1a2a22');
-    // fuel bar
-    R(c, 174, 4, 16, 80, PANEL); R(c, 175, 5, 14, 78, PANEL2);
-    const fu = f > 0 ? 1 - f * 0.8 : 0.1 + 0.9 * g, fh = Math.round(72 * fu);
-    R(c, 177, 80 - fh, 10, fh, mix('#3fae4a', '#e0322a', fu)); R(c, 177, 80 - fh, 10, 1, '#ffffff');
-    R(c, 176, 86, 12, 3, '#8a5a2b'); R(c, 176, 86, 12, 1, '#a8783a');
-  }
+    if (f >= 1) for (let i = 0; i < 26; i++) if (rnd(i + Math.floor(t / 240)) > .35) R(c, rnd(i) * W, 60 + rnd(i + 40) * 30, 1, 1, i % 2 ? '#ff7a1a' : '#ffc030'); if (f > 0) embers(c, Math.max(0, xf - 60), Math.min(W, xf), 70, 60, t, 34, 40); if (p > .9) [40, 100, 150].forEach((x, i) => plume(c, x, 84, t, { n: 8, h: 50, dx: 20, r0: 2, r1: 9, a: 'soot', b: 'mid', s: i, al: seg(p, .9, .94) * .8 }));
+    grades(c, 'day', 'fire', hot * .9, t, { beams: [[60, 20], [104, 12]] }); if (!f) motes(c, t, 'pollen', 14, 44, 90);
+    const yr = Math.round(g * 80); panel(c, 3, 3, 44, 18); txt(c, 'YR', 8, 7, INK.text, 2, '#04090c'); txt(c, yr, 28, 7, '#ffd23f', 2, '#04090c'); const fu = f > 0 ? 1 - f * .8 : .1 + .9 * g; panel(c, 170, 3, 18, 86); bar(c, 174, 7, 10, 70, fu, mix('#5aae4a', '#ec5030', fu), true); logS(c, 173, 81);
+  });
 
   // ---------- 9. Zombie fire ----------
-  function zombie(c, t) {
-    begin(c);
-    const p = ph(t, 7600), melt = seg(p, 0.44, 0.58), pop = seg(p, 0.56, 0.74), ign = seg(p, 0.72, 0.96), sy = 42, tgx = 132;
-    sky(c, mix('#7a8ea4', '#7fbfe6', melt), mix('#c4d0dc', '#d6edf5', melt), 0, sy);
-    const cx = 56 + seg(p, 0, 0.56) * 56;
-    if (pop > 0.25) { const rise = seg(pop, 0.25, 0.6); c.drawImage(ART.zombie(Math.floor(t / 200) % 2), cx - 10, Math.round(sy - 26 * rise)); }
-    const snowy = melt < 0.5;
-    [14, 36, tgx, 158, 178].forEach((x, i) => {
-      const h = 22 + (i * 5) % 6, hit = x === tgx && ign > 0.25;
-      tree(c, 'spruce', x, sy, h, hit ? pmix(ART.PAL.spruce.summer, ART.PAL.scorch, seg(ign, 0.25, 0.9)) : null, i);
-      if (snowy && !hit) for (let y = 3; y < h - 2; y += 4) { const hw = Math.floor(y / h * h * 0.18); R(c, x - hw, sy - h - 1 + y, hw + 1, 1, '#f4f8fb'); }
-    });
-    // peat cross-section
-    R(c, 0, sy, W, 54, '#3a2618');
-    for (let y = sy + 5; y < sy + 52; y += 6) for (let x = 0; x < W; x += 2) if (rnd(x + y * 7) < 0.5) R(c, x, y + Math.round(Math.sin(x / 9 + y) * 1), 2, 1, '#4a3020');
-    for (let i = 0; i < 8; i++) { const x = rnd(i + 3) * 190; for (let j = 0; j < 10; j++) R(c, x + j * (i % 2 ? 1 : -1) * 0.6, sy + 4 + j, 1, 1, '#5a4030'); }
-    R(c, 0, 96, W, 12, '#5a5048'); for (let x = 0; x < W; x += 5) R(c, x + (x % 3), 99 + (x % 7), 2, 1, '#6e6458');
-    // smoulder trail + embers
-    R(c, 50, 58, cx - 50, 12, '#24160e');
-    disc(c, cx, 64, 10, '#4a1c10'); disc(c, cx, 64, 6, '#6a2410');
-    for (let i = 0; i < 16; i++) {
-      const ex = cx + rnd(i) * 22 - 11, ey = 64 + rnd(i + 50) * 14 - 7, pu = (Math.sin(t / 180 + i * 1.7) + 1) / 2;
-      R(c, ex, ey, 2, 2, pu > 0.7 ? '#ffd23f' : pu > 0.35 ? '#ff7a1a' : '#a8301a');
-    }
-    // snow / grass surface
-    const sd = Math.round(7 * (1 - melt));
-    R(c, 0, sy, W, 2, melt > 0.5 ? '#5a9a3a' : '#4a5a3a');
-    if (sd > 0) { R(c, 0, sy - sd, W, sd, '#eef4f8'); R(c, 0, sy - sd, W, 1, '#ffffff'); for (let x = 0; x < W; x += 7) R(c, x, sy - 1, 3, 1, '#c8d8e4'); }
-    // steam wisp through snow in winter
-    if (p < 0.6) for (let i = 0; i < 4; i++) { const a = ((t / 1400) + i / 4) % 1; R(c, cx + Math.sin(a * 8) * 2, sy - sd - 2 - a * 16, 1 + (a < 0.5 ? 1 : 0), 1, mix('#9a9a9a', '#e0e0e0', a)); }
-    // snowfall
-    if (melt < 0.6) for (let i = 0; i < 28; i++) {
-      const x = (rnd(i) * W + t / (60 + rnd(i + 9) * 60)) % W, y = (rnd(i + 3) * sy + t / 45) % (sy - 4);
-      R(c, x, y, 1, 1, '#ffffff');
-    }
-    if (pop > 0) { fl(c, cx - 9, sy + 1, 4 + pop * 9, t, 1); fl(c, cx + 9, sy + 1, 3 + pop * 7, t, 2); }
-    // the surface fire creeps through the dry spring grass and sets the nearest spruce alight
-    if (ign > 0) {
-      const fx = Math.round(lerp(cx + 12, tgx - 2, seg(ign, 0, 0.3)));
-      R(c, cx + 9, sy, fx - cx - 9, 2, '#2a2018');
-      fl(c, fx, sy + 1, 6, t, 3); if (fx > cx + 16) fl(c, fx - 6, sy + 1, 4, t, 4);
-      const up = seg(ign, 0.25, 0.8), th = 26, fh = Math.round(up * th);
-      for (let y = 0; y < fh; y += 5) fl(c, tgx + ((y / 5) % 2 ? 2 : -2), sy - y, 7 + (y % 3) + Math.round(up * 4), t, y + 11);
-      if (up > 0.6) fl(c, tgx, sy - th + 6, 10 + up * 6, t, 13);
-      if (up > 0.1) smokeCol(c, tgx + 2, sy - fh - 2, 5, t, 6, '#3a3430', '#8a847c', 0.4);
-    }
-    // season icon
-    R(c, 3, 3, 13, 13, '#1e2c34');
-    if (melt < 0.5) snowflake(c, 6, 6, '#cfeaff'); else sun(c, 9, 9, 2, '#ffd23f', t);
-    // month bar: winter (blue) then spring (green)
-    R(c, 20, 7, 60, 5, '#1e2c34'); R(c, 21, 8, 29, 3, '#5a8ac8'); R(c, 50, 8, 29, 3, '#5aa83a');
-    R(c, 21 + Math.round(p * 57), 6, 1, 7, '#ffffff');
-  }
+  const PEAT = [[58, ['#4a2c1e', '#5e3a26', '#744c30', '#94683e'], .5], [78, ['#301c16', '#40261c', '#523224', '#6c4630'], .4], [97, ['#1c1012', '#281816', '#38221c', '#4a3024'], .35], [108, ['#3c3634', '#544c46', '#6c6258', '#8a7e6c'], .3]];
+  const zombie = loop(7600, (c, t, p) => {
+    const melt = seg(p, .44, .58), pop = seg(p, .56, .74), ign = seg(p, .72, .96), sy = 46, tgx = 136, cx = 50 + seg(p, 0, .56) * 58, hz = 27;
+    c.drawImage(backdrop('winter', hz, { k: 'zomb', sun: [148, 17, 4], clouds: [[6, 20, 70, 11, 5]], amp: 14, u: .8 }), 0, 0); veil(c, melt, backdrop('gold', hz, { k: 'zomb', sun: [148, 13, 4], clouds: [[6, 20, 70, 14, 5]], amp: 14, u: .8 })); c.drawImage(land('gold', hz, sy, { k: 'zomb', y1: sy }), 0, 0); veil(c, 1 - melt, land('winter', hz, sy, { k: 'zomb', y1: sy }));
+    const G = grove('zomb', -2, 196, [[33, 8, 13, 7, 's'], [40, 13, 21, 15, 'ss']]); const T = (m, a) => { c.globalAlpha = a; G.forEach((r, j) => { for (const z of r.list) if (j === 0 || Math.abs(z.x - 108) > 14 && Math.abs(z.x - tgx) > 9) c.drawImage(DP.sprite('spruce', z.h, pal('spruce', m), z.s), z.x - 5, z.y - z.h - 1); }); c.globalAlpha = 1; }; if (melt < 1) T('winter', 1); if (melt > 0) T('gold', melt);
+    c.drawImage(wall('zomb', sy, PEAT, { roots: 13, stones: 97 }), 0, 0);
+    // the tunnel the fire has eaten: hollow, sooty, with a skin of ash
+    for (let x = 30; x < cx; x++) { const q = seg(x, 30, 44), h = (5 + 2.5 * noise(x * .15, 3)) * q, y = 66 + Math.sin(x * .09) * 2.2; R(c, x, y - h, 1, h * 2, '#0c0608'); R(c, x, y - h - 1, 1, 1, '#4a2018'); R(c, x, y + h, 1, 1, '#8c7c74'); R(c, x, y + h - 1, 1, 1, '#4c4040'); if (cx - x < 30 && rnd(x + Math.floor(t / 300)) < .3 * (1 - (cx - x) / 30)) R(c, x, y + h - 1, 1, 1, '#ff6a1a'); }
+    const Y = 66 + Math.sin(cx * .09) * 2.2, up = seg(pop, 0, .35); coals(c, cx, Y, 12, 10, 34, t); glow(c, cx, Y, 46, 30, '#c04414', .85); glow(c, cx, Y, 34, 24, '#ff9a3c', .8, 'overlay'); for (let i = 0; i < 9; i++) { const a = i * .7 + .3, l = 9 + rnd(i) * 8; for (let j = 6; j < l; j++) if ((j + Math.floor(t / 160) + i) % 4) R(c, cx + Math.cos(a) * j, Y + Math.sin(a) * j * .8 + (rnd(i * 9 + j) - .5) * 2, 1, 1, j > l - 3 ? '#a8301a' : '#ff7a1a'); }   // glowing cracks
+    if (p > .4) for (let y = Y; y > lerp(Y, sy, Math.max(up, seg(p, .42, .58))); y--) { const x = cx + Math.sin(y * .5) * 1.6; R(c, x - 1, y, 3, 1, '#b8381a'); R(c, x, y, 1, 1, Math.floor(t / 90 + y) % 3 ? '#ffc030' : '#fff0a0'); }
+    const sd = Math.round(6 * (1 - melt)); if (melt > 0) { R(c, 0, sy, W, 1, mix('#c8d8ec', '#8aa83c', melt)); R(c, 0, sy + 1, W, 1, '#3e5c1e'); } if (sd > 0) for (let x = 0; x < W; x++) { const n = Math.round(1.6 * noise(x * .08, 4)), dip = Math.max(0, Math.round((3 - Math.abs(x - cx) * .3) * seg(p, .1, .4))), y = sy - sd + n + Math.min(dip, sd - 1); R(c, x, y, 1, sy + 2 - y, '#dce8fa'); R(c, x, y, 1, 1, '#ffffff'); R(c, x, sy, 1, 2, '#90a8d4'); }
+    if (melt < 1) { glow(c, cx, sy - 1, 22, 8, '#ff9a50', .55 * (1 - melt)); plume(c, cx, sy - sd - 1, t, { n: 9, h: 26, dx: 8, r0: 1, r1: 4, a: 'white', b: 'white', al: .7 * (1 - melt), sp: 2400 }); }
+    if (pop > .2) { const rise = ease(seg(pop, .2, .62)), h = Math.round(27 * rise); glow(c, cx, sy - 12, 30, 24, '#c8481a', .7 * rise); if (h > 1) c.drawImage(ART.zombie(Math.floor(t / 200) % 2), 0, 0, 20, h, Math.round(cx - 10), sy + 1 - h, 20, h); for (let i = 0; i < 7; i++) R(c, cx - 10 + i * 3 + rnd(i) * 2, sy - rnd(i + 4) * 3 * rise, 3, 2, i % 2 ? '#4a2c1e' : '#2c1814'); }
+    { const hit = seg(ign, .25, .9), put = (m, b) => { const g = bigSpruce(37, pal('spruce', m, 0, b), 4); c.drawImage(g, tgx - (g.width >> 1), sy - g.height + 2); }; if (melt < 1) put('winter', 0); c.globalAlpha = melt; if (melt > 0) put('gold', hit); c.globalAlpha = 1; }
+    if (pop > 0) { lit(c, cx, sy - 4, 20, pop * .6, t); for (const [d, k, s] of [[-12, 9, 1], [12, 8, 2], [-7, 5, 3], [8, 5, 4]]) flame(c, cx + d, sy + 1, 2 + pop * k, t, s); }
+    if (ign > 0) { const fx = lerp(cx + 12, tgx - 2, seg(ign, 0, .3)), k = seg(ign, .25, .8); R(c, cx + 9, sy, fx - cx - 9, 2, '#1c1412'); blaze(c, Math.max(cx + 14, fx - 10), fx, sy + 1, 7, t, 3, .3, 4); if (k > 0) { lit(c, tgx, sy - 12, 30, k * .7, t); plume(c, tgx + 2, sy - 22 * k, t, { n: 12, h: 34, dx: 26, r0: 3, r1: 8, a: 'soot', b: 'mid', warm: 1, al: k * .85 }); torch(c, tgx, sy, 36, k, t, 7, .1, .17); } embers(c, cx, tgx + 6, sy - 6, 34, t, 14, 14); }
+    if (melt < .7) { const n = Math.round(46 * (1 - melt * 1.4)); motes(c, t, 'snow', n, 0, sy - 2); } grades(c, 'winter', 'gold', melt, t, { py: sy }); glow(c, cx, Y, 26, 18, '#c8481a', .45);
+    panel(c, 3, 3, 84, 13); if (melt < .5) flakeS(c, 7, 6, '#d8f4ff'); else sunS(c, 7, 6); R(c, 19, 7, 64, 5, INK.slot); R(c, 20, 8, 31, 3, '#5c8ccc'); R(c, 20, 8, 31, 1, '#a8ccf0'); R(c, 51, 8, 31, 3, '#6cb04a'); R(c, 51, 8, 31, 1, '#c0e880'); R(c, 20 + p * 60, 5, 1, 9, '#fff4c8'); R(c, 19 + p * 60, 5, 3, 1, '#fff4c8');
+  });
 
   // ---------- 10. PyroCb ----------
-  function pyrocb(c, t) {
-    begin(c);
-    const p = ph(t, 6000), g = ease(seg(p, 0.02, 0.5)), an = ease(seg(p, 0.35, 0.62));
-    sky(c, mix('#6fb0e0', '#46566a', an), mix('#cfe6f2', '#b0a494', an), 0, 94);
-    far(c, 90, '#3a5a50', 6);
-    ground(c, 94, '#3a5a2a', '#2a2018');
-    for (let i = 0; i < 32; i++) tree(c, 'spruce', 2 + i * 6, 95, 9 + (i * 3) % 4, null, i);
-    const bx = 46, top = Math.round(92 - g * 70);
-    for (let y = 92; y >= top; y -= 3) {
-      const hg = 92 - y, r = Math.round(4 + hg * 0.15), ox = Math.round(Math.sin(y * 0.15 + t / 400) * 2 + hg * 0.06);
-      const col = mix('#5a4a44', '#e8eaee', cl(hg / 60, 0, 1));
-      for (const [d, k] of [[-0.55, 0.75], [0.6, 0.7], [0, 0.85]]) billow(c, bx + ox + d * r + (rnd(y * 3 + d * 9) - 0.5) * 3, y + (rnd(y + d) - 0.5) * 3, r * k, y > 78 ? mix(col, '#c8501a', (y - 78) / 26) : col);
+  // the cloud is a store of billows: each has its place, its size and the moment it swells up; they roll slowly and are drawn from back to front
+  const PYRO = (() => { const r = srand(71), L = []; for (let i = 0; i < 62; i++) { const k = i / 61, h = k * 66, w = 6 + 9 * Math.pow(k, .8) + 4 * Math.sin(k * 7); for (const q of [r() * 2 - 1, r() * 2 - 1]) L.push({ y: 86 - h, x: q * w + h * .12, r: 4 + 7.4 * Math.pow(k, .7) * (.5 + r() * .75), k, v: 0, s: r() * 6 }); }
+    for (let i = 0; i < 96; i++) { const u = Math.pow(r(), .85), d = r() < .27 ? -u * 34 : u * 104; L.push({ y: 17 + (r() - .5) * 8 * (1 - u * .5) + (d > 0 ? u * 1.5 : 0) + 1, x: 8 + d, r: (8.5 - u * 5) * (.7 + r() * .4), k: u, v: 1, s: r() * 6 }); } return L.sort((a, b) => a.v - b.v || (a.v ? a.y - b.y : a.k - b.k > 0 ? -1 : 1)); })();
+  const pyrocb = loop(6000, (c, t, p) => {
+    const g = ease(seg(p, .02, .5)), an = ease(seg(p, .35, .66)), gy = 96, bx = 50; let fl = 0; const ST = [[.66, 126, 1, 84], [.76, 104, 2, 90], [.86, 152, 3, 86]]; ST.forEach(([s]) => { if (p >= s && p < s + .06) fl = Math.max(fl, 1 - (p - s) / .06); });
+    c.drawImage(backdrop('dusk', 74, { k: 'pyro', sun: [170, 62, -1], clouds: [[112, 70, 90, 16, 13]], amp: 16 }), 0, 0); veil(c, an * .75, backdrop('storm', 74, { k: 'pyro', amp: 16 })); c.drawImage(land('dusk', 74, gy, { k: 'pyro' }), 0, 0);
+    glow(c, bx, 86, 60, 40, '#d8501a', .8 * (.4 + .6 * g));
+    for (const b of PYRO) {   // white and gold where the evening light falls on it, violet in the shade, burning red below
+      const k = b.v ? seg(an, b.k * .8, b.k * .8 + .2) : seg(g, b.k * .86, b.k * .86 + .14); if (k <= 0) continue; const x = bx + b.x + Math.sin(t / 900 + b.s) * 1.3, sd = cl((b.x - (b.v ? 40 : 2)) / (b.v ? 90 : 16)), y = b.y + (b.v ? 0 : (1 - k) * 8) + Math.cos(t / 1100 + b.s * 2) * .9, h = cl((88 - b.y) / 66), r = b.r * ease(k); if (r < 1) continue;
+      if (h < .5) puff(c, x, y, r, 'soot', 'mid', h * 1.9 - sd * .6, 2.2 - h * 3.6); else puff(c, x, y, r, 'mid', 'pale', (b.v ? .8 : (h - .5) * 1.7) - sd * .75 + (b.s - 3) * .06, 0);
     }
-    if (an > 0) { // anvil: the cloud top hits the stable layer and spreads out flat, mostly downwind
-      const x0 = Math.round(bx - 8 - an * 14), x1 = Math.round(bx + 10 + an * 96), ay = top - 1;
-      const AV = ['#ffffff', '#eef1f5', '#d6dbe3', '#b4bbc6', '#959daa', '#7e8694'];
-      for (let x = x0; x <= x1; x++) {
-        const u = (x - x0) / (x1 - x0), stem = Math.exp(-(((x - bx - 4) / 16) ** 2));
-        const th = Math.max(2, Math.round(an * (3 + 15 * Math.pow(1 - u, 1.3) * Math.min(1, u * 3.5) + 4 * stem)));
-        const yt = ay - 4 - (rnd(x >> 2) < 0.4 ? 1 : 0) + (u > 0.95 ? 1 : 0);
-        const yb = yt + th + (th > 4 ? Math.round(Math.abs(Math.sin(x * 0.45)) * 1.6) : 0);
-        for (let y = yt; y <= yb; y++) {
-          const d = y - yt, fromB = yb - y, rel = d / Math.max(1, yb - yt);
-          let k = d === 0 ? 0 : rel < 0.3 ? 1 : rel < 0.6 ? 2 : 3;
-          if (fromB === 0) k = 5; else if (fromB === 1) k = 4;
-          if (u < 0.03 && k < 2) k = 2;
-          R(c, x, y, 1, 1, AV[k]);
-        }
-        // mammatus pouches hanging under the overhang
-        if (u > 0.25 && u < 0.7 && an > 0.6 && (x - x0) % 7 === 3) { R(c, x - 1, yb + 1, 3, 1, AV[4]); R(c, x, yb + 2, 1, 1, AV[5]); R(c, x - 1, yb + 1, 1, 1, AV[3]); }
-      }
-      // billows on the anvil top over the updraft (overshooting top)
-      if (an > 0.3) { const ox = bx + 2; disc(c, ox + 1, ay - 4, 4, AV[3]); disc(c, ox, ay - 5, 4, AV[1]); disc(c, ox - 1, ay - 6, 2, AV[0]); }
-    }
-    if (g > 0.2) for (let i = 0; i < 3; i++) {
-      const span = Math.max(10, 92 - top - 10), ay = 88 - ((t / 14 + i * span / 3) % span);
-      for (let k = 0; k < 3; k++) R(c, bx + 2 - k + Math.round((92 - ay) * 0.06), ay + k, 1 + 2 * k, 1, '#ffffff');
-      R(c, bx + 2 + Math.round((92 - ay) * 0.06), ay + 3, 1, 3, '#ffffff');
-    }
-    for (let j = 0; j < 6; j++) fl(c, 26 + j * 8, 95, 8 + (j % 3) * 3, t, j);
-    const st = [[0.62, 128, 1], [0.73, 104, 2], [0.84, 146, 3]];
-    st.forEach(([ts, x, s]) => {
-      if (p >= ts && p < ts + 0.04) { R(c, 0, 0, W, 2, '#ffffff'); bolt(c, x, top + 6, 92, s); }
-      const gg = seg(p, ts + 0.02, ts + 0.3);
-      if (gg > 0) { fl(c, x, 95, 3 + gg * 7, t, s); if (gg > 0.5) fl(c, x + 5, 95, 3 + gg * 4, t, s + 1); }
-    });
-  }
+    if (an > .4) { for (let i = 0; i < 9; i++) { const k = seg(an, .4, 1), d = Math.abs(i - 4); puff(c, bx + 7 + (i - 4) * 4 * k, 16 - (4 - d) * 1.8 * k + Math.sin(t / 800 + i), 4.6, 'mid', 'pale', .75 - i * .05); } for (let i = 0; i < 10; i++) { const k = seg(an, .5 + i * .04, .62 + i * .04); if (k > 0) puff(c, bx + 26 + i * 6.5, 24 - i * .45, 2.8 * k, 'mid', 'mid', 0); } }
+    glow(c, bx + 2, 80, 40, 38, '#ff7a30', .75 * g, 'overlay'); glow(c, bx + 2, 84, 34, 28, '#d8501a', .6 * g); glow(c, bx - 8, 16, 34, 22, '#ffe0a8', .5 * an, 'overlay');
+    if (fl) { glow(c, bx + 26, 34, 70, 36, '#a89cff', fl * .8); c.globalCompositeOperation = 'screen'; c.globalAlpha = fl * .25; R(c, 0, 0, W, H, '#8c84d8'); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
+    ST.forEach(([s, x, i, y]) => { if (p >= s && p < s + .05) bolt(c, x, 22, y, i + 4); }); lit(c, bx, 82, 40, .8, t);
+    const G = grove('pyro', -2, 196, [[80, 8, 12, 4, 's'], [88, 11, 16, 7, 's'], [96, 14, 21, 11, 's']]);
+    G.forEach((r, j) => { blaze(c, bx - 27 - j * 3, bx + 27 + j * 3, r.y - 1, 17 + j * 4, t, j, 0, 5); ST.forEach(([s, x, i, y]) => { const q = seg(p, s + .02, s + .16); if (q > 0 && Math.abs(r.y - y) < 5) { lit(c, x, y, 18 * q, .8, t); blaze(c, x - 7 * q, x + 7 * q, r.y, 7 + q * 11, t, i, 0, 4); } }); trees(c, r, 'dusk', z => (Math.abs(z.x - bx) < 28 + j * 3 ? (z.z < .35 ? 2 : 1) : 0), 0, .2); if (j === 2) blaze(c, bx - 30, bx + 30, 97, 7, t, 9, 0, 5); });
+    embers(c, bx - 22, bx + 24, 74, 56, t, 26, 14); grades(c, 'dusk', 'storm', an * .8, t);
+    if (g > .3) for (let i = 0; i < 3; i++) { const q = (t / 1900 + i / 3) % 1, y = lerp(76, 32, q); c.globalAlpha = Math.sin(q * Math.PI) * .95 * seg(g, .3, .7) ; const X = Math.round(bx + 3 + (86 - y) * .11), a = c.globalAlpha; for (let k = 0; k < 5; k++) { c.globalAlpha = a; R(c, X - k, y + k, 2 + 2 * k, 1, '#fff4d8'); } R(c, X, y + 5, 2, 5, '#fff4d8'); c.globalAlpha = 1; }
+  });
 
   // ---------- 11. Heat dome ----------
-  function heat(c, t) {
-    begin(c);
-    const p = ph(t, 5600);
-    let k = ease(seg(p, 0.02, 0.8)); if (p > 0.92) k = 1 - seg(p, 0.92, 1);
-    sky(c, mix('#86c4ec', '#f0a860', k), mix('#dcf0f8', '#f8e0a0', k), 0, 88);
-    sun(c, 176, 14, 5, '#ffd23f', t, '#ffb040');
-    const cx = 84, cy = 88, rx = 72, ry = 74;
-    c.globalAlpha = 0.12 + 0.3 * k;
-    for (let y = cy - ry; y < cy; y++) { const hw = Math.round(rx * Math.sqrt(1 - ((cy - y) / ry) ** 2)); R(c, cx - hw, y, hw * 2, 1, '#ff7a1a'); }
-    c.globalAlpha = 1;
-    for (let a = 0; a <= Math.PI; a += 0.012) R(c, Math.round(cx + rx * Math.cos(a)) - 1, Math.round(cy - ry * Math.sin(a)) - 1, 2, 2, '#c0302a');
-    txt(c, 'H', cx - 5, 22, '#ffffff', 3, '#8a2a1a');
-    // sinking air
-    for (let i = 0; i < 2; i++) { const x = cx + (i ? 30 : -32), y = 26 + ((t / 30 + i * 16) % 26); arrowV(c, x, y, 8, '#ffe0c0', 1); }
-    ground(c, 88, mix('#5a9a3a', '#b09048', k), mix('#3a2a1a', '#5a3a20', k));
-    const sp = pmix(ART.PAL.spruce.summer, DRYPAL, k * 0.9), as = pmix(ART.PAL.aspen.summer, DRYPAL, k * 0.85);
-    for (let i = 0; i < 11; i++) { const x = 22 + i * 12; if (i % 3 === 1) tree(c, 'aspen', x, 89, 18 + (i % 2) * 3, as, i); else tree(c, 'spruce', x, 89, 18 + (i * 5) % 7, sp, i); }
-    if (k > 0.2) for (let i = 0; i < 7; i++) {
-      const x = 26 + i * 18, a = ((t / 1300) + i / 7) % 1, y = 84 - a * 36;
-      for (let j = 0; j < 5; j++) R(c, x + ((j + Math.floor(t / 150)) % 2), y - j, 1, 1, '#fff0c0');
-    }
-    thermo(c, 174, 36, 46, 0.2 + 0.75 * k);
-    const days = Math.floor(k * 7);
-    for (let i = 0; i < days; i++) { R(c, 4 + i * 6, 4, 4, 4, '#ffd23f'); R(c, 4 + i * 6, 4, 4, 1, '#fff3b0'); }
-  }
+  const domeImg = () => memo('dome', () => {   // a glassy lid of hot air: thin inside, thick and bright at its skin
+    const b = buf(), cx = 80, cy = 92, rx = 77, ry = 84; for (let y = 4; y < cy; y++) for (let x = 0; x < W; x++) { const u = (x - cx) / rx, v = (y - cy) / ry, d = Math.hypot(u, v); if (d > 1) continue; const a = Math.pow(d, 5) * .75 + .16 + (u < -.2 && v < -.3 && d > .78 && d < .86 ? .35 : 0), q = Math.floor(a * 7 + bay(x, y)) / 7; b.set(x, y, d > .972 ? (u < .1 ? '#ffe8a8' : '#f0803c') : d > .86 ? '#ff9a4a' : '#ff7a30', 255 * Math.min(1, d > .972 ? .9 : q * .7)); } return b.done();
+  });
+  const heat = loop(5600, (c, t, p) => {
+    let k = ease(seg(p, .02, .8)); if (p > .92) k *= 1 - ease(seg(p, .92, 1)); const gy = 94, o = { k: 'heat', sun: [150, 22, 7], clouds: [[134, 50, 70, 20, 11]] };
+    c.drawImage(backdrop('day', 52, o), 0, 0); veil(c, k, backdrop('heat', 52, o)); c.drawImage(land('day', 52, gy, { k: 'heat' }), 0, 0); veil(c, k, land('heat', 52, gy, { k: 'heat' }));
+    c.globalAlpha = .35 + .65 * k; c.drawImage(domeImg(), 0, 0); c.globalAlpha = 1;
+    grove('heat', -4, 196, [[58, 9, 14, 6, 'ssa'], [68, 14, 20, 12, 'sap'], [80, 20, 27, 21, 'sas'], [93, 27, 35, 30, 'aspss']]).forEach(r => trees(c, r, 'day', null, k));
+    if (k > .15) for (let i = 0; i < 9; i++) { const x = 16 + i * 16, a = (t / 1500 + rnd(i)) % 1, y = 86 - a * 34; c.globalAlpha = .6 * k * Math.sin(a * Math.PI); for (let j = 0; j < 9; j++) R(c, x + Math.sin(j * .8 + t / 200) * 1.6, y - j, 1, 1, '#fff4c0'); } c.globalAlpha = 1;   // shimmering air
+    for (const [x, y0, s] of [[46, 34, 0], [80, 44, .5], [114, 34, .25]]) { const q = (t / 1700 + s) % 1; c.globalAlpha = Math.sin(q * Math.PI) * (.3 + .7 * k); const a = c.globalAlpha, y = y0 + q * 14; for (let j = 0; j < 5; j++) R(c, x - 4 + j, y + 7 + j, 10 - 2 * j, 1, '#fff0cc'); R(c, x, y, 2, 7, '#fff0cc'); c.globalAlpha = 1; }   // the air sinks and is squeezed
+    grades(c, 'day', 'heat', k, t); motes(c, t, 'ash', Math.round(12 * k), 50, 94); panel(c, 71, 12, 19, 21); txt(c, 'H', 76, 15, '#ff9a5a', 3, '#04090c'); thermo(c, 174, 38, 40, .2 + .75 * k);
+    panel(c, 3, 3, 47, 10); const days = Math.floor(k * 7 + .02); for (let i = 0; i < 7; i++) { R(c, 6 + i * 6, 6, 5, 4, i < days ? '#ffc030' : INK.slot); if (i < days) R(c, 6 + i * 6, 6, 5, 1, '#fff0a8'); }
+  });
 
   // ---------- 12. Drought ----------
-  function drought(c, t) {
-    begin(c);
-    const p = ph(t, 6400), d = ease(seg(p, 0.02, 0.62)), rain = seg(p, 0.8, 0.98);
-    const wl = d * (1 - rain), sy = 38;
-    sky(c, rain > 0 ? '#7a8a9a' : mix('#86c4ec', '#e8b070', wl), rain > 0 ? '#b0bcc8' : mix('#dcf0f8', '#f8dca0', wl), 0, sy);
-    if (rain > 0) { cloud(c, 20, 8, 60, ['#6a7480', '#9aa4b0', '#c0c8d0']); cloud(c, 110, 10, 50, ['#6a7480', '#9aa4b0', '#c0c8d0']); }
-    else sun(c, 22, 14, 4 + Math.round(d * 4), mix('#fff1a0', '#ff9a2a', d), t);
-    const sp = pmix(ART.PAL.spruce.summer, DRYPAL, wl * 0.85);
-    [44, 72, 136, 166].forEach((x, i) => tree(c, 'spruce', x, sy, 20 + (i * 5) % 6, sp, i));
-    // soil layers
-    const wty = Math.round(44 + wl * 50);
-    R(c, 0, sy, W, 36, '#2e1e12');
-    R(c, 0, sy, W, Math.min(wty, 74) - sy, mix('#3a2618', '#9a7a50', wl));
-    for (let y = sy + 4; y < 74; y += 5) for (let x = 0; x < W; x += 3) if (rnd(x * 3 + y) < 0.35) R(c, x, y, 2, 1, y < wty ? mix('#4a3020', '#b08a5a', wl) : '#3a2618');
-    R(c, 0, 74, W, 34, '#5a4e42');
-    for (let i = 0; i < 30; i++) R(c, rnd(i) * 190, 76 + rnd(i + 4) * 30, 2, 1, '#7a6e60');
-    c.globalAlpha = 0.45; R(c, 0, wty, W, H - wty, '#2f6fd0'); c.globalAlpha = 1;
-    for (let x = 0; x < W; x += 4) R(c, x, wty + ((x / 4 + Math.floor(t / 200)) % 2), 3, 1, '#8fd3ff');
-    // water-table marker
-    R(c, 0, 40, 10, 68, '#14201a');
-    for (let i = 0; i < 4; i++) R(c, 2 + i, wty - 3 + i, 7 - 2 * i, 1, '#8fd3ff');
-    arrowV(c, 4, 44, Math.max(2, wty - 50), wl > 0.05 && rain === 0 ? '#5a8ac8' : '#14201a', 1);
-    // surface
-    R(c, 0, sy, W, 2, mix('#5a9a3a', '#b0904a', wl));
-    if (wl > 0.3) {
-      const cd = Math.round((wl - 0.3) / 0.7 * 20);
-      [30, 58, 98, 120, 150, 180].forEach((x, i) => { for (let j = 0; j < cd; j++) R(c, x + ((Math.floor(j / 3) + i) % 2) - (j < 3 ? 1 : 0), sy + j, j < 3 ? 3 : 1, 1, '#1a120c'); });
-    }
-    // deep smoulder once peat is dry
-    const sm = seg(p, 0.6, 0.66) * (1 - seg(p, 0.8, 0.9));
-    if (sm > 0) {
-      for (let i = 0; i < 10; i++) { const pu = (Math.sin(t / 160 + i * 2) + 1) / 2; R(c, 100 + rnd(i) * 24, 46 + rnd(i + 9) * 20, 2, 2, pu > 0.6 ? '#ffd23f' : pu > 0.3 ? '#ff7a1a' : '#a8301a'); }
-      fl(c, 112, sy + 1, 3 + sm * 6, t);
-    }
-    if (rain > 0) for (let i = 0; i < 26; i++) { const x = rnd(i) * W, y = (rnd(i + 7) * sy + t / 6) % sy; R(c, x, y, 1, 3, '#a8c8f0'); }
-  }
+  const EARTH = [[52, ['#3c2418', '#4e3020', '#603e28', '#7c5436'], .4], [80, ['#2e1a14', '#3c241a', '#4c3022', '#64422c'], .35], [108, ['#3a322e', '#4e463e', '#645a4c', '#7c705c'], .3]], DUST = [[52, ['#7c5830', '#9c7440', '#bc9254', '#dcb878'], .4], [80, ['#6c4a2c', '#8c6438', '#a87e48', '#c49c60'], .35], [108, ['#6c5c48', '#887458', '#a48c68', '#bca47c'], .3]];
+  const drought = loop(6400, (c, t, p) => {
+    const d = ease(seg(p, .02, .62)), rain = seg(p, .8, .98), wl = d * (1 - rain), sy = 42, hz = 25, wty = Math.round(49 + wl * 48), wet = wall('dr', sy, EARTH, { roots: 12, stones: 82 }), dry = wall('drd', sy, DUST, { roots: 12, stones: 82, rootc: '#c8a070' });
+    const o = { k: 'dr', sun: [30, 14, 5], clouds: [[96, 22, 70, 13, 5]], amp: 12, u: .8 }, kr = seg(p, .76, .84) * (1 - seg(p, .96, 1)); c.drawImage(backdrop('day', hz, o), 0, 0); veil(c, d, backdrop('heat', hz, o)); veil(c, kr, backdrop('rain', hz, { k: 'dr', clouds: [[-10, 20, 110, 24, 5], [80, 18, 124, 24, 9]], amp: 12, u: .8 }));
+    c.drawImage(land('day', hz, sy, { k: 'dr', y1: sy }), 0, 0); veil(c, wl, land('heat', hz, sy, { k: 'dr', y1: sy }));
+    grove('dr', -3, 196, [[31, 8, 12, 7, 'ssp'], [41, 15, 24, 24, 'ssap']]).forEach(r => trees(c, r, 'day', null, wl));
+    c.drawImage(wet, 0, 0); if (wl > .02) { c.globalAlpha = Math.min(1, wl * 1.5); c.drawImage(dry, 0, sy, W, wty - sy, 0, sy, W, wty - sy); c.globalAlpha = 1; for (let x = 0; x < W; x++) if (bay(x, wty) > .5) R(c, x, wty - 3, 1, 2, '#3c241a'); }
+    c.drawImage(wetOf('dr', wet, sy), 0, wty, W, H - wty, 0, wty, W, H - wty); waterline(c, wty, t);
+    R(c, 0, sy, W, 1, mix('#8cb040', '#d8b050', wl)); R(c, 0, sy + 1, W, 1, mix('#3e5c1e', '#8a6428', wl)); if (wl > .3) { const cd = Math.round((wl - .3) / .7 * 24); [24, 54, 84, 126, 152, 182].forEach((x, i) => { let X = x; for (let j = 0; j < cd * (.7 + rnd(i) * .3); j++) { if (j % 3 === 2) X += rnd(i * 9 + j) < .5 ? -1 : 1; R(c, X - (j < 4 ? 1 : 0), sy + j, j < 4 ? 3 : j < 11 ? 2 : 1, 1, '#1c0e0a'); R(c, X + (j < 4 ? 2 : j < 11 ? 2 : 1), sy + j, 1, 1, '#dcb878'); if (j === 8) for (let q = 1; q < 6; q++) R(c, X + (i % 2 ? q : -q), sy + j + q * .6, 1, 1, '#2c1810'); } }); }
+    const s = seg(p, .58, .66) * (1 - seg(p, .82, .92)); if (s > 0) { coals(c, 106, 58, 17, 11, 40, t, s); lit(c, 106, sy - 2, 18, s * .6, t); plume(c, 106, sy - 3, t, { n: 10, h: 36, dx: 22, r0: 2, r1: 7, a: 'mid', b: 'pale', al: s * .8 }); for (const [x, h, i] of [[106, 10, 1], [100, 6, 2], [112, 7, 3]]) flame(c, x, sy + 1, h * s, t, i); }
+    if (kr > 0) for (let i = 0; i < 60; i++) { const q = (t / 420 + rnd(i)) % 1, x = rnd(i + 7) * 200 - q * 6; c.globalAlpha = .6 * kr; R(c, x, 12 + q * 30, 1, 4, '#d0e8f4'); if (q > .9) R(c, x - 2, sy - 1, 3, 1, '#e8fcff'); } c.globalAlpha = 1; grades(c, 'day', 'heat', wl, t, { py: sy });
+    panel(c, 2, 45, 14, 61); R(c, 8, 48, 2, 55, INK.slot); R(c, 8, wty, 2, 103 - wty, '#3b9bd9'); R(c, 8, wty, 1, 103 - wty, '#a8e8f8'); for (let i = 0; i < 4; i++) R(c, 11 + i, wty - 3 + i > 48 ? wty - i : wty - i, 1, 1 + 2 * i, '#8fe0f4'); if (wl > .04 && rain === 0 && wty > 56) arrow(c, 5, 49, Math.min(wty - 50, 22), 1, '#7cc8e8');
+  });
 
   // ---------- 13. Arson ----------
-  function arson(c, t) {
-    begin(c);
-    const p = ph(t, 6400), gy = 80;
-    sky(c, '#7fbfe6', '#d6edf5', 0, gy);
-    far(c, 74, '#5f8f8a', 7);
-    ground(c, gy, '#4f8f3a', '#3a2a1a');
-    for (let i = 0; i < 6; i++) tree(c, 'spruce', 92 + i * 9, gy + 1, 16 + (i * 5) % 6, null, i);
-    cabin(c, 12, gy + 1, null, 0); cabin(c, 32, gy + 1, ['#3a5a8a', '#2a4a6a', '#5a7aa8'], 1);
-    let ax = null;
-    if (p < 0.14) ax = lerp(-6, 62, p / 0.14); else if (p < 0.22) ax = 62; else if (p < 0.34) ax = lerp(62, -12, (p - 0.22) / 0.12);
-    if (ax !== null) person(c, ax, gy + 1, '#3a3a3a', p < 0.22);
-    const fx = 72, grow = seg(p, 0.2, 0.48), out = seg(p, 0.64, 0.84), s = grow * (1 - out);
-    if (p > 0.23 && p < 0.92) smokeCol(c, fx, gy - 4, 5, t, 2, out > 0 ? '#c8c8c8' : '#4a4440', '#d0ccc6', 0.2);
-    if (s > 0.02) { fl(c, fx, gy + 1, 3 + s * 7, t); if (s > 0.4) fl(c, fx + 5, gy + 1, 3 + s * 4, t, 2); }
-    // lookout tower
-    const tx = 166;
-    R(c, tx - 8, 34, 1, gy - 34, '#6a4a2a'); R(c, tx + 8, 34, 1, gy - 34, '#6a4a2a');
-    for (let y = 38; y < gy; y += 10) for (let i = 0; i < 16; i++) { if (y + Math.round(i * 10 / 16) >= gy) break; R(c, tx - 8 + i, y + Math.round(i * 10 / 16), 1, 1, '#8a6a3a'); R(c, tx + 8 - i, y + Math.round(i * 10 / 16), 1, 1, '#8a6a3a'); }
-    R(c, tx - 11, 24, 23, 11, '#8a5a36'); R(c, tx - 13, 20, 27, 4, '#6a2a1a'); R(c, tx - 13, 20, 27, 1, '#9a4a2a');
-    R(c, tx - 9, 27, 19, 5, '#ffe08a');
-    const spot = seg(p, 0.32, 0.36);
-    R(c, tx - 7, 28, 4, 3, '#f4f4ee'); R(c, tx - 7 + (spot > 0 ? 0 : 2), 29, 2, 2, '#1a1a1a');
-    if (p > 0.34 && p < 0.55) {
-      if (Math.floor(t / 200) % 2) txt(c, '!', tx - 2, 6, '#ffd23f', 2, '#5a3a00');
-      const n = 26;
-      for (let i = 0; i < n; i++) { if ((i + Math.floor(t / 100)) % 3) continue; const k = i / n; R(c, lerp(tx - 9, fx + 4, k), lerp(29, gy - 22, k), 1, 1, '#ffffff'); }
-    }
-    // crew
-    if (p > 0.48) {
-      const cx = lerp(200, 92, seg(p, 0.48, 0.62));
-      person(c, cx, gy + 1, '#c0563a', false, true); person(c, cx + 10, gy + 1, '#c0563a', false, true);
-      if (p > 0.62 && p < 0.86) for (let i = 0; i < 8; i++) { const a = ((t / 500) + i / 8) % 1; R(c, lerp(cx - 4, fx + 2, a), gy - 6 - Math.sin(a * Math.PI) * 9 + a * 4, 1, 1, i % 2 ? '#8fd3ff' : '#3b8bd9'); }
-    }
-    if (p > 0.86) check(c, fx - 4, gy - 22);
-  }
+  const arson = loop(6400, (c, t, p) => {
+    const gy = 92, fx = 78, fy = 84, grow = seg(p, .2, .48), out = seg(p, .64, .84), s = grow * (1 - out), hz = 46;
+    c.drawImage(backdrop('gold', hz, { k: 'arson', sun: [58, 28, 6], clouds: [[70, 40, 76, 22, 17], [-14, 38, 50, 16, 2]] }), 0, 0); c.drawImage(land('gold', hz, gy, { k: 'arson', light: [76, 78, 62, 18] }), 0, 0);
+    const G = grove('arson', -2, 196, [[53, 10, 15, 6, 's'], [63, 15, 22, 9, 'ssp'], [75, 21, 29, 13, 'ssp'], [91, 27, 35, 19, 's']]); [0, 1].forEach(i => trees(c, G[i], 'gold')); trees(c, G[2], 'gold', z => (z.x > 96 && z.x < 146 ? 0 : -1));
+    cabin(c, 16, 72, 0, .4, 0, t); cabin(c, 38, 78, 1, .4, 1, t);
+    const tx = 166, ty = 20;   // the lookout tower on its knoll
+    for (let y = ty + 16; y < gy - 4; y++) { const q = (y - ty) / 70, w = 8 + q * 5; R(c, tx - w, y, 2, 1, '#c08a58'); R(c, tx + w - 1, y, 2, 1, '#6a4028'); } for (let i = 0; i < 4; i++) { const y = ty + 18 + i * 13, w = 9 + i * .9; R(c, tx - w, y, w * 2, 1, '#a87444'); for (let j = 0; j < 13; j++) { R(c, tx - w + j / 13 * w * 2, y + j, 1, 1, '#9a6840'); R(c, tx + w - 1 - j / 13 * w * 2, y + j, 1, 1, '#6a4028'); } }
+    R(c, tx - 12, ty + 15, 25, 2, '#5c3420'); R(c, tx - 12, ty + 15, 25, 1, '#d09a60'); R(c, tx - 10, ty + 3, 21, 12, '#94603a'); R(c, tx + 4, ty + 3, 7, 12, '#64402a'); R(c, tx - 9, ty + 5, 18, 7, '#ffd878'); R(c, tx - 9, ty + 5, 18, 1, '#fff6c8'); for (const x of [-3, 3]) R(c, tx + x, ty + 5, 1, 7, '#64402a'); for (let i = 0; i < 5; i++) R(c, tx - 14 + i * 1.5, ty + 3 - i, 29 - i * 3, 1, i % 2 ? '#a84430' : '#843426'); R(c, tx - 14, ty + 3, 29, 1, '#d06a48'); R(c, tx, ty - 6, 1, 4, '#4a4a50');
+    R(c, tx - 8 + (p > .32 ? 0 : 3), ty + 7, 3, 5, '#2c2430'); R(c, tx - 8 + (p > .32 ? 0 : 3), ty + 6, 2, 2, '#d8a078'); if (p > .32 && p < .62) R(c, tx - 11, ty + 7, 4, 1, '#1c1820'); glow(c, tx - 1, ty + 8, 22, 15, '#d88428', .5);
+    trees(c, G[3], 'gold', z => (z.x > 112 && Math.abs(z.x - tx) > 9 || z.x < 8 ? 0 : -1));
+    if (p > .22 && p < .94) plume(c, fx + 1, fy - 5 - s * 6, t, { n: 16, h: 62, dx: 20, r0: 1.5, r1: 3 + 7 * seg(p, .22, .5), a: 'mid', b: 'pale', turn: (p - .65) * 6400, warm: s, al: seg(p, .22, .3) * (1 - seg(p, .86, .94)) }); if (p > .5) { R(c, fx - 9, fy - 1, 19, 2, '#1c1414'); R(c, fx - 6, fy + 1, 13, 1, '#34282a'); }
+    if (s > .02) { lit(c, fx, fy - 5, 12 + s * 14, .75 * s + .1, t); blaze(c, fx - 9 * s, fx + 9 * s, fy, 5 + s * 13, t, 2, .1, 4); embers(c, fx - 6, fx + 6, fy - 8, 32, t, Math.round(9 * s), 10); }
+    let ax = null; if (p < .14) ax = lerp(-6, 68, p / .14); else if (p < .22) ax = 68; else if (p < .36) ax = lerp(68, -12, (p - .22) / .14); if (ax !== null) { person(c, ax, fy + 1, '#34343c', p < .22); if (p < .22) glow(c, ax + 4, fy - 11, 9, 8, '#ff8a2a', .8); }
+    if (p > .48) { const x = lerp(204, 104, ease(seg(p, .48, .63))); if (p > .62 && p < .86) hose(c, x - 5, fy - 5, fx + 3, fy - 2, t, 10, 12); person(c, x, fy + 2, '#e8b020', false, true); person(c, x + 13, fy + 5, '#c0563a', false, true); if (p > .6) R(c, x - 7, fy - 5, 4, 2, '#34343c'); }
+    grade(c, 'gold', t, { beams: [[10, 14], [50, 22]] }); motes(c, t, 'pollen', 14, 50, 92);
+    if (p > .34 && p < .58) { for (let i = 1; i < 26; i++) if ((i + Math.floor(t / 110)) % 3 === 0) { const k = i / 26; R(c, lerp(tx - 12, fx + 8, k), lerp(ty + 7, fy - 30, k), 3, 1, '#fff4c0'); } if (Math.floor(t / 260) % 2) { panel(c, tx - 5, 1, 11, 13); txt(c, '!', tx - 2, 3, '#ffd23f', 2); } } if (p > .86) check(c, fx - 4, fy - 24);
+  });
 
   // ---------- 14. Aspen firebreak ----------
-  function aspenD(c, t) {
-    begin(c);
-    const p = ph(t, 5600), f = seg(p, 0.03, 0.55), g = seg(p, 0.55, 0.85);
-    const xf = lerp(-4, 98, f) + g * 14, ht = p < 0.55 ? 18 : lerp(15, 0, g);
-    sky(c, '#86c0e0', '#e0ecd8', 0, 88);
-    far(c, 76, '#6a9a8a', 8);
-    ground(c, 88, '#4f8f3a', '#3a2a1a');
-    if (xf > 0) R(c, 0, 88, xf, 3, '#1e1814');
-    for (let i = 0; i < 12; i++) { const x = 4 + i * 8; tree(c, x < xf - 4 ? 'snag' : 'spruce', x, 89, 18 + (i * 5) % 7, null, i); }
-    for (let i = 0; i < 5; i++) { const x = 106 + i * 10; tree(c, 'aspen', x, 89, 20 + (i * 3) % 5, x < xf ? ART.PAL.aspen.autumn : null, i); }
-    for (let i = 0; i < 4; i++) tree(c, 'spruce', 162 + i * 8, 89, 18 + (i * 3) % 6, null, i + 4);
-    if (ht > 0.8 && f > 0) for (let j = 0; j < 4; j++) lflame(c, xf - j * 6, 89, ht * (1 - j * 0.12), 0.35, t, j);
-    if (xf > 10) smokeCol(c, Math.max(10, Math.min(xf, 100) - 24), 70, 6, t, 3, '#3a3430', '#9a948c', 0.4);
-    // labelled gauge: water held in the leaves, broadleaf (aspen) vs needles (spruce)
-    R(c, 104, 3, 85, 32, PANEL); R(c, 105, 4, 83, 30, PANEL2);
-    disc(c, 112, 10, 3, '#3f7a2e'); disc(c, 111, 9, 2, '#78bd52'); R(c, 110, 8, 1, 1, '#b6e57c'); R(c, 113, 13, 1, 2, '#5a3a20'); drop(c, 116, 12, 2, '#3b8bd9');
-    txt(c, 'LEAF WATER', 124, 7, '#cfe0d4');
-    const lw = 0.85 + Math.sin(t / 400) * 0.03;
-    txt(c, 'ASPEN', 108, 17, '#9ad46a'); R(c, 133, 16, 52, 7, '#0e1612'); R(c, 134, 17, Math.round(50 * lw), 5, '#3b8bd9'); R(c, 134, 17, Math.round(50 * lw), 1, '#8fd3ff');
-    txt(c, 'SPRUCE', 108, 26, '#6aac5e'); R(c, 133, 25, 52, 7, '#0e1612'); R(c, 134, 26, 14, 5, '#c89a52'); R(c, 134, 26, 14, 1, '#e8c890');
-    R(c, 0, 100, 100, 4, '#1b4c2c'); R(c, 100, 100, 56, 4, '#9ad46a'); R(c, 156, 100, 36, 4, '#1b4c2c');
-    R(c, 0, 100, W, 1, '#123620');
-  }
+  const aspenD = loop(5600, (c, t, p) => {
+    const f = seg(p, .03, .55), g = seg(p, .55, .85), xf = lerp(-4, 98, f) + g * 14, ht = p < .55 ? 1 : lerp(.8, 0, g), gy = 92, hz = 44;
+    c.drawImage(backdrop('day', hz, { k: 'asp', sun: [128, 26, 5], clouds: [[36, 40, 70, 24, 5], [132, 42, 80, 18, 12]] }), 0, 0); c.drawImage(land('day', hz, gy, { k: 'asp', light: [132, 78, 46, 26] }), 0, 0);
+    const G = memo('aspG', () => grove('asp', -3, 98, [[51, 10, 15, 5, 's'], [61, 15, 21, 8, 's'], [75, 21, 29, 12, 's'], [91, 27, 36, 16, 's']]).map((r, j) => ({ y: r.y, list: [...r.list, ...grove('asp2', 104, 156, [[51, 12, 15, 7, 'a'], [61, 17, 22, 10, 'a'], [75, 25, 31, 14, 'a'], [91, 33, 40, 17, 'a']])[j].list, ...grove('asp3', 162, 198, [[51, 10, 15, 5, 's'], [61, 15, 21, 8, 's'], [75, 21, 29, 12, 's'], [91, 27, 36, 16, 's']])[j].list] })));
+    if (ht > .1) plume(c, Math.min(xf, 100) - 16, 62, t, { n: 20, h: 62, dx: 54, r0: 5, r1: 14 * ht + 2, a: 'soot', b: 'mid', turn: (p - .58) * 5600, warm: ht * 1.6, al: Math.min(1, ht * 1.4) * .9 });
+    front(c, t, { rows: G, mood: 'day', ash: land('day', hz, gy, { k: 'aspash', ramp: ASH }), x: () => xf, h: j => (22 + j * 7) * ht * (p > .55 ? .6 : 1), lean: .45, deep: 20, state: z => (z.k === 'aspen' ? (z.x < xf - 2 ? .25 : 0) : undefined) });
+    if (p > .5) for (let i = 0; i < 5; i++) { const q = (t / 1300 + i / 5) % 1; c.globalAlpha = (1 - q) * seg(p, .5, .6) * (1 - seg(p, .9, 1)); puff(c, 104 + i * 3 + q * 4, 86 - q * 26, 1 + q * 3, 'white', 'white', 0); } c.globalAlpha = 1;
+    embers(c, xf - 18, xf, 70, 44, t, Math.round(16 * ht), 24); grade(c, 'day', t, { beams: [[100, 18], [128, 12]] }); motes(c, t, 'pollen', 14, 46, 90);
+    for (const [x, y, s] of [[112, 60, 1], [126, 54, 2], [140, 62, 3], [118, 70, 4], [148, 56, 5], [134, 70, 6]]) { const q = (t / 1700 + s * .37) % 1; if (q < .4) { c.globalAlpha = Math.sin(q / .4 * Math.PI); R(c, x, y, 1, 2, '#e4fcff'); R(c, x - 1, y + 1, 3, 1, '#a8e8f8'); c.globalAlpha = 1; } }   // water glinting in the leaves
+    panel(c, 101, 3, 88, 32); drop(c, 110, 11, 2); txt(c, 'LEAF WATER', 118, 7); const lw = .85 + Math.sin(t / 700) * .02; txt(c, 'ASPEN', 106, 17, '#b8e070'); bar(c, 133, 16, 52, 7, lw, '#3b9bd9'); txt(c, 'SPRUCE', 106, 26, '#7cc08a'); bar(c, 133, 25, 52, 7, .27, '#c89a52');
+    R(c, 0, 101, W, 4, '#0a1c1c'); for (const [a, b, q] of [[1, 100, '#1f6a48'], [101, 158, '#a8d850'], [159, 191, '#1f6a48']]) { R(c, a, 102, b - a, 2, q); R(c, a, 102, b - a, 1, mix(q, '#fff6d0', .35)); }
+  });
 
   // ---------- 15. Smoke ----------
-  function smoke(c, t) {
-    begin(c);
-    const p = ph(t, 6400), hz = seg(p, 0.4, 0.85);
-    sky(c, mix('#7fbfe6', '#b0a088', hz * 0.6), mix('#d6edf5', '#e0d0b0', hz * 0.6), 0, 88);
-    sun(c, 176, 14, 5, mix('#fff1a0', '#e0402a', hz), t, mix('#ffe680', '#e06030', hz));
-    far(c, 80, '#7a9a8a', 9);
-    ground(c, 88, '#4f7a3a', '#3a2a1a');
-    for (let i = 0; i < 9; i++) tree(c, 'spruce', 4 + i * 6, 89, 10 + (i * 3) % 4, null, i);
-    const blds = [[138, 7, 16], [146, 8, 26], [155, 6, 14], [162, 9, 32], [172, 7, 20], [180, 8, 12], [186, 6, 18]];
-    blds.forEach(([x, w, h], i) => {
-      R(c, x, 89 - h, w, h, i % 2 ? '#5a6a7a' : '#4a5a6a'); R(c, x, 89 - h, 1, h, '#6a7a8a');
-      for (let y = 89 - h + 3; y < 86; y += 4) for (let xx = x + 2; xx < x + w - 1; xx += 3) R(c, xx, y, 1, 2, rnd(xx * 5 + y) < 0.6 ? '#ffe08a' : '#2a3440');
-    });
-    for (let j = 0; j < 4; j++) fl(c, 14 + j * 7, 89, 6 + (j % 2) * 3, t, j);
-    const n = 46;
-    for (let i = 0; i < n; i++) {
-      const e = i / n * 0.75, a = (p - e) / 0.42; if (a < 0 || a > 1) continue;
-      const x = 24 + a * 160; let y = 84 - 62 * Math.min(1, a * 3.5) + Math.sin(a * 9 + i) * 3;
-      if (x > 130) y += (x - 130) * 0.55;
-      clump(c, x, y, 2 + a * 4, mix('#4a4038', '#a89a88', Math.min(1, a * 2)));
+  const cityImg = () => memo('city', () => {
+    const [s, x] = mk(W, H), B = [[128, 9, 15, 0], [135, 8, 26, 1], [142, 11, 20, 0], [150, 9, 40, 1], [158, 12, 30, 0], [167, 8, 48, 1], [174, 11, 34, 0], [183, 9, 22, 1], [146, 7, 12, 2], [162, 9, 16, 2], [177, 12, 14, 2]];
+    B.forEach(([X, w, h, k], i) => { const y = 91 - h, C = [['#4c6478', '#36485c', '#8ca0a8'], ['#3c5468', '#2a3a50', '#7c98a4'], ['#2c3c50', '#1e2a3c', '#5c7484']][k]; R(x, X, y, w, h + 1, C[0]); R(x, X + w * .62, y, Math.ceil(w * .38), h + 1, C[1]); R(x, X, y, 1, h, C[2]); R(x, X, y, w, 1, C[2]); if (h > 30) { R(x, X + (w >> 1), y - 6, 1, 6, C[0]); R(x, X + 2, y - 2, w - 4, 2, C[1]); } for (let b = y + 3; b < 88; b += 3) for (let a = X + 2; a < X + w - 1; a += 2) R(x, a, b, 1, 2, rnd(a * 5 + b * 3 + i) < .5 ? (rnd(a + b) < .3 ? '#fff0b0' : '#f8c060') : '#22303f'); }); return s;
+  });
+  const smoke = loop(6400, (c, t, p) => {
+    const hz = seg(p, .4, .85) * (1 - seg(p, .96, 1) * .4), gy = 92, o = { k: 'smoke', sun: [160, 30, 7], clouds: [[70, 52, 60, 13, 5]] };
+    c.drawImage(backdrop('gold', 60, o), 0, 0); veil(c, hz, backdrop('haze', 60, o)); c.drawImage(land('gold', 60, gy, { k: 'smoke' }), 0, 0); c.drawImage(cityImg(), 0, 0);
+    const G = grove('smoke', -3, 126, [[65, 8, 12, 5, 's'], [73, 12, 17, 8, 'ssp'], [82, 17, 23, 12, 's'], [92, 21, 28, 17, 's']]);
+    glow(c, 24, 74, 46, 32, '#d04a14', .6);
+    for (let i = 0; i < 84; i++) {   // the long plume: up, bent by the wind, thinner and paler, down on the city
+      const e = i / 84 * .72, a = (p - e) / .5; if (a <= 0 || a >= 1) continue; const x = 24 + a * 164, y = 74 - 56 * Math.min(1, Math.pow(a * 2.6, .7)) + (rnd(i) - .5) * 15 * (.35 + a) + Math.sin(a * 5) * 3 + Math.max(0, a - .6) * 118 * (.5 + rnd(i + 9) * .6), r = 3.5 + Math.pow(a, .6) * 8 * (.7 + rnd(i + 4) * .5); c.globalAlpha = cl(a * 12) * (1 - Math.pow(a, 3) * .6) * .82; puff(c, x + r * .6, y + r * .3, r * .7, 'soot', 'pale', a * .85, cl(1 - a * 7) * 1.5); puff(c, x, y, r, 'soot', 'pale', a * .85, cl(1 - a * 7) * 1.5);
     }
-    smokeCol(c, 22, 82, 5, t, 1, '#3a3430', '#6a625a', 0.6, 1800);
-    if (hz > 0) for (let y = 20; y < 89; y++) for (let x = 112 + (y % 2); x < W; x += 2) if (rnd(x * 7 + y * 131) < hz * 0.55 * seg(y, 20, 50)) R(c, x, y, 1, 1, '#c0a888');
-    R(c, 0, 96, W, 12, PANEL);
-    for (let x = 32; x < 136; x += 4) R(c, x, 100, 2, 1, '#c8d8d0');
-    arrowH(c, 136, 100, 6, '#c8d8d0', 1);
-    txt(c, '1000S KM', 58, 102, '#ffd23f');
-    R(c, 26, 98, 1, 6, '#ff7a1a'); R(c, 160, 98, 1, 6, '#8a9aaa');
-  }
+    c.globalAlpha = 1; plume(c, 26, 76, t, { n: 16, h: 46, dx: 26, r0: 4, r1: 10, a: 'soot', b: 'mid', warm: 2, w: 16, sp: 2600 });
+    G.forEach((r, j) => { trees(c, r, 'gold', z => (z.x > 6 && z.x < 46 ? 1 : 0)); if (j < 3) { lit(c, 24, r.y - 8, 30, .5, t); blaze(c, 6, 44, r.y, 13 + j * 6, t, j, .3, 5); } }); embers(c, 8, 44, 66, 40, t, 18, 26);
+    if (hz > 0) { for (let y = 26; y < gy; y++) { const a = hz * .6 * seg(y, 26, 60); c.globalAlpha = a * .75; R(c, 118 + 7 * noise(y * .12, 3), y, 80, 1, '#c8a47c'); } c.globalAlpha = 1; glow(c, 160, 31, 26, 20, '#e8582c', .5 * hz); }
+    grades(c, 'gold', 'haze', hz, t); motes(c, t, 'ash', Math.round(26 * hz), 20, 92);
+    panel(c, 0, 94, W, 14, 1); flame(c, 24, 105, 9, t, 1); R(c, 34, 101, 26, 1, INK.line); R(c, 98, 101, 40, 1, INK.line); for (let i = 0; i < 3; i++) R(c, 139 - i, 101 - i, 1, 1 + 2 * i, INK.hi); for (let i = 0; i < 3; i++) { const q = (t / 1800 + i / 3) % 1, x = lerp(34, 138, q); if (x < 60 || x > 98) R(c, x, 100, 3, 1, '#fff0c0'); } txt(c, '1000S KM', 63, 99, '#ffd23f'); [[150, 4], [154, 7], [159, 5], [163, 8]].forEach(([x, h]) => { R(c, x, 105 - h, 3, h, '#8aa8b4'); R(c, x + 1, 106 - h, 1, 1, '#ffd878'); });
+  });
 
   // ---------- 16. FireSmart ----------
-  function topTree(c, x, y, r, mid, light) { disc(c, x + 1, y + 1, r, '#0e2a16'); disc(c, x, y, r, mid); if (r > 2) disc(c, x - 1, y - 1, r - 2, light); }
-  function dashedRect(c, x, y, w, h, col) {
-    for (let i = 0; i < w; i += 4) { R(c, x + i, y, 2, 1, col); R(c, x + i, y + h - 1, 2, 1, col); }
-    for (let i = 0; i < h; i += 4) { R(c, x, y + i, 1, 2, col); R(c, x + w - 1, y + i, 1, 2, col); }
-  }
-  function firesmart(c, t) {
-    begin(c);
-    const p = ph(t, 5000);
-    R(c, 0, 0, W, H, '#16361f');
-    for (let y = 2; y < H; y += 8) for (let x = 2 + ((y / 8) % 2) * 4; x < W; x += 8) topTree(c, x + Math.round(rnd(x * 3 + y) * 2), y, 4, '#1f5230', '#2f6e3e');
-    // zone 3: reduced fuel (10–30 m)
-    R(c, 44, 2, 124, 104, '#2c5a2c');
-    for (let y = 10; y < 104; y += 16) for (let x = 52; x < 166; x += 16) if (!(x > 66 && x < 142 && y > 18 && y < 92)) topTree(c, x + Math.round(rnd(x + y) * 4), y, 3, '#2a663a', '#47864e');
-    // zone 2: thinned (1.5–10 m)
-    R(c, 68, 20, 76, 70, '#5a9a42');
-    for (let i = 0; i < 40; i++) R(c, 68 + rnd(i) * 75, 20 + rnd(i + 3) * 69, 1, 1, '#6aac4f');
-    [[76, 28], [134, 30], [78, 82], [136, 80]].forEach(([x, y]) => topTree(c, x, y, 2, '#3b8042', '#5fa058'));
-    // zone 1: non-combustible (0–1.5 m)
-    R(c, 90, 40, 32, 30, '#c8b898');
-    for (let i = 0; i < 30; i++) R(c, 90 + rnd(i + 7) * 31, 40 + rnd(i + 11) * 29, 1, 1, '#a89878');
-    // house (metal roof)
-    R(c, 97, 47, 18, 16, '#3a3a40'); R(c, 98, 48, 16, 14, '#8a8e96'); R(c, 98, 54, 16, 2, '#6a6e76'); R(c, 98, 48, 16, 1, '#b0b4ba'); R(c, 109, 44, 3, 4, '#6a6a6a');
-    dashedRect(c, 44, 2, 124, 104, '#e8f0e0'); dashedRect(c, 68, 20, 76, 70, '#ffffff'); dashedRect(c, 90, 40, 32, 30, '#ffffff');
-    txt(c, '30M', 47, 5, '#e8f0e0'); txt(c, '10M', 71, 23, '#ffffff'); txt(c, '1.5M', 97, 64, '#3a3020');
-    // fire in the forest on the left
-    for (let y = 10; y < H; y += 14) for (let x = 6; x < 34; x += 10) fl(c, x + ((y / 14) % 2) * 5, y + 6, 7 + ((x + y) % 4), t, x + y);
-    // embers
-    for (let i = 0; i < 11; i++) {
-      const a = ((p * 2) + i / 11) % 1, sx = 26, sy = 8 + i * 9, tx = 54 + rnd(i) * 104, ty = 8 + rnd(i + 40) * 92;
-      if (i === 3) { /* one lands on the roof */ }
-      const ex = i === 3 ? 106 : tx, ey = i === 3 ? 52 : ty;
-      if (a < 0.55) { const k = a / 0.55; const x = lerp(sx, ex, k), y = lerp(sy, ey, k) - Math.sin(k * Math.PI) * 10; R(c, x, y, 2, 2, '#ff7a1a'); R(c, x, y, 1, 1, '#ffd23f'); R(c, x - 2, y + 1, 1, 1, '#a8301a'); }
-      else if (a < 0.75) { const bl = Math.floor(t / 120 + i) % 2; R(c, ex, ey, 2, 2, bl ? '#ff7a1a' : '#a8301a'); }
-      else { const k = (a - 0.75) / 0.25; R(c, ex - 1, ey - Math.round(k * 5), 3, 2, mix('#9a9a9a', '#d8d8d8', k)); R(c, ex, ey, 2, 2, '#3a3a3a'); }
+  const TOPS = { deep: ['#04181c', '#0a2f30', '#145040', '#2c7644', '#74a848'], mid: ['#06221f', '#14483a', '#2c6e40', '#549a48', '#a8cc58'], leaf: ['#143c30', '#2c6c3c', '#5ca044', '#98cc50', '#e0f088'] };
+  const homeImg = () => memo('home', () => {   // seen from above, light from the upper left
+    const b = buf(), G = ['#0e3430', '#1d5838', '#3c7c3c', '#84a844'], Z = (x, y) => Math.max(Math.abs(x - 106) / 62, Math.abs(y - 54) / 51), Z2 = (x, y) => Math.max(Math.abs(x - 106) / 38, Math.abs(y - 54) / 34), Z1 = (x, y) => Math.max(Math.abs(x - 106) / 17, Math.abs(y - 54) / 16);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const v = fbm(x * .07, y * .09) + (bay(x, y) - .5) * .2; let q = v > .66 ? 3 : v > .5 ? 2 : v > .36 ? 1 : 0, c = Z(x, y) < 1 ? G[Math.min(3, q)] : ['#07201f', '#0c302c', '#143e34', '#1c4c38'][q]; if (Z2(x, y) < 1) c = ['#3c7c3a', '#5a9c40', '#84bc4c', '#b8d860'][q]; if (Z1(x, y) < 1) c = ['#94805c', '#b09a70', '#c8b488', '#dccba0'][q]; if (y > 60 && Math.abs(x - 112 - Math.sin(y * .07) * 4) < 4.5) c = ['#8a744c', '#a48c5e', '#bca474', '#ccb888'][q]; b.set(x, y, c); }
+    const e = srand(12), top = (x, y, r, p, dim = 0) => { for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (i * i + j * j <= r * r) b.set(x + i + r * .6, y + j + r * .6, mix('#04161a', G[1], .2)); clump(b, x, y, r * 1.05, r, p, x * 3 + y, dim); };
+    for (let y = -2; y < H + 6; y += 5.2) for (let x = -2; x < W + 6; x += 6.4) { const X = x + e() * 4, Y = y + e() * 3; if (Z(X, Y) < 1.07) continue; top(X, Y, 4 + e() * 2.4, e() < .16 ? TOPS.mid : TOPS.deep); }   // the closed forest
+    for (let y = 9; y < 106; y += 14) for (let x = 51; x < 166; x += 14) { const X = x + e() * 6, Y = y + e() * 5; if (Z(X, Y) > .95 || Z2(X, Y) < 1.14 || Math.abs(X - 112) < 9 && Y > 60) continue; top(X, Y, 3.6 + e(), e() < .45 ? TOPS.leaf : TOPS.mid); }   // thinned: gaps between the crowns
+    [[76, 27, 4], [137, 29, 3.4], [75, 80, 3.4], [138, 78, 4]].forEach(([x, y, r]) => top(x, y, r, TOPS.leaf)); for (let i = 0; i < 26; i++) b.set(70 + e() * 72, 22 + e() * 64, i % 3 ? '#e0f090' : '#f8a8d0');
+    b.done(); const x = b.x; x.globalAlpha = .4; R(x, 99, 49, 20, 20, '#1c1c24'); x.globalAlpha = 1;   // the house: a metal roof
+    R(x, 96, 45, 20, 9, '#a8bcc4'); R(x, 96, 54, 20, 9, '#5c7080'); for (let i = 0; i < 20; i += 3) { R(x, 96 + i, 45, 1, 9, '#d0e0e4'); R(x, 96 + i, 54, 1, 9, '#7890a0'); } R(x, 96, 53, 20, 1, '#f0fcfc'); R(x, 96, 62, 20, 1, '#34444f'); R(x, 109, 47, 4, 4, '#8a5444'); R(x, 109, 47, 3, 1, '#c88468'); R(x, 110, 48, 2, 2, '#241818'); R(x, 122, 70, 0, 0, '#000'); return b.cv;
+  });
+  const dashed = (c, x, y, w, h, col) => { const q = (a, b, k, l) => { R(c, a + 1, b + 1, k, l, '#0a1c1c'); R(c, a, b, k, l, col); }; for (let i = 0; i < w; i += 4) { q(x + i, y, 2, 1); q(x + i, y + h - 1, 2, 1); } for (let i = 0; i < h; i += 4) { q(x, y + i, 1, 2); q(x + w - 1, y + i, 1, 2); } };
+  const firesmart = loop(5000, (c, t, p) => {
+    c.drawImage(homeImg(), 0, 0); c.globalAlpha = .5; for (let x = 0; x < 40; x++) R(c, x, 0, 1, H, x < 30 ? '#1c0e10' : (x & 1) ? '#1c0e10' : '#0a2020'); c.globalAlpha = 1; glow(c, 12, 54, 46, 78, '#d0440f', .75); for (let y = 8; y < H + 8; y += 9) for (let x = 2; x < 34; x += 8) { const j = x * 3 + y, k = 1 - Math.abs(x - 16) / 30; flame(c, x + rnd(j) * 5, y + rnd(j + 1) * 5, (8 + rnd(j + 2) * 13) * k * (1 + .12 * Math.sin(t / 180 + j)), t, j, .3, j % 3 ? .8 : .1); }
+    for (let i = 0; i < 7; i++) { const q = (t / 3000 + i / 7) % 1; c.globalAlpha = (1 - q) * .6 * cl(q * 6); puff(c, 14 + q * 50, 10 + i * 15 - q * 9, 3 + q * 6, 'soot', 'mid', q, 1 - q * 2); } c.globalAlpha = 1; grade(c, 'day', t, { k: .75 });
+    dashed(c, 44, 3, 124, 102, '#d8e4b0'); dashed(c, 68, 20, 76, 68, '#f0ecc0'); dashed(c, 89, 38, 34, 32, '#fff8dc');
+    for (let i = 0; i < 13; i++) {
+      const a = (p * 2 + i / 13) % 1, x0 = 28, y0 = 6 + i * 8, ex = i === 3 ? 105 : i === 8 ? 92 : 52 + rnd(i) * 108, ey = i === 3 ? 50 : i === 8 ? 66 : 8 + rnd(i + 40) * 90, at = k => [lerp(x0, ex, k), lerp(y0, ey, k) - Math.sin(k * Math.PI) * 14];
+      if (a < .55) { for (let j = 4; j >= 0; j--) { const k = a / .55 - j * .02; if (k < 0) continue; const [x, y] = at(k); if (!j) glow(c, x, y, 8, 7, '#ff7a20', .7); R(c, x, y, j ? 1 : 2, j ? 1 : 2, j > 2 ? '#a8301a' : j ? '#ff7a1a' : '#ffd870'); } } else if (a < .75) { const b = Math.floor(t / 130 + i) % 2; glow(c, ex, ey, 7, 6, '#ff6a1a', .6); R(c, ex, ey, 2, 2, b ? '#ff8a2a' : '#b03418'); } else { const k = (a - .75) / .25; c.globalAlpha = 1 - k; puff(c, ex, ey - 1 - k * 7, 1 + k * 2, 'pale', 'white', k); R(c, ex, ey, 2, 1, '#2c2424'); c.globalAlpha = 1; }   // it lands on bare ground or metal and goes out
     }
-    arrowH(c, 4, 2, 14, '#ffffff', 1);
-  }
+    tag(c, '30M', 47, 6, '#d8e4b0'); tag(c, '10M', 71, 23, '#f0ecc0'); tag(c, '1.5M', 95, 71, '#fff8dc'); arrow(c, 5, 4, 20, 0, '#fff4d8');
+  });
 
   // ---------- 17. Water bomber ----------
-  function plane(c, px, py, t) {
-    const x = Math.round(px) - 11, y = Math.round(py) - 4;
-    R(c, x, y, 3, 6, '#f2c230'); R(c, x, y, 3, 1, '#c0302a'); R(c, x - 1, y + 2, 6, 1, '#d8a820');
-    R(c, x + 2, y + 4, 18, 4, '#f2c230'); R(c, x + 3, y + 8, 16, 1, '#c99a20'); R(c, x + 2, y + 6, 18, 1, '#c0302a');
-    R(c, x + 20, y + 5, 2, 3, '#f2c230'); R(c, x + 17, y + 4, 3, 1, '#3b5a8a');
-    R(c, x + 5, y + 2, 15, 2, '#d8a820'); R(c, x + 5, y + 2, 15, 1, '#f8d860');
-    R(c, x + 8, y + 1, 3, 2, '#c99a20'); R(c, x + 14, y + 1, 3, 2, '#c99a20');
-    const fr = Math.floor(t / 60) % 2;
-    R(c, x + 11, y - 1 + fr, 1, 3, '#e8e8e8'); R(c, x + 17, y - 1 + fr, 1, 3, '#e8e8e8');
-    R(c, x + 6, y + 9, 2, 1, '#c99a20'); R(c, x + 16, y + 9, 2, 1, '#c99a20');
-  }
-  function bomber(c, t) {
-    begin(c);
-    const p = ph(t, 6400);
-    sky(c, '#7fbfe6', '#d6edf5', 0, 80);
-    far(c, 76, '#5f8f8a', 10);
-    R(c, 0, 80, 86, 28, '#2f6fa8'); R(c, 0, 80, 86, 1, '#8fd3ff');
-    for (let i = 0; i < 12; i++) { const x = (rnd(i) * 80 + t / 60) % 80, y = 84 + rnd(i + 2) * 22; R(c, x, y, 4, 1, '#4f8fc8'); }
-    R(c, 86, 80, 106, 28, '#3a2a1a'); R(c, 86, 80, 106, 2, '#4a7a30'); R(c, 84, 80, 2, 28, '#c8b070');
-    const s = 1 - 0.8 * seg(p, 0.52, 0.68);
-    for (let i = 0; i < 13; i++) { const x = 92 + i * 8; tree(c, x > 120 && x < 176 && s < 0.5 ? 'snag' : 'spruce', x, 82, 14 + (i * 5) % 5, null, i); }
-    if (s > 0.25) smokeCol(c, 148, 66, 6, t, 4, '#3a3430', '#9a948c', 0.3);
-    else smokeCol(c, 148, 72, 3, t, 4, '#c8c8c8', '#f0f0f0', 0.2);
-    for (let j = 0; j < 7; j++) { const h = (10 + (j % 3) * 4) * s; if (h >= 3) fl(c, 124 + j * 8, 82, h, t, j); }
-    if (p > 0.52 && p < 0.82) for (let i = 0; i < 6; i++) { const a = ((t / 900) + i / 6) % 1; clump(c, 126 + i * 9, 74 - a * 22, 2 + a * 3, mix('#d8dce0', '#ffffff', a)); }
-    let px, py;
-    if (p < 0.32) { const k = p / 0.32; px = lerp(-24, 78, k); py = lerp(58, 76, ease(seg(k, 0, 0.45))); }
-    else if (p < 0.5) { const k = (p - 0.32) / 0.18; px = lerp(78, 120, k); py = lerp(76, 36, ease(k)); }
-    else if (p < 0.68) { const k = (p - 0.5) / 0.18; px = lerp(120, 172, k); py = 36; }
-    else { const k = (p - 0.68) / 0.32; px = lerp(172, 224, k); py = lerp(36, 12, k); }
-    // scooping: the hull skims the lake and two small probes under the belly ram water into the tanks,
-    // throwing a spray plume and leaving a white wake (no bucket: the CL-415 fills on the move)
-    const skim = p > 0.14 && p < 0.315;
-    if (skim) {
-      const prx = Math.round(px) - 2;
-      R(c, Math.max(0, prx - 46), 80, Math.min(46, prx), 1, '#e8f6ff');
-      for (let x = Math.max(0, prx - 46); x < prx; x += 3) if (rnd(x + Math.floor(t / 120)) < 0.5) R(c, x, 81, 2, 1, '#bfe6ff');
-      for (let i = 0; i < 30; i++) {
-        const a = ((t / 520) + i / 30) % 1, hgt = 6 + rnd(i) * 9;
-        const x = prx - 10 - a * (12 + rnd(i + 9) * 18), y = 80 - Math.sin(Math.min(1, a * 1.15) * Math.PI) * hgt * (0.6 + 0.4 * a);
-        if (a < 0.65) { R(c, x + 1, y + 1, 2, 2, '#5fa8e0'); R(c, x, y, 2, 2, '#ffffff'); } else R(c, x, y, 1, 1, a < 0.8 ? '#bfe6ff' : '#5fa8e0');
-      }
-      R(c, prx - 13, 76, 4, 4, '#ffffff'); R(c, prx - 12, 79, 3, 1, '#8fd3ff'); R(c, prx - 16, 77, 3, 3, '#e8f6ff');
-    }
-    plane(c, px, py, t);
-    if (skim) { const prx = Math.round(px) - 2; R(c, prx, 80, 1, 2, '#3a3a42'); R(c, prx + 1, 80, 1, 1, '#6a6a72'); R(c, prx - 2, 81, 5, 1, '#ffffff'); }
-    // tank gauge
-    const tank = p < 0.12 ? 0 : p < 0.32 ? (p - 0.12) / 0.2 : p < 0.5 ? 1 : p < 0.68 ? 1 - (p - 0.5) / 0.18 : 0;
-    drop(c, 8, 9, 3, '#3b8bd9');
-    R(c, 14, 4, 36, 8, PANEL); R(c, 15, 5, 34, 6, PANEL2); R(c, 15, 5, Math.round(34 * tank), 6, '#3b8bd9'); R(c, 15, 5, Math.round(34 * tank), 1, '#8fd3ff');
-    if (skim) txt(c, 'SCOOP', 54, 6, '#ffffff', 1, '#2f5a78'); else if (p > 0.5 && p < 0.68) txt(c, 'DROP', 54, 6, '#ffffff', 1, '#2f5a78');
-  }
+  const bomber = loop(6400, (c, t, p) => {
+    const hz = 62, gy = 96, s = 1 - .82 * seg(p, .52, .7), A = () => 0, B = y => 92 + Math.sin(y * .3) * 2 - (y - 66) * .28, water = 76;
+    c.drawImage(backdrop('gold', hz, { k: 'bomb', sun: [70, 34, 6], clouds: [[-14, 54, 66, 24, 5], [116, 56, 90, 30, 14]] }), 0, 0); c.drawImage(land('gold', hz, gy, { k: 'bomb', x0: 82 }), 0, 0); DP.row(c, () => 66, 7, 12, pal('spruce', 'gold'), 5, .4, -3, 92);
+    mirror(c, A, B, 67, H, t, { mood: 'gold', deep: '#0e6678', glint: '#fff0b4', n: 46, k: 1.25, shore: false }); for (let y = 67; y < H; y++) { const x = B(y); R(c, x, y, 3, 1, y < gy ? '#dcb878' : '#8c6a44'); R(c, x - 2, y, 2, 1, '#4cb0a0'); }
+    const G = grove('bomb', 98, 196, [[68, 9, 14, 6, 's'], [76, 14, 20, 9, 'ssp'], [85, 19, 26, 13, 's'], [95, 24, 32, 18, 's']]), wet = p > .52 && p < .86;
+    plume(c, 150, 62, t, { n: 20, h: 60, dx: 34, r0: 5, r1: 15, a: 'soot', b: 'mid', turn: (p - .56) * 6400, warm: s * 1.8, w: 26, al: .55 + .4 * s });
+    G.forEach((r, j) => { trees(c, r, 'gold', z => (z.x > 122 && z.x < 182 ? (s < .5 ? 2 : 1) : 0)); if (j < 3) { lit(c, 151, r.y - 10, 40 * s, .6 * s, t); blaze(c, 124, 180, r.y + 1, (18 + j * 6) * s, t, j, .1, 5); } });
+    if (wet) for (let i = 0; i < 9; i++) { const q = (t / 1100 + rnd(i * 7 + 2)) % 1; c.globalAlpha = (1 - q) * .8 * seg(p, .54, .6) * (1 - seg(p, .8, .86)); puff(c, 124 + i * 7, 80 - q * 34, 3 + q * 6, 'white', 'white', 0); } c.globalAlpha = 1; if (s > .3) embers(c, 124, 180, 72, 50, t, Math.round(24 * s), 24);
+    let px, py, dv = 0; if (p < .32) { const k = p / .32; px = lerp(-24, 78, k); py = lerp(54, 80, ease(seg(k, 0, .45))); } else if (p < .5) { const k = (p - .32) / .18; px = lerp(78, 120, k); py = lerp(80, 32, ease(k)); } else if (p < .68) { const k = (p - .5) / .18; px = lerp(120, 172, k); py = 32; } else { const k = (p - .68) / .32; px = lerp(172, 224, k); py = lerp(32, 10, k); }
+    // the water it drops: a heavy veil that fans out and falls
+    if (p > .51 && p < .74) for (let i = 0; i < 120; i++) { const born = .51 + rnd(i) * .165, a = (p - born) / .065; if (a < 0 || a > 1) continue; const bx = lerp(120, 172, (born - .5) / .18), x = bx + a * (6 + rnd(i + 5) * 14), y = 37 + a * a * 46 + (rnd(i + 9) - .5) * 7 * a; c.globalAlpha = 1 - a * .5; R(c, x, y, a > .5 ? 1 : 2, 2 + a * 3, i % 3 ? '#a8dcec' : '#f4ffff'); if (i % 5 === 0) puff(c, x, y, 2 + a * 3, 'white', 'white', 1); } c.globalAlpha = 1;
+    // scooping: the hull skims the lake and two small probes ram water into the tanks (the CL-415 fills on the move)
+    const skim = p > .14 && p < .315;
+    if (skim) { const X = px - 4; for (let x = Math.max(0, X - 58); x < X; x++) { const a = (X - x) / 58; c.globalAlpha = 1 - a; R(c, x, 85 - (rnd(x + Math.floor(t / 90)) < .4), 1, 1 + (1 - a) * 2, '#f4ffff'); if (x % 3) R(c, x, 88 + a * 5, 1, 1, '#a8e0ec'); } for (let i = 0; i < 46; i++) { const a = (t / 560 + i / 46) % 1, x = X - 4 - a * (14 + rnd(i + 9) * 22), y = 85 - Math.sin(Math.min(1, a * 1.15) * Math.PI) * (7 + rnd(i) * 11) * (.6 + .4 * a); c.globalAlpha = 1 - a * .7; if (a < .55 && i % 3 === 0) puff(c, x, y, 2 + a * 2, 'white', 'white', 1); else R(c, x, y, 1 + (i & 1), 1, '#ffffff'); } c.globalAlpha = 1; }
+    plane(c, px, py, t); if (skim) { R(c, px - 2, 84, 1, 3, '#33343c'); R(c, px + 2, 84, 1, 3, '#33343c'); R(c, px - 5, 86, 12, 1, '#ffffff'); }
+    grade(c, 'gold', t, { beams: [[34, 16], [70, 10]] });
+    const tank = p < .12 ? 0 : p < .32 ? (p - .12) / .2 : p < .5 ? 1 : p < .68 ? 1 - (p - .5) / .18 : 0; panel(c, 3, 3, 52, 14); drop(c, 10, 11, 2); bar(c, 16, 6, 35, 8, tank, '#3b9bd9'); if (skim) tag(c, 'SCOOP', 58, 4); else if (p > .5 && p < .68) tag(c, 'DROP', 58, 4);
+  });
 
   // ---------- 18. Initial attack ----------
-  function ia(c, t) {
-    begin(c);
-    const p = ph(t, 5600);
-    const lane = (y0, gy) => {
-      for (let y = y0; y < gy; y += 3) R(c, 0, y, 128, Math.min(3, gy - y), mix('#7fbfe6', '#d6edf5', (y - y0) / (gy - y0)));
-      R(c, 0, gy, 128, y0 + 52 - gy, '#3a2a1a'); R(c, 0, gy, 128, 2, '#4f8f3a');
-    };
-    lane(0, 44); lane(54, 98);
-    // lane 1: caught early
-    for (let i = 0; i < 14; i++) tree(c, 'spruce', 4 + i * 9, 45, 11 + (i * 3) % 4, null, i);
-    const g1 = seg(p, 0.04, 0.22), out = seg(p, 0.3, 0.42), s1 = (0.3 + 0.7 * g1) * (1 - out);
-    if (p > 0.04 && s1 > 0.05) fl(c, 50, 45, 3 + s1 * 4, t);
-    if (out > 0 && p < 0.6) smokeCol(c, 50, 42, 2, t, 1, '#c8c8c8', '#f0f0f0', 0.1, 1500);
-    if (p > 0.1) person(c, lerp(132, 60, seg(p, 0.1, 0.26)), 45, '#c0563a', false, true);
-    if (p > 0.45) check(c, 46, 16);
-    // lane 2: not caught
-    const g2 = ease(seg(p, 0.04, 0.85)), L = 50 - g2 * 50, Rr = 50 + g2 * 80;
-    for (let i = 0; i < 14; i++) { const x = 4 + i * 9; tree(c, g2 > 0.05 && x > L + 4 && x < Rr - 6 ? 'snag' : 'spruce', x, 99, 11 + (i * 3) % 4, null, i + 3); }
-    if (g2 > 0.2) for (let i = 0; i < 5; i++) { const a = ((t / 2600) + i / 5) % 1; clump(c, lerp(L, Rr, (i + 0.5) / 5) + a * 10, 88 - a * 30, 2 + a * 4 + g2 * 2, mix('#3a3430', '#8a847c', a)); }
-    if (p > 0.04) for (let x = L; x <= Rr; x += 6) { const edge = x < L + 8 || x > Rr - 8; fl(c, x, 99, (3 + g2 * 10) * (edge ? 1 : 0.7) + ((x * 7) % 3), t, x | 0); }
-    R(c, 0, 52, 128, 2, PANEL);
-    // stats panel: 3% of fires make 97% of area
-    R(c, 128, 0, 64, H, PANEL);
-    const k = 0.2 + 0.8 * ease(seg(p, 0, 0.45)), hk = Math.round(66 * k);
-    [[3, 138], [97, 166]].forEach(([v, x]) => {
-      R(c, x - 1, 87 - 66, 18, 68, '#0e1a14');
-      const rh = Math.max(k > 0.05 ? 1 : 0, Math.round(hk * v / 100));
-      R(c, x, 88 - hk, 16, hk - rh, '#5a6a62'); R(c, x, 88 - rh, 16, rh, '#e0322a');
-      if (hk > 0) R(c, x, 88 - hk, 16, 1, '#8a9a92');
-      if (k > 0.95) txt(c, v + '%', x + 8 - Math.floor(tw(v + '%') / 2), 13, '#e0322a');
+  const ia = loop(5600, (c, t, p) => {
+    const w = 128, lane = (y0, f) => { c.save(); c.beginPath(); c.rect(0, y0, w, 53); c.clip(); c.translate(0, y0); f(); c.restore(); }, set = (k, m) => { c.drawImage(backdrop(m, 23, { k: 'ia' + k, sun: [k ? 100 : 26, 11, 3], clouds: k ? [[8, 19, 56, 13, 9]] : [[56, 20, 60, 14, 5]], amp: 10, u: .75 }), 0, 0); c.drawImage(land(m, 23, 47, { k: 'ia' + k, y1: 53, seed: k * 9, light: [60, 40, 46, 13] }), 0, 0); };
+    const tint = (m, k) => { c.globalCompositeOperation = 'multiply'; c.globalAlpha = k; R(c, 0, 0, w, 53, M(m).all[0]); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }, ROWS = [[28, 7, 10, 5, 's'], [35, 10, 14, 8, 'ssp'], [46, 15, 21, 15, 's']];
+    lane(0, () => {   // caught early
+      set(0, 'gold'); const g = grove('ia0', -2, 130, ROWS), g1 = seg(p, .04, .22), out = seg(p, .3, .42), s = (.3 + .7 * g1) * (1 - out); g.forEach((r, j) => trees(c, r, 'gold', z => (j === 2 && z.x > 38 && z.x < 84 ? -1 : 0)));
+      if (p > .04 && p < .7) plume(c, 51, 38, t, { n: 9, h: 32, dx: 12, r0: 1, r1: 4, a: 'mid', b: 'pale', turn: (p - .31) * 5600, al: .8 * (1 - seg(p, .5, .7)), warm: s }); R(c, 47, 44, 9, 1, '#1c1414'); if (p > .04 && s > .05) { lit(c, 51, 41, 14, s * .8, t); blaze(c, 49 - s * 3, 52 + s * 3, 45, 5 + s * 7, t, 1, .1, 3); }
+      if (p > .1) { const x = lerp(132, 64, seg(p, .1, .26)); if (p > .27 && p < .44) hose(c, x - 5, 40, 53, 43, t, 5, 7); person(c, x, 46, '#e8b020', false, true); } tint('gold', .45); if (p > .45) check(c, 47, 14);
     });
-    igIcon(c, 140, 92, 'flame');
-    mapIcon(c, 166, 92);
-  }
+    lane(55, () => {   // not caught
+      const g2 = ease(seg(p, .04, .85)), l = 50 - g2 * 56, r1 = 50 + g2 * 84, g = grove('ia1', -2, 130, ROWS); set(1, 'gold'); veil(c, g2 * .9, backdrop('fire', 23, { k: 'ia1', clouds: [[-4, 19, 80, 17, 9], [60, 20, 80, 17, 4]], amp: 10, u: .75 }));
+      if (p > .04) for (const q of [.2, .5, .8]) plume(c, lerp(l, r1, q), 32, t, { n: 10, h: 34, dx: 22, r0: 2 + g2 * 2, r1: 4 + g2 * 8, a: 'soot', b: 'mid', warm: 1.5, s: q * 10, al: .85 * seg(p, .04, .2) }); strip(c, land('gold', 23, 47, { k: 'ia1a', y1: 53, ramp: ASH }), l + 3, Math.min(w, r1 - 3));
+      g.forEach((r, j) => { if (p > .04) { lit(c, (l + r1) / 2, r.y - 6, 8 + g2 * 50, .6, t); blaze(c, Math.max(-4, l), Math.min(132, r1), r.y - 1, 5 + g2 * (11 + j * 4), t, j, .1, 6); } trees(c, r, 'gold', z => (z.x > l && z.x < r1 ? (z.z < .4 ? 2 : 1) : 0)); }); if (p > .04) blaze(c, Math.max(-4, l), Math.min(132, r1), 47, 3 + g2 * 5, t, 8, .1, 6); if (p > .04) embers(c, Math.max(0, l), Math.min(w, r1), 34, 34, t, Math.round(24 * g2), 14); tint('fire', g2 * .3);
+    });
+    R(c, 0, 53, w, 2, INK.bg); R(c, 0, 53, w, 1, INK.line); panel(c, 128, 0, 64, H, 1); const k = .2 + .8 * ease(seg(p, 0, .45));
+    [[3, 137], [97, 165]].forEach(([v, x], i) => { const y0 = 21, h = 66, hk = Math.round(h * k), rh = Math.max(1, Math.round(hk * v / 100)); R(c, x - 1, y0 - 1, 18, h + 2, INK.slot); R(c, x, y0 + h - hk, 16, hk - rh, '#4c6c72'); R(c, x, y0 + h - hk, 2, hk - rh, '#7c9c9c'); R(c, x + 14, y0 + h - hk, 2, hk - rh, '#345058'); R(c, x, y0 + h - rh, 16, rh, '#e8442c'); R(c, x, y0 + h - rh, 2, rh, '#ff8a60'); R(c, x + 14, y0 + h - rh, 2, rh, '#a82820'); R(c, x, y0 + h - hk, 16, 1, i ? '#ffb48c' : '#b0c8c4'); if (i) for (let q = 0; q < rh; q += 3) R(c, x + 2 + (q % 2), y0 + h - q - 1, 12, 1, '#d83a28'); if (k > .95) { txt(c, v + '%', x + 8 - Math.floor(tw(v + '%', 1) / 2), 10, '#ff8a60'); } });
+    igIcon(c, 139, 92, 'flame'); mapIcon(c, 165, 92);
+  });
 
   // ---------- 19. Climate ----------
-  function climate(c, t) {
-    begin(c);
-    const p = ph(t, 6400);
-    R(c, 0, 0, W, H, PANEL);
-    const rows = [['1980', 4.6, 7.4], ['2000', 4.2, 7.8], ['2020', 3.6, 8.4], ['2040', 3.0, 9.2]];
-    const M = 'JFMAMJJASOND', x0 = 52, cw = 11;
-    for (let i = 0; i < 12; i++) txt(c, M[i], x0 + i * cw + 4, 4, i < 2 || i === 11 ? '#8fb8e0' : '#a8b8b0');
-    let shown = 0;
+  const climate = loop(6400, (c, t, p) => {
+    const rows = [['1980', 4.6, 7.4], ['2000', 4.2, 7.8], ['2020', 3.6, 8.4], ['2040', 3.0, 9.2]], MN = 'JFMAMJJASOND', x0 = 54, cw = 11, gy = 100, K = rows.map((_, r) => ease(seg(p, r * .19 - .04, .12 + r * .19))), sum = K.reduce((a, b) => a + b, 0), warm = cl((sum - 1) / 3);
+    const o = { k: 'clim', sun: [30, 20, 7], clouds: [[70, 40, 90, 24, 9]] }; c.drawImage(backdrop('day', 58, o), 0, 0); veil(c, warm, backdrop('heat', 58, o)); c.drawImage(land('day', 58, gy, { k: 'clim' }), 0, 0); veil(c, warm, land('heat', 58, gy, { k: 'clim' })); grove('clim', -3, 196, [[66, 11, 16, 6, 'ssp'], [80, 18, 25, 13, 'ssap'], [99, 27, 37, 24, 'sp']]).forEach(r => trees(c, r, 'day', null, warm)); grades(c, 'day', 'heat', warm, t);
+    thermo(c, 5, 5, 84, .15 + .2 * sum); panel(c, 24, 3, 166, 102, .92); for (let i = 0; i < 12; i++) txt(c, MN[i], x0 + i * cw + (MN[i] === 'M' ? 3 : 4), 8, i < 2 || i > 10 ? '#8cc0f0' : i > 3 && i < 9 ? INK.hi : INK.mute); R(c, 28, 15, 158, 1, mix(INK.line, INK.bg, .5));
     rows.forEach(([yr, s, e], r) => {
-      const y = 16 + r * 22, k = ease(seg(p, r * 0.19 - 0.04, 0.12 + r * 0.19));
-      if (k <= 0) return;
-      shown += k;
-      txt(c, yr, 30, y + 4, r === 3 ? '#a8b8b0' : '#e8f0e8');
-      for (let i = 0; i < 12; i++) R(c, x0 + i * cw, y, cw - 1, 13, i < 3 || i > 9 ? '#2a4258' : '#2a4234');
-      const mid = (s + e) / 2, ss = lerp(mid, s, k), ee = lerp(mid, e, k);
-      const col = mix('#f08a24', '#e0322a', r / 3);
-      R(c, x0 + ss * cw, y + 2, (ee - ss) * cw, 9, col); R(c, x0 + ss * cw, y + 2, (ee - ss) * cw, 1, mix(col, '#ffffff', 0.4));
-      if (r === 3) for (let i = 0; i < 4; i++) R(c, x0 + ss * cw + 4 + i * 20, y + 4, 4, 1, '#ffffff'); // projection hatching
-      if (k > 0.9 && r > 0) { arrowH(c, Math.round(x0 + rows[r - 1][1] * cw), y + 6, Math.round((rows[r - 1][1] - s) * cw), '#ffd23f', -1); arrowH(c, Math.round(x0 + rows[r - 1][2] * cw), y + 6, Math.round((e - rows[r - 1][2]) * cw), '#ffd23f', 1); }
-      if (k > 0.5) mflame(c, Math.round(x0 + mid * cw) - 2, y + 3);
-    });
-    thermo(c, 10, 10, 82, 0.15 + 0.2 * shown);
-  }
+      const y = 19 + r * 21, k = K[r], al = .3 + .7 * Math.min(1, k * 3); c.globalAlpha = al; txt(c, yr, 31, y + 6, r === 3 ? INK.mute : INK.text);
+      for (let i = 0; i < 12; i++) { const cold = i < 3 || i > 9, X = x0 + i * cw, q = cold ? (i < 2 || i > 10 ? '#3c6090' : '#2f5078') : i > 4 && i < 8 ? '#2c6448' : '#28544a'; R(c, X, y, cw - 1, 17, q); R(c, X, y + 13, cw - 1, 4, mix(q, cold ? '#e4f0ff' : '#0a2018', cold ? .75 : .4)); R(c, X, y, cw - 1, 1, mix(q, '#ffffff', .18)); for (const d of [2, 6]) { const g = ART.spruce(d === 2 ? 8 : 6, pal('spruce', cold ? 'winter' : 'day'), i + d); c.globalAlpha = .75 * al; c.drawImage(g, X + d - 2, y + 15 - g.height); c.globalAlpha = al; } } c.globalAlpha = 1; if (k <= 0) return;   // a year: snow, green, snow
+      const mid = (s + e) / 2, a = Math.round(x0 + lerp(mid, s, k) * cw), b = Math.round(x0 + lerp(mid, e, k) * cw), col = mix('#f49a2c', '#e8402c', r / 3); c.globalAlpha = 1; glow(c, (a + b) / 2, y + 8, (b - a) * .7, 14, '#c8501a', .5); c.globalAlpha = r === 3 ? .78 : .92; R(c, a, y + 3, b - a, 11, col); c.globalAlpha = 1; R(c, a, y + 3, b - a, 1, mix(col, '#fff4c0', .6)); R(c, a, y + 12, b - a, 2, mix(col, '#5c1010', .4)); if (r === 3) for (let i = a + 2; i < b - 2; i += 6) for (let d = 0; d < 9; d++) if (i + d * .5 < b) R(c, i + d * .5, y + 12 - d, 1, 1, '#ffc09a');   // hatched: a projection
+      for (let i = a + 3; i < b - 1; i += 5) flame(c, i, y + 14, 5 + rnd(i + r) * 4 + r * .8, t, i + r);
+      if (k > .9 && r > 0) { const [, s0, e0] = rows[r - 1]; for (const [u, v, d] of [[s0, s, -1], [e0, e, 1]]) { const f = x0 + u * cw, g = Math.round(x0 + v * cw); R(c, Math.min(f, g), y + 1, Math.abs(g - f), 1, '#fff4c0'); for (let i = 0; i < 4; i++) R(c, g - d * i, y + 1 - i, 1, 1 + 2 * i, '#ffe27a'); } }
+    }); c.globalAlpha = 1;
+  });
 
   // ---------- 20. Mosaic ----------
-  const MCOL = { young: '#9ad46a', mid: '#4f8f55', old: '#1b4c2c' };
-  function mosaic(c, t) {
-    begin(c);
-    const N = 18, step = Math.floor(t / 540), sub = (t % 540) / 540, cw = 16, chh = 18, cols = 9, rows = 6;
-    const cnt = { young: 0, mid: 0, old: 0 };
-    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
-      const id = j * cols + i, base = (id * 7 + j * 5 + Math.floor(rnd(id) * 3)) % N, age = (base + step) % N;
-      const x = i * cw, y = j * chh;
-      const cls = age < 2 ? 'burn' : age < 6 ? 'young' : age < 12 ? 'mid' : 'old';
-      if (cls !== 'burn') cnt[cls]++;
-      if (age === 0) {
-        R(c, x, y, cw, chh, '#3a1a10');
-        fl(c, x + 5, y + 16, 9, t, id); fl(c, x + 11, y + 16, 7 + Math.round(sub * 3), t, id + 1);
-      } else if (age === 1) {
-        R(c, x, y, cw, chh, '#2a2420');
-        for (let k = 0; k < 6; k++) R(c, x + rnd(id + k) * 15, y + rnd(id + k + 9) * 17, 1, 1, '#7a7470');
-        if (sub < 0.6) R(c, x + 7, y + 6 - Math.round(sub * 6), 2, 2, '#8a8480');
-      } else if (cls === 'young') {
-        R(c, x, y, cw, chh, '#6aa84f');
-        for (let k = 0; k < 7; k++) R(c, x + 1 + rnd(id * 3 + k) * 13, y + 1 + rnd(id * 5 + k) * 15, 2, 2, k % 2 ? '#e06aa8' : '#9ad46a');
-      } else if (cls === 'mid') {
-        R(c, x, y, cw, chh, '#3a7a3a');
-        for (let k = 0; k < 4; k++) topTree(c, x + 3 + (k % 2) * 8 + Math.round(rnd(id + k) * 2), y + 4 + Math.floor(k / 2) * 9, 2, '#4f8f55', '#6aac5e');
-      } else {
-        R(c, x, y, cw, chh, '#123620');
-        for (let k = 0; k < 4; k++) topTree(c, x + 4 + (k % 2) * 8, y + 4 + Math.floor(k / 2) * 9, 3, '#1b4c2c', '#2a663a');
-      }
-      R(c, x + cw - 1, y, 1, chh, 'rgba(0,0,0,0.25)'); R(c, x, y + chh - 1, cw, 1, 'rgba(0,0,0,0.25)');
+  // the land as a patchwork: every patch ages, burns and starts again, each at its own time
+  const PATCH = (() => { const L = []; for (let j = 0; j < 6; j++) for (let i = 0; i < 7; i++) L.push({ i, j, n: j * 7 + i, x: i * 24 - 8 + (j % 2 ? 12 : 0), y: 4 + j * 20 }); return L; })(), CYC = 18;
+  const SPOTS = (() => { const L = []; PATCH.forEach(o => { for (let q = 0; q < 8; q++) L.push({ o, q, s: o.n * 8 + q, x: Math.round(o.x + 3 + (q % 4) * 5.4 + rnd(o.n * 8 + q) * 3 + (q > 3 ? 2 : 0)), y: Math.round(o.y - 4 + (q > 3 ? 11 : 0) + rnd(o.n * 5 + q * 3) * 6) }); }); return L.sort((a, b) => a.y - b.y); })();
+  const ageOf = (o, step) => ((o.n * 7 + o.j * 5 + Math.floor(rnd(o.n) * 3)) % CYC + step) % CYC;
+  const patchAt = memo('patchAt', () => { const m = new Uint8Array(150 * H); for (let y = 0; y < H; y++) for (let x = 0; x < 150; x++) { const X = x + 7 * (noise(x * .14, y * .14) - .5), Y = y + 7 * (noise(x * .14 + 20, y * .14) - .5); let b = 0, d = 1e9; for (const o of PATCH) { const q = Math.hypot(X - o.x - 12, (Y - o.y - 5) * 1.15); if (q < d) { d = q; b = o.n; } } m[y * 150 + x] = b; } return m; });
+  const PG = { burn: ['#1c0e10', '#3a1a14', '#5c2818', '#8c3c1c'], ash: ASH, young: ['#1f5a34', '#3f8a3c', '#74b044', '#bcd85c'], mid: ['#0f3c34', '#1f5e38', '#3a7c3c', '#6c9c40'], old: ['#07222a', '#0c3434', '#16483a', '#2c6440'] };
+  const clsOf = a => (a === 0 ? 'burn' : a === 1 ? 'ash' : a < 6 ? 'young' : a < 12 ? 'mid' : 'old');
+  const patchGround = step => memo('pg' + step, () => { const b = buf(), C = PATCH.map(o => PG[clsOf(ageOf(o, step))].map(rgb)); for (let y = 0; y < H; y++) for (let x = 0; x < 150; x++) { const v = fbm(x * .08, y * .12) + (bay(x, y) - .5) * .22; b.set(x, y, C[patchAt[y * 150 + x]][v > .64 ? 3 : v > .49 ? 2 : v > .35 ? 1 : 0]); } return b.done(); });
+  function mosaicAt(c, step, sub) {
+    const t = (step + sub) * 540, cnt = { young: 0, mid: 0, old: 0 }, S = pal('spruce', 'day'), A = pal('aspen', 'day'); c.drawImage(patchGround(step), 0, 0); const fires = [];
+    for (const o of PATCH) { const k = clsOf(ageOf(o, step)); if (cnt[k] !== undefined) cnt[k]++; if (k === 'burn') { fires.push(o); glow(c, o.x + 12, o.y + 3, 26, 20, '#d8501a', .85 * Math.sin(Math.min(1, sub * 1.4 + .2) * Math.PI * .6)); } }
+    for (const { o, q, s, x, y } of SPOTS) {
+      const age = ageOf(o, step), k = clsOf(age), a = age + sub;
+      if (k === 'burn') { tree(c, 'spruce', x, y, 15, pal('spruce', 'day', 0, sub > .4 ? 1 : .5), s, 0); flame(c, x + 1, y + 1, (10 + rnd(s) * 9) * Math.sin(Math.min(1, sub + .15) * Math.PI * .8), t, s, .1, q % 3 ? .6 : 0); }
+      else if (k === 'ash') { if (q % 2) tree(c, 'snag', x, y, 9 + rnd(s) * 5, null, s, 0); }
+      else if (k === 'young') { const g = (a - 2) / 4; if (q % 4 === 1 && g > .35) tree(c, 'aspen', x, y, 5 + g * 5, A, s, .25); for (let i = 0; i < 3; i++) { const X = x + rnd(s + i) * 6 - 3, Y = y + rnd(s + i * 3) * 6 - 1, h = 1 + 3 * Math.sin(cl(g * 1.1 + .15) * 2.6); R(c, X, Y - h, 1, h, '#3f7a3a'); if (g < .85) { R(c, X, Y - h - 1, 1, 2, '#f06cb8'); R(c, X, Y - h - 2, 1, 1, '#ffc0e4'); } } }
+      else if (k === 'mid') { if (q % 2 === 0 || q === 5) tree(c, 'aspen', x, y, 11 + (a - 6) * .7 + rnd(s) * 3, A, s, .35); }
+      else tree(c, 'spruce', x, y, 15 + (a - 12) * .6 + rnd(s) * 5, S, s, .4);
     }
-    // balance panel
-    R(c, 144, 0, 48, H, PANEL);
-    const tot = cnt.young + cnt.mid + cnt.old || 1;
-    ['young', 'mid', 'old'].forEach((k, i) => {
-      const x = 150 + i * 14, h = Math.round(70 * cnt[k] / tot * 1.6);
-      R(c, x - 1, 18, 12, 72, '#0e1a14'); R(c, x, 89 - h, 10, h, MCOL[k]); R(c, x, 89 - h, 10, 1, mix(MCOL[k], '#ffffff', 0.4));
-    });
-    // icons: young sprout, mid tree, old tree
-    R(c, 154, 96, 1, 4, '#5a3a20'); R(c, 153, 95, 3, 1, '#9ad46a'); R(c, 152, 97, 1, 1, '#e06aa8');
-    R(c, 168, 98, 1, 3, '#5a3a20'); disc(c, 168, 95, 2, '#4f8f55');
-    R(c, 182, 99, 1, 3, '#5a3a20'); disc(c, 182, 95, 3, '#1b4c2c');
-    check(c, 162, 6);
+    for (const o of PATCH) if (clsOf(ageOf(o, step)) === 'ash' && sub < .8) { c.globalAlpha = (1 - sub) * .8; puff(c, o.x + 12 + sub * 5, o.y - 6 - sub * 12, 3 + sub * 3, 'mid', 'pale', sub); c.globalAlpha = 1; }
+    for (const o of fires) { c.globalAlpha = .75; puff(c, o.x + 13 + sub * 4, o.y - 13 - sub * 8, 3 + sub * 3, 'soot', 'mid', sub, 1); c.globalAlpha = 1; }
+    return cnt;
   }
+  let next = null;
+  const mosaic = (c, t) => {
+    t = Math.max(0, t); const clean = x => { x.setTransform(1, 0, 0, 1, 0, 0); x.imageSmoothingEnabled = false; x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; }, step = Math.floor(t / 540) % CYC, sub = (t % 540) / 540, S = pal('spruce', 'day'), A = pal('aspen', 'day'); clean(c); const cnt = mosaicAt(c, step, sub);
+    if (sub > .55) { next = next || mk(W, H); clean(next[1]); mosaicAt(next[1], (step + 1) % CYC, 0); veil(c, ease(seg(sub, .55, 1)), next[0]); }
+    grade(c, 'day', t, { beams: [[10, 16], [60, 26]] });
+    panel(c, 148, 0, 44, H, 1); const tot = cnt.young + cnt.mid + cnt.old || 1, prev = { young: 0, mid: 0, old: 0 }; PATCH.forEach(o => { const k = clsOf(ageOf(o, (step + 1) % CYC)); if (prev[k] !== undefined) prev[k]++; }); const t2 = prev.young + prev.mid + prev.old || 1;
+    [['young', '#a8dc5c'], ['mid', '#4c9c54'], ['old', '#1f6a54']].forEach(([k, col], i) => bar(c, 153 + i * 13, 19, 10, 68, lerp(cnt[k] / tot, prev[k] / t2, ease(seg(sub, .5, 1))) * 1.55, col, true));
+    R(c, 158, 98, 1, 5, '#3f7a3a'); R(c, 157, 95, 2, 3, '#f06cb8'); R(c, 158, 94, 1, 1, '#ffc0e4'); R(c, 155, 100, 1, 3, '#a8dc5c'); tree(c, 'aspen', 171, 103, 12, A, 1, 0); tree(c, 'spruce', 184, 103, 15, S, 1, 0); check(c, 166, 6);
+  };
 
   // ---------- 21. Peatlands ----------
-  function peat(c, t) {
-    begin(c);
-    const p = ph(t, 6400), dry = ease(seg(p, 0.04, 0.4)), burn = seg(p, 0.3, 0.62), wet = ease(seg(p, 0.64, 0.86));
-    const wl = dry * (1 - wet), sy = 38, wty = Math.round(40 + wl * 44);
-    const fire = burn * (1 - seg(p, 0.64, 0.74));
-    sky(c, mix('#86c4ec', '#c8a880', fire * 0.7), mix('#dcf0f8', '#e8d8b8', fire * 0.7), 0, sy);
-    [30, 54, 148, 172].forEach((x, i) => tree(c, 'spruce', x, sy, 12 + (i * 5) % 6, pmix(ART.PAL.spruce.summer, DRYPAL, wl * 0.5), i));
-    for (let x = 0; x < W; x += 5) R(c, x, sy - 2, 3, 2, mix('#7a9a3a', '#a89050', wl));
-    // peat layers
-    for (let y = sy; y < 100; y += 4) R(c, 0, y, W, 4, mix(mix('#4a3020', '#1e140c', (y - sy) / 62), '#9a7a50', y < wty ? wl * 0.7 : 0));
-    R(c, 0, 100, W, 8, '#5a5048');
-    // carbon dots (stored C)
-    const ex0 = 90, ex1 = 150, eaten = burn * (1 - wet * 0.2);
-    for (let i = 0; i < 70; i++) {
-      const x = 4 + rnd(i) * 184, y = sy + 4 + rnd(i + 99) * 56;
-      const inFire = x > ex0 && x < ex1 && y < wty && y < sy + 4 + eaten * 30;
-      if (inFire) continue;
-      R(c, x, y, 2, 2, '#0e0a06'); R(c, x, y, 1, 1, '#3a3a3a');
-    }
-    // ditch draining (left)
-    R(c, 8, sy, 12, 24, '#1e140c'); R(c, 9, sy + 24 - Math.round(20 * (1 - wl)), 10, Math.round(20 * (1 - wl)) + 1, '#2f6fd0');
-    if (wet > 0) { R(c, 6, sy - 6, 16, 8, '#8a5a2b'); R(c, 6, sy - 6, 16, 1, '#a8783a'); for (let i = 0; i < 4; i++) R(c, 8 + i * 4, sy - 5, 1, 6, '#6a4020'); }
-    // water table
-    c.globalAlpha = 0.42; R(c, 0, wty, W, 100 - wty, '#2f6fd0'); c.globalAlpha = 1;
-    for (let x = 0; x < W; x += 4) R(c, x, wty + ((x / 4 + Math.floor(t / 200)) % 2), 3, 1, '#8fd3ff');
-    // smouldering + carbon release
-    if (fire > 0) {
-      for (let i = 0; i < 16; i++) { const pu = (Math.sin(t / 160 + i * 1.9) + 1) / 2, ey = sy + 4 + rnd(i + 3) * Math.max(4, Math.min(wty - sy - 4, eaten * 30)); R(c, ex0 + rnd(i) * (ex1 - ex0), ey, 2, 2, pu > 0.6 ? '#ffd23f' : pu > 0.3 ? '#ff7a1a' : '#a8301a'); }
-      fl(c, 110, sy + 1, 3 + fire * 5, t, 1); fl(c, 132, sy + 1, 3 + fire * 4, t, 2);
-    }
-    if (burn > 0 && p < 0.8) for (let i = 0; i < 6; i++) {
-      const a = ((t / 2200) + i / 6) % 1, x = ex0 + 6 + i * 9 + Math.sin(a * 6 + i) * 3, y = sy - 4 - a * 30;
-      disc(c, x, y, 3, mix('#5a5450', '#a8a29a', a)); txt(c, 'C', x - 1, y - 2, '#1a1410');
-    }
-    if (wet > 0 && wet < 1 && p < 0.86) for (let i = 0; i < 4; i++) { const a = ((t / 900) + i / 4) % 1; disc(c, 104 + i * 9, sy - 2 - a * 14, 2, '#e8eef0'); }
-    // carbon store meter
-    R(c, 176, 2, 14, 36, PANEL); const chh = Math.round(24 * (1 - 0.35 * burn));
-    R(c, 178, 34 - chh, 10, chh, '#3a3a3a'); R(c, 178, 34 - chh, 10, 1, '#8a8a8a'); txt(c, 'C', 181, 3, '#ffffff');
-  }
+  const PWET = [[45, ['#5c5a24', '#7c7a30', '#a09c40', '#c06a48'], .8], [64, ['#4c2e1c', '#5e3c24', '#724c2e', '#8c6440'], .5], [84, ['#321c14', '#42281a', '#523422', '#684630'], .45], [100, ['#1e100c', '#2a1812', '#38221a', '#4a3024'], .4], [108, ['#4c4642', '#645c52', '#7c7262', '#948872'], .3]], PDRY = [[45, ['#6c5428', '#947436', '#bc984c', '#d8bc78'], .8], [64, ['#7c5834', '#9a7244', '#b48c58', '#ccaa74'], .5], [84, ['#64442a', '#7e5a38', '#987048', '#b08c5c'], .45], [100, ['#4c3422', '#62462e', '#785a3c', '#8c6e4c'], .4], [108, ['#4c4642', '#645c52', '#7c7262', '#948872'], .3]];
+  const peat = loop(6400, (c, t, p) => {
+    const dry = ease(seg(p, .04, .4)), burn = seg(p, .3, .62), wet = ease(seg(p, .64, .86)), wl = dry * (1 - wet), sy = 41, hz = 25, wty = Math.round(45 + wl * 44), fire = burn * (1 - seg(p, .64, .76)), W1 = wall('pw', sy, PWET, { roots: 9, stones: 101 }), W2 = wall('pd', sy, PDRY, { roots: 9, stones: 101 });
+    const o = { k: 'peat', sun: [120, 15, 4], clouds: [[20, 21, 76, 13, 7]], amp: 9, u: .75 }; c.drawImage(backdrop('gold', hz, o), 0, 0); veil(c, fire * .75, backdrop('haze', hz, o)); c.drawImage(land('gold', hz, sy, { k: 'peat', y1: sy }), 0, 0);
+    if (wl < .7) { c.globalAlpha = 1 - wl; for (const [x, y, w] of [[34, 35, 22], [70, 32, 15], [152, 36, 20], [112, 34, 12]]) for (let j = 0; j < 3; j++) R(c, x + j * 2, y + j, w - j * 3, 1, j ? '#5cb0bc' : '#e0f4e0'); c.globalAlpha = 1; }   // pools in the moss
+    grove('peat', 26, 196, [[31, 6, 9, 9, 's'], [40, 11, 18, 22, 'ss']]).forEach(r => trees(c, r, 'gold', z => (burn > .6 && z.x > 92 && z.x < 150 && z.y > 35 ? 1 : 0), wl * .5));
+    c.drawImage(W1, 0, 0); if (wl > .02) { c.globalAlpha = Math.min(1, wl * 1.4); c.drawImage(W2, 0, sy, W, wty - sy, 0, sy, W, wty - sy); c.globalAlpha = 1; } c.drawImage(wetOf('pw', W1, sy), 0, wty, W, 101 - wty, 0, wty, W, 101 - wty);
+    const ex = [88, 152], eat = burn * (1 - wet * .2), deep = x => sy + 3 + eat * 27 * Math.pow(Math.max(0, Math.sin(seg(x, ex[0], ex[1]) * Math.PI)), .55) * (.7 + .5 * noise(x * .13, 4));
+    if (eat > 0) for (let x = ex[0]; x < ex[1]; x++) { const y = Math.min(deep(x), 90); for (let Y = sy; Y < y; Y++) R(c, x, Y, 1, 1, noise(x * .3, Y * .4) > .6 ? '#34241f' : noise(x * .5, Y * .3) > .3 ? '#1c1212' : '#0e080a'); R(c, x, y, 1, 1, '#8c7c70'); if (fire > .1 && rnd(x + Math.floor(t / 280)) < .7 * fire) R(c, x, y - 1, 1, 1, rnd(x * 3 + Math.floor(t / 190)) < .4 ? '#ffc030' : '#ff6a1a'); }
+    for (let i = 0; i < 74; i++) { const x = 28 + rnd(i) * 160, y = sy + 6 + rnd(i + 99) * 52; if (x > ex[0] - 1 && x < ex[1] && y < deep(x) + 2) continue; R(c, x, y, 2, 2, '#0a0608'); R(c, x, y, 1, 1, '#8c9094'); }   // stored carbon
+    // the ditch that drains the bog, later closed by a log dam
+    for (let y = sy - 1; y < sy + 27; y++) { const w = 17 - (y - sy) * .3; R(c, 13 - w / 2, y, w, 1, y < sy + 3 ? '#0e1a20' : '#0c0a0e'); R(c, 13 - w / 2, y, 1, 1, '#8c6444'); R(c, 13 + w / 2, y, 1, 1, '#4c3020'); } const dl = Math.round(lerp(4, 23, 1 - wl)); for (let y = sy + 27 - dl; y < sy + 27; y++) { const w = 15 - (y - sy) * .3; R(c, 13 - w / 2 + 1, y, w - 1, 1, y === sy + 27 - dl ? '#a8ecf8' : '#2474a4'); } if (wl > .1 && wet === 0) for (let i = 0; i < 4; i++) { const q = (t / 1100 + i / 4) % 1; R(c, 34 - q * 14, 52 + i * 6 + q * 3, 3, 1, '#7cc8e8'); }
+    if (wet > 0) { const y = Math.round(lerp(-6, 0, ease(seg(wet, 0, .4)))); c.globalAlpha = seg(wet, 0, .15); for (let i = 0; i < 4; i++) { R(c, 2, sy - 5 + i * 5 + y, 23, 4, '#7c5030'); R(c, 2, sy - 5 + i * 5 + y, 23, 1, '#c08c58'); R(c, 2, sy - 2 + i * 5 + y, 23, 1, '#3c2418'); } R(c, 6, sy - 8 + y, 2, 24, '#a87444'); R(c, 19, sy - 8 + y, 2, 24, '#6c4428'); c.globalAlpha = 1; }
+    waterline(c, wty, t, wty < sy + 26 ? 23 : 0);
+    if (fire > 0) { coals(c, 120, Math.min(deep(120) - 3, 80), 24, 9, 44, t, fire); lit(c, 120, sy - 2, 26, fire * .7, t); blaze(c, 104, 138, sy + 1, 4 + fire * 8, t, 1, .1, 6); }
+    if (burn > 0 && p < .8) for (let i = 0; i < 7; i++) { const a = (t / 2900 + i / 7) % 1, x = ex[0] + 8 + i * 8 + a * 14 + Math.sin(a * 6 + i) * 2, y = sy - 4 - a * 34; c.globalAlpha = cl(a * 6) * (1 - a * a) * seg(p, .3, .36) * (1 - seg(p, .72, .8)); puff(c, x, y, 5, 'mid', 'pale', a * .6, 1 - a * 3); txt(c, 'C', x - 1, y - 2, '#fff4d8', 1, '#1c1418'); } c.globalAlpha = 1; if (wet > 0 && p < .9) plume(c, 118, sy - 2, t, { n: 10, h: 30, dx: 16, r0: 2, r1: 7, w: 24, a: 'white', b: 'white', al: .8 * (1 - seg(p, .8, .9)) });
+    grades(c, 'gold', 'haze', fire * .6, t, { py: sy }); panel(c, 174, 2, 16, 37); txt(c, 'C', 181, 5, INK.text); bar(c, 177, 12, 10, 24, 1 - .35 * burn, '#7c848c', true);
+  });
 
   // ---------- 22. Fuel close-up: black spruce (ladder fuels -> crown fire) ----------
-  function f_spruce(c, t) {
-    begin(c);
-    const p = ph(t, 6400), gy = 94, tx = 84, th = 76;
-    const arrive = seg(p, 0, 0.24), climb = seg(p, 0.26, 0.56), crownK = seg(p, 0.56, 0.66);
-    const torch = p >= 0.56 && p < 0.86, after = p >= 0.84;
-    const heat = cl(arrive * 0.25 + climb * 0.35 + (p >= 0.56 ? 0.4 : 0), 0, 1) * (after ? 0.4 : 1);
-    sky(c, mix('#7fbfe6', '#c0683a', heat), mix('#d6edf5', '#f2b070', heat), 0, gy);
-    far(c, gy - 4, mix('#6a9a8a', '#7a5a48', heat), 21);
-    const bg = pmix(ART.PAL.spruce.summer, ART.PAL.haze2, 0.5);
-    [[14, 30], [36, 38], [128, 34], [144, 26]].forEach(([x, h], i) => tree(c, 'spruce', x, gy + 1, h, bg, i + 4));
-    // moss + needle litter
-    R(c, 0, gy, W, H - gy, '#3a2a1a');
-    for (let x = 0; x < W; x += 2) { R(c, x, gy, 2, 1, (x >> 1) % 3 ? '#5a8a3a' : '#6aa040'); R(c, x, gy + 1, 2, 1, '#4a6a2a'); if (rnd(x) < 0.5) R(c, x, gy - 1, 1, 1, '#7aa848'); }
-    for (let x = 0; x < W; x += 3) R(c, x + (x % 2), gy + 3 + (x * 7) % 9, 2, 1, '#4a3622');
-    const xs = Math.round(p < 0.26 ? lerp(-14, tx + 4, ease(arrive)) : lerp(tx + 4, 170, seg(p, 0.26, 0.8)));
-    if (xs > 6) { R(c, 0, gy - 1, xs - 6, 3, '#1e1814'); for (let x = 1; x < xs - 6; x += 5) R(c, x, gy, 1, 1, '#6a6460'); }
-    // the big spruce: green sprite, scorched from the bottom up as fire climbs
-    const imgG = ART.spruce(th, ART.PAL.spruce.summer, 2), imgS = ART.spruce(th, ART.PAL.scorch, 2);
-    const iw = imgG.width, ih = imgG.height, dx = tx - (iw >> 1), dy = gy - th;
-    c.drawImage(imgG, dx, dy);
-    const ch = p < 0.56 ? climb * th * 0.42 : th * 0.42 + crownK * th * 0.6;
-    const burnH = after ? th + 3 : Math.max(0, ch - 8);
-    if (burnH > 0) { const sr = Math.max(0, Math.round(ih - burnH - 3)); c.drawImage(imgS, 0, sr, iw, ih - sr, dx, dy + sr, iw, ih - sr); }
-    const hwAt = y => Math.floor(cl((y - dy) / th, 0, 1) * 33 * 0.425);
-    // dead lower branches = ladder fuels
-    for (let j = 0; j < 7; j++) {
-      const y = gy - 3 - j * 4, side = j % 2 ? 1 : -1, bx = tx + side * (hwAt(y) - 2), len = 6 - (j >> 1), hy = gy - y;
-      for (let d = 0; d <= len; d++) {
-        const px = bx + side * d, py = y + (d >> 1);
-        let col = d % 2 ? '#8a8070' : '#a89c8a';
-        if (ch > hy + 8 || after) col = '#2a201a'; else if (ch > hy - 2) col = (d + Math.floor(t / 90)) % 2 ? '#ff7a1a' : '#ffd23f';
-        R(c, px, py, 1, 1, col); if (col === '#8a8070' || col === '#a89c8a') R(c, px, py + 1, 1, 1, '#5a5048');
-      }
+  const f_spruce = loop(6400, (c, t, p) => {
+    const gy = 95, tx = 78, th = 86, arrive = seg(p, 0, .24), climb = seg(p, .26, .56), crownK = seg(p, .56, .68), burning = p >= .56 && p < .88, after = p >= .84, fade = 1 - seg(p, .78, .88), hot = cl(climb * .3 + (p >= .56 ? .7 * seg(p, .56, .62) : 0)) * (1 - seg(p, .86, .98) * .7);
+    c.drawImage(backdrop('dusk', 58, { k: 'fs', sun: [26, 34, 6], clouds: [[70, 46, 90, 26, 5]] }), 0, 0); veil(c, hot, backdrop('fire', 58, { k: 'fs', clouds: [[20, 44, 140, 36, 5]] })); c.drawImage(land('dusk', 58, gy, { k: 'fs' }), 0, 0);
+    const xs = p < .26 ? lerp(-14, tx + 6, ease(arrive)) : lerp(tx + 6, 176, seg(p, .26, .8)); strip(c, land('dusk', 58, gy, { k: 'fsash', ramp: ASH }), 0, xs - 5);
+    if (p > .28) plume(c, tx + 5, gy - (12 + climb * 30 + crownK * 34), t, { n: 18, h: 52, dx: 44, r0: 3 + crownK * 4, r1: 7 + crownK * 9, a: 'soot', b: 'mid', turn: (p - .82) * 6400, warm: burning ? 2 * fade : 1 - seg(p, .8, .88), al: seg(p, .28, .36) * (.9 - .3 * seg(p, .82, .95)) });
+    grove('fs', -2, 160, [[64, 13, 19, 7, 's'], [74, 20, 28, 14, 's']]).forEach(r => trees(c, r, 'dusk')); [[18, 50, 88, 2], [130, 56, 87, 3], [150, 40, 91, 4]].forEach(([x, h, y, s]) => { const g = bigSpruce(h, pal('spruce', 'dusk'), s); c.drawImage(g, x - (g.width >> 1), y - g.height + 2); });
+    if (p < .9) { lit(c, Math.min(xs, 160) - 10, gy - 10, 22, .5 * (1 - seg(p, .84, .9)), t); blaze(c, Math.max(-4, xs - 34), xs, gy - 7, 7 * (1 - seg(p, .84, .9)), t, 3, .2, 5); }
+    const G = bigSpruce(th, pal('spruce', 'dusk'), 2), B = bigSpruce(th, pal('spruce', 'dusk', 0, 1), 2), dx = tx - (G.width >> 1), dy = gy - G.height + 2, ch = p < .56 ? climb * th * .45 : th * .45 + crownK * th * .57, bh = after ? G.height : cl(ch - 7, 0, G.height); c.globalAlpha = .4; c.drawImage(ART.castShadow(G), dx + 1, gy - 1); c.globalAlpha = 1; c.drawImage(G, dx, dy); if (bh > 0) { const sr = Math.round(G.height - bh); c.drawImage(B, 0, sr, G.width, G.height - sr, dx, dy + sr, G.width, G.height - sr); }
+    for (let j = 0; j < 11; j++) {   // dead lower branches: the ladder
+      const y = gy - 3 - j * 3.4, s = j % 2 ? 1 : -1, x = tx + s * (6 + rnd(j) * 3), len = 11 - j * .5; for (let d = 0; d <= len; d++) { const hy = gy - y, X = x + s * d, Y = y + d * .35 + (d > len - 2 ? -1 : 0), done = ch > hy + 10 || after, on = !done && ch > hy - 2 && p > .25, q = done ? '#1c1414' : on ? ((d + Math.floor(t / 90)) % 3 ? '#ff7a1a' : '#ffe05a') : d % 3 ? '#b8a88c' : '#d8c8a8'; R(c, X, Y, 1, 1, q); if (!on && !done) { R(c, X, Y + 1, 1, 1, '#54463c'); if (d % 3 === 1) R(c, X, Y - 1, 1, 1, '#a09078'); } }
     }
-    // surface fire in the moss and litter
-    if (p < 0.84) for (let x = Math.max(-4, xs - 28); x <= xs; x += 5) fl(c, x, gy + 1, 4 + (((x * 7 + 300) % 3)) + (x > xs - 8 ? 2 : 0), t, x + 40);
-    // flames climbing the ladder
-    if (p >= 0.24 && p < 0.56) {
-      const top = gy - Math.max(4, ch);
-      for (let y = gy; y >= top + 5; y -= 5) {
-        const band = y - top; if (band > 24) continue;
-        const hw = hwAt(y);
-        fl(c, tx - hw + 2, y, 7 + (y % 3), t, y); fl(c, tx + hw - 2, y, 7 + ((y + 1) % 3), t, y + 3);
-        if (band < 14) fl(c, tx, y, 6, t, y + 7);
-      }
-    }
-    // crown fire: the whole tree torches
-    if (torch) {
-      const f = 1 - seg(p, 0.78, 0.86), topY = gy - ch;
-      for (let y = gy - 4; y > topY + 6; y -= 6) {
-        const hw = hwAt(y), hg = (10 + ((y * 3) % 5)) * f;
-        if (hg >= 3) { fl(c, tx - Math.round(hw * 0.5), y, hg, t, y); fl(c, tx + Math.round(hw * 0.5), y, hg, t, y + 2); fl(c, tx, y - 2, hg + 4, t, y + 5); }
-      }
-      const tall = (14 + crownK * 22) * f; if (tall >= 3) fl(c, tx, Math.round(topY + 12), tall, t, 5);
-      for (let i = 0; i < 12; i++) { const a = ((t / 1300) + i / 12) % 1; R(c, tx - 10 + Math.round(rnd(i) * 20 + a * 30), Math.round(topY + 4 - a * 40), 1, 1, a < 0.4 ? '#ffd23f' : a < 0.7 ? '#ff7a1a' : '#a8301a'); }
-    }
-    if (p > 0.3 && !after) smokeCol(c, tx + 6, Math.round(gy - ch - 2), 5, t, 3, '#3a3430', '#8a847c', 0.6);
-    if (after) {
-      smokeCol(c, tx, dy + 8, 3, t, 5, '#6a6460', '#b8b2aa', 0.3);
-      for (let i = 0; i < 6; i++) if ((Math.floor(t / 160) + i) % 3) R(c, tx - 8 + i * 3, gy - 1, 1, 1, i % 2 ? '#ff7a1a' : '#a8301a');
-    }
-    // stage panel: surface -> ladder -> crown
-    const on = [p < 0.86, climb > 0.02 && p < 0.86, torch];
-    const ON = '#ff7a1a', OFF = '#46564e';
-    R(c, 156, 4, 34, 100, PANEL); R(c, 157, 5, 32, 98, PANEL2);
-    // crown icon
-    tree(c, 'spruce', 172, 34, 24, on[2] ? pmix(ART.PAL.spruce.summer, ART.PAL.scorch, 0.5) : ART.PAL.spruce.summer, 1);
-    if (on[2]) { fl(c, 169, 26, 8, t, 1); fl(c, 175, 22, 10, t, 2); }
-    arrowV(c, 171, 44, 6, on[2] ? ON : OFF, -1);
-    // ladder icon: rungs light up as fire climbs
-    R(c, 165, 46, 2, 24, '#a8885a'); R(c, 166, 46, 1, 24, '#7a5a30'); R(c, 177, 46, 2, 24, '#a8885a'); R(c, 178, 46, 1, 24, '#7a5a30');
-    for (let i = 0; i < 5; i++) {
-      const y = 66 - i * 5, litR = on[1] && (p >= 0.56 || climb * 5 > i + 0.3);
-      R(c, 167, y, 10, 1, litR ? '#ffd23f' : '#c8a870'); R(c, 167, y + 1, 10, 1, litR ? '#d8501a' : '#6a4a2a');
-    }
-    arrowV(c, 171, 80, 6, on[1] ? ON : OFF, -1);
-    // surface icon: moss and litter
-    R(c, 160, 92, 26, 3, '#6a4a2a'); R(c, 160, 92, 26, 1, '#8a6a3a'); for (let x = 161; x < 186; x += 3) R(c, x, 90, 1, 2, '#6aa040');
-    if (on[0] && p > 0.02) { fl(c, 165, 92, 5, t, 1); fl(c, 172, 92, 6, t, 2); fl(c, 179, 92, 5, t, 3); }
-  }
-
-  // jack pine drawn for the close-up: tall straight trunk, short side branches ending in clumpy needle tufts
-  const JP = ['#10261a', '#1a4428', '#2a6234', '#3b8042', '#5fa058'];
-  const JP_TUFTS = [[1, 1, 5, 4], [-7, 8, 6, 4], [7, 10, 7, 4], [-1, 15, 5, 3], [-14, 17, 6, 4], [13, 20, 7, 4], [3, 24, 6, 3], [-9, 28, 7, 3], [15, 31, 5, 3], [-2, 34, 5, 3]];
-  const jpTrunkX = (tx, gy, y) => tx + Math.round(Math.sin((gy - y) * 0.035) * 1.2);
-  function jpTuft(c, x, y, rx, ry, s) {
-    for (let yy = -ry; yy <= ry; yy++) for (let xx = -rx - 1; xx <= rx + 1; xx++) {
-      const d = (xx * xx) / (rx * rx) + (yy * yy) / (ry * ry), jag = (rnd(s * 37 + xx * 5 + yy * 11) - 0.5) * 0.5;
-      if (d > 1 + jag) continue;
-      const rel = xx / rx + yy / ry;
-      let k = 2; if (rel < -0.4) k = 3; if (rel < -1.0 && d < 0.8) k = 4; if (rel > 0.5) k = 1; if (yy === ry || (d > 0.85 && rel > 0)) k = Math.min(k, 1);
-      if (rnd(s * 13 + xx * 7 + yy * 3) < 0.08) k = Math.max(1, k - 1);
-      R(c, x + xx, y + yy, 1, 1, JP[k]);
-    }
-    // needle tips poking out of the clump
-    for (let i = 0; i < 4; i++) { const a = rnd(s * 3 + i) * Math.PI * 2; R(c, x + Math.round(Math.cos(a) * (rx + 1)), y + Math.round(Math.sin(a) * (ry + 1)), 1, 1, i % 2 ? JP[3] : JP[2]); }
-  }
-  function jackPine(c, tx, gy, top) {
-    // trunk: 3 px wide below, 2 px in the crown; lit left edge, bark flecks, a few dead stubs (self-pruned)
-    for (let y = top + 4; y <= gy; y++) {
-      const x = jpTrunkX(tx, gy, y), wide = y > top + 30;
-      R(c, x - 1, y, 1, 1, '#c0784a'); R(c, x, y, 1, 1, '#8a4a2a'); if (wide) R(c, x + 1, y, 1, 1, '#5e3018');
-      if (y % 4 === 0) R(c, x, y, 1, 1, '#6a3a20');
-      if (y % 7 === 3) R(c, x - 1, y, 1, 1, '#a8643a');
-    }
-    [[-1, 0.55], [1, 0.68], [-1, 0.8]].forEach(([sd, k]) => { const y = Math.round(lerp(top, gy, k)), x = jpTrunkX(tx, gy, y); R(c, sd < 0 ? x - 3 : x + 2, y, 2, 1, '#6a5a4a'); R(c, sd < 0 ? x - 4 : x + 4, y - 1, 1, 1, '#6a5a4a'); });
-    // branches first, then tufts (back to front: top first)
-    JP_TUFTS.forEach(([ox, oy, rx], i) => {
-      if (ox === 1) return;
-      const ty = top + oy, sx = jpTrunkX(tx, gy, ty + 4), ex = tx + ox, n = Math.abs(ex - sx);
-      for (let j = 0; j <= n; j++) { const bx = sx + Math.sign(ex - sx) * j, by = ty + 4 - Math.round(j * 3 / Math.max(1, n)); R(c, bx, by, 1, 1, j < n / 2 ? '#7a4424' : '#5e3018'); }
-    });
-    JP_TUFTS.forEach(([ox, oy, rx, ry], i) => jpTuft(c, tx + ox, top + oy, rx, ry, i + 3));
-  }
-  // small curved serotinous cone on a branch: closed (resin-sealed, grey-brown) or open (scales flared)
-  function jpCone(c, x, y, sd, open) {
-    if (open < 0.5) {
-      R(c, x, y, 2, 3, '#7a6448'); R(c, x + sd, y + 2, 1, 2, '#6a5438'); R(c, x, y, 1, 1, '#a8906a'); R(c, x + (sd > 0 ? 1 : 0), y + 3, 1, 1, '#4e4030');
-      R(c, x + (sd > 0 ? 0 : 1), y + 1, 1, 1, '#e8dca0');
-    } else {
-      R(c, x - 1, y, 4, 4, '#5a3418'); R(c, x - 1, y, 1, 1, '#c0905a'); R(c, x + 2, y, 1, 1, '#9a6a3a'); R(c, x - 1, y + 2, 1, 1, '#c0905a'); R(c, x + 2, y + 2, 1, 1, '#9a6a3a');
-      R(c, x, y + 1, 2, 1, '#9a6a3a'); R(c, x, y + 3, 2, 1, '#9a6a3a');
-    }
-  }
+    if (p >= .24 && p < .58) { lit(c, tx, gy - ch * .6, 14 + climb * 26, .75, t); for (let y = 0; y < ch; y += 3.5) for (const s of [-1, 0, 1]) { if (ch - y > 34) continue; flame(c, tx + s * (4 + 8 * rnd(y * 7 + s + 9)) * (1 - y / 110), gy - y, 7 + rnd(y + s * 3) * 9, t, y + s * 5, .1 * s); } }
+    if (burning) { lit(c, tx, gy - 46, 66, .85 * fade * seg(p, .56, .62), t); torch(c, tx, gy - 2, th * (.6 + .4 * fade), (.34 + crownK * .7) * fade, t, 3, .08, .2); embers(c, tx - 16, tx + 18, gy - 50, 66, t, 40, 44); }
+    blaze(c, Math.max(-4, xs - 30), xs, gy, 9 * (1 - seg(p, .84, .9)), t, 1, .2, 4); if (after) for (let i = 0; i < 16; i++) if (rnd(i + Math.floor(t / 260)) > .4) R(c, tx - 16 + rnd(i + 20) * 34, gy - 1 - rnd(i + 40) * (i % 3 ? 3 : 44), 1, 1, i % 2 ? '#ff7a1a' : '#ffc030');
+    grades(c, 'dusk', 'fire', hot, t);
+    panel(c, 158, 3, 31, 102); const on = [p < .88, climb > .02 && p < .88, burning]; tree(c, 'spruce', 173, 34, 27, pal('spruce', 'day', 0, on[2] ? .5 : 0), 1, 0); if (on[2]) { glow(c, 173, 22, 20, 18, '#d8501a', .7); flame(c, 169, 33, 13, t, 1); flame(c, 177, 34, 12, t, 2); flame(c, 173, 24, 17, t, 4); } arrow(c, 172, 46, 8, 3, on[2] ? '#ff9a3c' : '#35525a');
+    for (const x of [165, 179]) { R(c, x, 49, 2, 25, '#8a6238'); R(c, x, 49, 1, 25, '#d8ac70'); } for (let i = 0; i < 5; i++) { const y = 70 - i * 5, q = on[1] && (p >= .56 || climb * 5 > i + .3); if (q) glow(c, 173, y, 12, 4, '#ff7a1a', .6); R(c, 167, y, 12, 1, q ? '#ffe05a' : '#c49a60'); R(c, 167, y + 1, 12, 1, q ? '#e8501a' : '#5c3c24'); } arrow(c, 172, 86, 8, 3, on[1] ? '#ff9a3c' : '#35525a');
+    R(c, 162, 98, 23, 3, '#5c3c24'); for (let x = 162; x < 185; x++) R(c, x, 97 - (x % 3 === 0), 1, 2, x % 4 ? '#5c9040' : '#a0c050'); if (on[0] && p > .02) { flame(c, 167, 98, 8, t, 1); flame(c, 173, 98, 10, t, 2); flame(c, 179, 98, 7, t, 3); }
+  });
 
   // ---------- 23. Fuel close-up: jack pine (bare trunk, cones open in heat) ----------
-  function f_pine(c, t) {
-    begin(c);
-    const p = ph(t, 6400), gy = 96, tx = 52, th = 84;
-    const fire = seg(p, 0.04, 0.44), xs = Math.round(lerp(-12, 118, fire)), burning = p > 0.04 && p < 0.47;
-    const heat = ease(seg(p, 0.1, 0.4)) * (1 - seg(p, 0.6, 0.8));
-    const open = ease(seg(p, 0.4, 0.55)), seedT = seg(p, 0.54, 0.84), sprout = seg(p, 0.82, 0.97);
-    sky(c, mix('#86c4ec', '#d89060', heat * 0.6), mix('#dcf0f8', '#f4d0a0', heat * 0.6), 0, gy);
-    far(c, gy - 4, mix('#6a9a8a', '#8a6a58', heat * 0.5), 31);
-    R(c, 0, gy, W, H - gy, '#3a2a1a');
-    for (let x = 0; x < 108; x++) { const b = x < xs - 4; R(c, x, gy, 1, 2, b ? ((x % 5) ? '#221a16' : '#6a6460') : ((x % 4) ? '#8a6a3a' : '#a8803e')); if (!b && x % 3 === 0) R(c, x, gy - 1, 1, 1, '#6aa040'); }
-    // tall, bare (self-pruned) trunk, so ground fire cannot climb into the open crown
-    jackPine(c, tx, gy, gy - th);
-    if (xs > tx + 4) { R(c, tx - 1, gy - 10, 3, 10, '#2a1e18'); R(c, tx - 1, gy - 10, 1, 10, '#4a3a30'); R(c, tx, gy - 12, 1, 2, '#2a1e18'); }
-    // serotinous cones sit on the branches, just inside the tufts
-    const cones = [[tx - 11, gy - th + 9, -1], [tx + 9, gy - th + 11, 1], [tx - 16, gy - th + 18, -1], [tx + 15, gy - th + 20, 1], [tx - 6, gy - th + 28, -1]];
-    cones.forEach(([x, y, sd]) => jpCone(c, x, y, sd, open));
-    // surface fire passes under the bare trunk
-    if (burning) {
-      for (let x = xs - 24; x <= xs; x += 5) fl(c, x, gy + 1, 6 + ((x * 7 + 300) % 3) + (x > xs - 8 ? 2 : 0), t, x + 50);
-      if (Math.abs(xs - tx) < 14) fl(c, tx, gy + 1, 12, t, 9);
-    }
-    if (heat > 0.1) { // heat rising into the crown
-      c.globalAlpha = 0.6;
-      for (let i = 0; i < 8; i++) { const a = ((t / 900) + i / 8) % 1; R(c, tx - 14 + i * 4 + Math.round(Math.sin(a * 8 + i) * 1.5), Math.round(gy - 12 - a * 40), 1, 2, mix('#fff0c0', '#ffd890', a)); }
-      c.globalAlpha = 1;
-    }
-    if (burning && xs > 10) smokeCol(c, Math.max(10, xs - 16), gy - 6, 4, t, 2, '#4a4440', '#a8a29a', 0.4);
-    // seeds spin down onto the fresh ash, then sprout
-    for (let i = 0; i < 8; i++) {
-      const [sx, sy] = cones[i % 5], lx = 8 + i * 12, k = seg(seedT, i * 0.06, i * 0.06 + 0.5);
-      if (k <= 0) continue;
-      if (k < 1) {
-        const x = Math.round(lerp(sx, lx, k) + Math.sin(k * 12 + i) * 2), y = Math.round(lerp(sy + 3, gy - 1, k)), fr = Math.floor(t / 100 + i) % 2;
-        R(c, x, y, 1, 1, '#3a2010'); R(c, fr ? x + 1 : x - 2, y - 1, 2, 1, '#e0d0a0');
-      } else if (sprout <= 0) R(c, lx, gy - 1, 1, 1, '#3a2010');
-      else { const h = 1 + Math.round(sprout * 4); R(c, lx, gy - h, 1, h, '#4f8f3a'); if (h >= 3) { R(c, lx - 1, gy - h, 3, 1, '#6aac5e'); R(c, lx - 1, gy - h + 1, 1, 1, '#2a663a'); } }
-    }
-    // close-up inset of one cone
-    const ix = 110, iy = 4, iw = 79, ih = 100, ccx = 140, y0 = 22;
-    R(c, ix, iy, iw, ih, '#3a4a42'); R(c, ix + 1, iy + 1, iw - 2, ih - 2, mix('#1e2c26', '#3a2418', heat));
-    R(c, ix + 1, 14, 52, 3, '#7a4a2a'); R(c, ix + 1, 14, 52, 1, '#a86a3e'); R(c, ix + 1, 16, 52, 1, '#4e2e18');
-    for (let i = 0; i < 6; i++) { R(c, ix + 3 + i * 3, 9 + (i % 2), 1, 5, i % 2 ? '#2a663a' : '#47864e'); R(c, ix + 4 + i * 3, 11, 1, 3, '#1b4c2c'); }
-    R(c, ccx, 17, 2, 5, '#6a3a20'); R(c, ccx, 17, 1, 5, '#8a5a30');
-    // the cone: curved and lopsided, scales sealed shut with resin; in heat the resin melts and the scales flare open
-    const HW = [3, 4, 5, 6, 6, 6, 6, 5, 4, 3, 2], CLO = ['#a8987a', '#86745a', '#5e4e3a', '#3e3226'], OPN = ['#d8a868', '#a87440', '#7a4a24', '#3a2414'];
-    const pc = CLO.map((col, i) => mix(col, OPN[i], open)), gap = Math.round(open * 1.6);
-    HW.forEach((hw, r) => {
-      const cxr = ccx + 1 - Math.round(7 * (r / 10) ** 2), y = y0 + r * (3 + gap), hl = (r > 3 ? hw - 1 : hw) + Math.round(open * 2), hr = hw + Math.round(open * 2);
-      if (gap > 0) { R(c, cxr - 2, y + 3, 4, gap, '#2a1a10'); if (seedT < 0.6 && r > 1 && r < 9 && open > 0.4) { R(c, cxr - 3, y + 3, 1, 1, '#3a2010'); R(c, cxr - 2, y + 3, 3, 1, '#d8c890'); } }
-      for (let px = cxr - hl; px < cxr + hr; px++) {
-        const u = px - cxr + 40 + (r % 2) * 2, qq = u % 4, right = px >= cxr;
-        for (let d = 0; d < 3; d++) {
-          let k = d === 0 ? 0 : d === 1 ? 1 : 2; if (right) k = Math.min(3, k + 1);
-          if (qq === 3) k = open > 0.3 ? 3 : 2; else if (open < 0.3 && d === 2) k = right ? 2 : 1;
-          let col = pc[k];
-          if (open < 0.3 && qq === 3 && d === 1 && rnd(px * 7 + r) < 0.5) col = '#e8dca0';
-          R(c, px, y + d, 1, 1, col);
-        }
-      }
-      if (open > 0.3) { R(c, cxr - hl - 1, y - 1, 2, 1, pc[0]); R(c, cxr + hr - 1, y - 1, 2, 1, pc[1]); }
-    });
-    thermo(c, 178, 14, 56, 0.1 + 0.85 * heat);
-    if (heat > 0.05) {
-      fl(c, 124, 101, 4 + heat * 8, t, 1); fl(c, 140, 101, 5 + heat * 10, t, 2); fl(c, 156, 101, 4 + heat * 7, t, 3);
-      c.globalAlpha = 0.6;
-      for (let i = 0; i < 6; i++) { const a = ((t / 800) + i / 6) % 1; R(c, 124 + i * 6 + Math.round(Math.sin(a * 8 + i) * 1.5), Math.round(86 - a * 28), 1, 2, '#ffe0a0'); }
-      c.globalAlpha = 1;
-    }
-    if (heat > 0.35 && open < 0.7) for (let i = 0; i < 3; i++) { const a = ((t / 700) + i / 3) % 1, x = ccx - 5 + i * 6, y = Math.round(28 + i * 7 + a * 14); R(c, x, y, 1, 2, '#e8b040'); R(c, x, y, 1, 1, '#fff0a0'); }
-    for (let i = 0; i < 5; i++) {
-      const k = seg(seedT, i * 0.1, i * 0.1 + 0.5); if (k <= 0 || k >= 1) continue;
-      const x = Math.round(ccx + (i % 2 ? 6 : -5) + (i - 2) * 8 * k + Math.sin(k * 10 + i) * 2), y = Math.round(lerp(30 + i * 5, 98, k)), fr = Math.floor(t / 100 + i) % 2;
-      R(c, x, y, 2, 2, '#3a2010'); R(c, x, y, 1, 1, '#6a4020'); R(c, fr ? x + 2 : x - 3, y - 1, 3, 1, '#e0d0a0'); R(c, fr ? x + 2 : x - 3, y, 1, 1, '#b8a878');
-    }
-  }
+  const TUFT = [[2, 3, 9, 6], [-9, 11, 10, 6], [11, 13, 11, 6], [0, 17, 9, 5], [-19, 21, 9, 5], [20, 25, 10, 5], [5, 29, 9, 5], [-13, 34, 10, 5], [21, 38, 7, 4], [-3, 41, 7, 4]], CONES = [[-14, 14], [13, 17], [-22, 25], [22, 29], [-9, 37], [3, 23], [16, 41]];
+  const bigPine = () => memo('bigPine', () => {
+    const b = buf(64, 94), cx = 31, P = pal('pine', 'gold'), X = y => cx + Math.sin((92 - y) * .035) * 1.8, e = srand(8);
+    TUFT.forEach(([x, y, rx, ry], i) => i % 2 && clump(b, cx + x + 1, y + 4, rx * .95, ry, P, i + 3, .26));
+    for (let y = 6; y < 94; y++) { const w = y > 60 ? 4 : y > 30 ? 3 : 2, x0 = Math.round(X(y) - w / 2), gold = y < 46; for (let i = 0; i < w; i++) b.set(x0 + i, y, i === 0 ? (gold ? '#f0a45c' : '#c88458') : i === w - 1 ? '#4c2630' : gold ? '#b8623a' : '#8a5040'); if (y % 4 === 1) b.set(x0 + 1, y, '#5c3028'); if (e() < .22) b.set(x0 + Math.floor(e() * w), y, '#e0b088'); }
+    TUFT.forEach(([x, y]) => { const y1 = y + 8, n = Math.abs(x); for (let j = 0; j <= n; j++) { const q = j / Math.max(1, n), X1 = X(y1) + Math.sign(x) * j, Y1 = y1 - q * 5; b.set(X1, Y1, '#b8683c'); b.set(X1, Y1 + 1, '#5c3028'); } }); [[-1, 54], [1, 63], [-1, 72], [1, 49]].forEach(([s, y]) => { for (let j = 2; j < 7; j++) b.set(X(y) + s * j, y - j * .3, j > 4 ? '#a89484' : '#6c5048'); });
+    TUFT.forEach(([x, y, rx, ry], i) => { if (i % 2) return clump(b, cx + x - 1, y, rx * .8, ry * .7, P, i + 40); clump(b, cx + x, y, rx, ry, P, i + 13); for (let k = 0; k < 9; k++) { const a = e() * 6.283; b.set(cx + x + Math.cos(a) * (rx + 1), y + Math.sin(a) * (ry + .6), P[Math.sin(a) < 0 ? 3 : 1]); } }); return b.done();
+  });
+  const coneBox = heat => memo('cb' + heat, () => { const b = buf(), A = [0, 1, 2, 3, 4, 5].map(v => rgb(v ? mix(mix(INK.bg, '#28606a', v / 7), '#b84a18', heat * v / 6) : INK.bg)); for (let y = 4; y < 104; y++) for (let x = 112; x < 188; x++) { const v = Math.floor((1 - Math.hypot((x - 142) / 46, (y - lerp(44, 92, heat)) / 60)) * 5 + bay(x, y)); if (v > 0) b.set(x, y, A[Math.min(5, v)]); } return b.done(); });
+  const f_pine = loop(6400, (c, t, p) => {
+    const gy = 96, tx = 52, top = gy - 91, fire = seg(p, .04, .44), xs = lerp(-12, 124, fire), burning = p > .04 && p < .48, heat = ease(seg(p, .1, .4)) * (1 - seg(p, .6, .8)), open = ease(seg(p, .4, .55)), seedT = seg(p, .54, .84), sprout = seg(p, .82, .97), o = { k: 'fp', sun: [88, 30, 5], clouds: [[-10, 44, 80, 24, 5], [84, 50, 60, 18, 9]] };
+    c.drawImage(backdrop('gold', 60, o), 0, 0); veil(c, heat * .85, backdrop('heat', 60, o)); c.drawImage(land('gold', 60, gy, { k: 'fp' }), 0, 0); strip(c, land('gold', 60, gy, { k: 'fpash', ramp: ASH }), 0, xs - 4);
+    grove('fp', -2, 112, [[66, 13, 18, 9, 'p'], [76, 20, 28, 19, 'p']]).forEach((r, j) => { trees(c, r, 'gold', z => (Math.abs(z.x - tx) < 7 ? -1 : 0)); if (burning) blaze(c, xs - 22, xs, r.y, 6 + j * 2, t, j, .3, 5); }); if (burning) plume(c, xs - 12, gy - 12, t, { n: 12, h: 48, dx: 40, r0: 2, r1: 9, a: 'mid', b: 'pale', warm: 1.5, al: .75 });
+    if (burning) lit(c, xs - 10, gy - 6, 24, .6, t); const tree1 = bigPine(); c.globalAlpha = .4; c.drawImage(ART.castShadow(tree1), tx - 30, gy - 1); c.globalAlpha = 1; c.drawImage(tree1, tx - 31, top); if (xs > tx + 4) for (let y = 0; y < 15; y++) for (let i = 0; i < 4; i++) if (y < 10 || rnd(y * 5 + i) < .5) R(c, tx - 2 + i, gy - 1 - y, 1, 1, i ? '#1c1214' : '#4c3a38');
+    CONES.forEach(([x, y]) => { const X = tx + x, Y = top + y; if (open < .5) { R(c, X, Y, 3, 4, '#5c4434'); R(c, X, Y, 2, 3, '#a48864'); R(c, X, Y, 1, 1, '#f0dcb0'); } else { R(c, X - 1, Y, 5, 5, '#54301c'); R(c, X - 1, Y, 2, 1, '#e8b070'); R(c, X + 2, Y + 1, 2, 1, '#c08448'); R(c, X - 1, Y + 2, 2, 1, '#d89c58'); R(c, X + 1, Y + 3, 2, 1, '#a86c38'); } });
+    if (heat > .1) for (let i = 0; i < 12; i++) { const a = (t / 1100 + i / 12) % 1; c.globalAlpha = .7 * heat * Math.sin(a * Math.PI); for (let j = 0; j < 4; j++) R(c, tx - 22 + i * 4 + Math.sin(a * 8 + i + j * .7) * 1.6, gy - 14 - a * 50 + j, 1, 1, '#ffecb4'); } c.globalAlpha = 1;
+    if (burning) { blaze(c, xs - 26, xs, gy, 10, t, 5, .3, 4); if (Math.abs(xs - tx - 4) < 16) { flame(c, tx - 3, gy, 13, t, 9); flame(c, tx + 4, gy, 15, t, 11); } embers(c, xs - 22, xs, gy - 10, 40, t, 14, 22); }
+    for (let i = 0; i < 9; i++) { const [sx, sy] = CONES[i % 7], lx = 7 + i * 11, k = seg(seedT, i * .06, i * .06 + .5); if (k <= 0) continue; if (k < 1) seedS(c, lerp(tx + sx, lx, k) + Math.sin(k * 12 + i) * 3, lerp(top + sy + 4, gy - 3, k), t, i); else if (sprout <= 0) R(c, lx, gy - 3, 2, 1, '#2c1810'); else { const h = 1 + Math.round(sprout * 6); R(c, lx, gy - 2 - h, 1, h, '#5c8a3c'); if (h >= 3) { R(c, lx - 1, gy - 2 - h, 3, 1, '#b4d864'); R(c, lx - 2, gy - 1 - h, 2, 1, '#74a848'); R(c, lx + 1, gy - 1 - h, 2, 1, '#3c7a40'); } } }
+    grades(c, 'gold', 'heat', heat, t, { beams: [[6, 14], [40, 20]] });
+    const ix = 111, iy = 3, iw = 78, ih = 102, X = 141; panel(c, ix, iy, iw, ih, 1); c.drawImage(coneBox(Math.round(heat * 10) / 10), 0, 0);   // the cone up close, light around it
+    R(c, ix + 1, 13, 54, 4, '#6c3c2c'); R(c, ix + 1, 13, 54, 1, '#d88c54'); R(c, ix + 1, 16, 54, 1, '#3c1e1c'); for (let i = 0; i < 9; i++) { const a = -2.5 + i * .3; for (let j = 0; j < 9; j++) R(c, ix + 12 + Math.cos(a) * j, 13 + Math.sin(a) * j, 1, 1, j > 6 ? '#b8d864' : i % 2 ? '#3f8a48' : '#6cac50'); } cone(c, X, 17, open, 11); thermo(c, 173, 8, 68, .1 + .85 * heat);
+    if (heat > .05) { glow(c, X, 100, 34, 26, '#c8501a', .7 * heat); [[122, 11], [131, 8], [141, 13], [151, 9], [160, 12]].forEach(([x, h], i) => flame(c, x, 104, 4 + heat * h, t, i)); for (let i = 0; i < 8; i++) { const a = (t / 900 + i / 8) % 1; c.globalAlpha = .7 * Math.sin(a * Math.PI) * heat; for (let j = 0; j < 4; j++) R(c, 122 + i * 5 + Math.sin(a * 8 + i + j) * 1.5, 88 - a * 30 + j, 1, 1, '#ffe8b0'); } c.globalAlpha = 1; }
+    if (heat > .35 && open < .7) for (let i = 0; i < 4; i++) { const a = (t / 900 + i / 4) % 1, x = X - 6 + i * 5, y = 26 + i * 6 + a * 18; R(c, x, y, 1, 3, '#e8a030'); R(c, x, y, 1, 1, '#fff4b0'); } for (let i = 0; i < 6; i++) { const k = seg(seedT, i * .09, i * .09 + .5); if (k > 0 && k < 1) { const x = X + (i % 2 ? 7 : -6) + (i - 2.5) * 6 * k + Math.sin(k * 10 + i) * 3, y = lerp(30 + i * 5, 100, k); seedS(c, x, y, t, i); R(c, x, y + 1, 2, 1, '#8a5a34'); } }
+  });
 
   // ---------- 24. Fuel close-up: aspen & birch (fire drops to a creep) ----------
-  function f_aspen(c, t) {
-    begin(c);
-    const p = ph(t, 6000), gy = 94;
-    const xf = Math.round(lerp(34, 126, seg(p, 0, 0.6)));
-    const hf = p < 0.62 ? 16 * (1 - ease(seg(xf, 38, 112))) : 0, out = hf < 1.5;
-    sky(c, '#86c0e0', '#e0ecd8', 0, gy);
-    far(c, gy - 6, '#6a9a8a', 8);
-    R(c, 0, gy, W, H - gy, '#3a2a1a');
-    for (let x = 0; x < W; x++) { const sp = x < 40, b = x < xf - 3; R(c, x, gy, 1, 2, sp ? (b ? '#1e1814' : ((x % 3) ? '#6a5030' : '#8a6a3a')) : (b ? ((x % 3) ? '#5a4a30' : '#6a5a38') : ((x % 4) ? '#5a9a3a' : '#6aac4f'))); }
-    for (let x = 0; x < W; x += 3) R(c, x + (x % 2), gy + 3 + (x * 7) % 9, 2, 1, '#4a3622');
-    // spruce stand on the left, already crowning
-    const sf = 1 - seg(p, 0.22, 0.42);
-    [[6, 46], [20, 52], [33, 42]].forEach(([x, h], i) => {
-      tree(c, 'spruce', x, gy + 1, h, pmix(ART.PAL.spruce.summer, ART.PAL.scorch, 0.4 + 0.6 * (1 - sf)), i);
-      if (sf > 0.1) for (let y = 6; y < h; y += 7) fl(c, x + ((y / 7) % 2 ? 2 : -2), gy - y + 4, (8 + (y % 4)) * sf + 2, t, y + i * 9);
-    });
-    if (sf > 0.1) smokeCol(c, 20, gy - 40, 5, t, 1, '#3a3430', '#8a847c', 0.5);
-    // aspens: leafy crowns high above a bare white trunk, leaves full of water
-    const AS = [[62, 60], [100, 64], [140, 58]];
-    AS.forEach(([x, h], i) => {
-      tree(c, 'aspen', x, gy + 1, h, null, i + 1);
-      const cy = gy - h - 1 + Math.round(h * 0.32);
-      if (i === 0) { // the first tree takes the hit: charred bark low on the trunk, scorched leaves on the fire side
-        const dmg = seg(xf, 48, 72), chh = Math.round(dmg * 24);
-        for (let y = 0; y < chh; y++) { const ragged = (y > chh - 5) && rnd(y + 3) < 0.5; if (!ragged) { R(c, x - 1, gy - y, 1, 1, y % 4 ? '#3a2a20' : '#5a4a40'); R(c, x, gy - y, 1, 1, y % 3 ? '#2a2018' : '#4a3a30'); R(c, x + 1, gy - y, 1, 1, '#1a1410'); } }
-        const br = Math.round(Math.max(9, Math.round(h * 0.6)) * 0.42);
-        for (let k = 0; k < 46; k++) {
-          const xx = Math.round((rnd(k + 300) - 0.95) * br), yy = Math.round((rnd(k + 400) - 0.15) * br);
-          if ((xx * xx + yy * yy * 1.4) > br * br * 0.8 || rnd(k + 500) > dmg) continue;
-          R(c, x + xx, cy + yy, 2, 2, ['#b07a2a', '#8a5a1a', '#6a3a12', '#c8963a'][k % 4]);
-        }
-        if (dmg > 0 && dmg < 1 && !out) { fl(c, x, gy, 4 + dmg * 6, t, 31); fl(c, x + 2, gy - 4, 3 + dmg * 4, t, 32); }
-        if (dmg >= 1 && p < 0.8) for (let k = 0; k < 3; k++) if ((Math.floor(t / 150) + k) % 3) R(c, x + (k & 1), gy - 2 - k * 4, 1, 1, k % 2 ? '#ff7a1a' : '#a8301a');
+  const singed = (g, h, s, d) => memo('sg' + h + s + d, () => {   // the leaves on the fire side turn brown, leaf by leaf
+    const a = bigAspen(h, pal('aspen', 'day', 1, .25), s), w = a.width, b = buf(w, a.height), D = a.getContext('2d').getImageData(0, 0, w, a.height).data; for (let y = 0; y < h * .62; y++) for (let x = 0; x < w; x++) { const o = (y * w + x) * 4; if (D[o + 3] && x / w * 1.25 + noise(x * .28, y * .28) * .6 - y / h * .35 < d * .72) b.set(x, y, [D[o], D[o + 1], D[o + 2]]); } return b.done();
+  });
+  const f_aspen = loop(6000, (c, t, p) => {
+    const gy = 95, xf = lerp(34, 128, seg(p, 0, .6)), hf = p < .62 ? 1 - ease(seg(xf, 38, 114)) : 0, out = hf < .08, sf = 1 - seg(p, .22, .44), hz = 58;
+    c.drawImage(backdrop('day', hz, { k: 'fa', sun: [108, 26, 5], clouds: [[40, 48, 74, 26, 7], [118, 52, 70, 20, 11]] }), 0, 0); c.drawImage(land('day', hz, gy, { k: 'fa', light: [112, 84, 70, 22] }), 0, 0); strip(c, land('day', hz, gy, { k: 'faash', ramp: ['#14100f', '#2c2420', '#4a3e30', '#7c6c4c'] }), 0, xf - 3);
+    grove('fa', 40, 196, [[63, 11, 16, 8, 'aas'], [72, 18, 25, 15, 'a']]).forEach(r => trees(c, r, 'day')); if (sf > .05) plume(c, 18, 40, t, { n: 16, h: 40, dx: 50, r0: 6, r1: 13, a: 'soot', b: 'mid', warm: 2, al: sf });
+    [[7, 56, 90, 1], [36, 46, 86, 3], [21, 64, gy, 2]].forEach(([x, h, y, s], i) => { const g = bigSpruce(h, pal('spruce', 'day', 0, .5 + .5 * (1 - sf)), s); c.drawImage(g, x - (g.width >> 1), y - g.height + 2); if (sf > .05) torch(c, x, y, h * (.5 + .5 * sf), .95 * sf, t, i * 9, .15, .16); }); lit(c, 20, 56, 46, .75 * sf, t);
+    const AS = [[70, 64, 1, 90], [146, 62, 3, 91], [108, 72, 2, gy]];
+    AS.forEach(([x, h, s, y], i) => {
+      const g = bigAspen(h, pal('aspen', 'day'), s), X = x - (g.width >> 1), Y = y - g.height + 2; c.globalAlpha = .35; c.drawImage(ART.castShadow(g), X + 1, y - 1); c.globalAlpha = 1; c.drawImage(g, X, Y);
+      if (i === 0) {   // the first tree takes the hit: bark charred low down, leaves scorched on the fire side
+        const d = seg(xf, 54, 80), hh = Math.round(d * 25); for (let j = 0; j < hh; j++) if (j < hh - 5 || rnd(j + 3) < .5) for (let q = -1; q < 3; q++) if (rnd(j * 3 + q) < .85) R(c, x + q - 1, y - j, 1, 1, q < 0 ? '#5c4a44' : '#1c1414'); if (d > 0) c.drawImage(singed(g, h, s, Math.round(d * 5) / 5), X, Y);
+        if (d > 0 && !out) { flame(c, x - 2, y, 5 + 11 * hf, t, 31); flame(c, x + 3, y, 4 + 7 * hf, t, 32); } if (d >= 1 && p < .8) for (let k = 0; k < 6; k++) if ((Math.floor(t / 190) + k) % 3) R(c, x - 1 + k % 3, y - 2 - k * 3, 1, 1, k % 2 ? '#ff7a1a' : '#ffc030');
       }
-      [[-6, -3], [4, -6], [-2, 4], [7, 2], [-9, 3]].forEach(([ox, oy], j) => { const b = (Math.floor(t / 260) + j + i * 2) % 5; if (b < 2) { R(c, x + ox, cy + oy, 1, 1, b ? '#8fd3ff' : '#e8f6ff'); R(c, x + ox, cy + oy + 1, 1, 1, '#3b8bd9'); } });
-      // a flame tongue tries to climb the trunk but falls back
-      if (!out && Math.abs(xf - x) < 10) { const tg = hf * 1.3 * (0.6 + 0.4 * Math.sin(t / 120 + i)); if (tg >= 3) fl(c, x + 1, gy, tg, t, i + 20); }
+      for (let j = 0; j < 8; j++) { const q = (t / 1900 + rnd(i * 8 + j)) % 1; if (q > .45) continue; const a = rnd(j + i * 20 + 5) * 6.283, k = Math.sqrt(rnd(j + 60)) * .7; c.globalAlpha = Math.sin(q / .45 * Math.PI); const x1 = x + Math.cos(a) * k * h * .3, y1 = y - h * .67 + Math.sin(a) * k * h * .24; R(c, x1, y1 - 1, 1, 3, '#d8fcff'); R(c, x1 - 1, y1, 3, 1, '#9ce4f8'); c.globalAlpha = 1; }   // water in the leaves
     });
-    // green ground plants
-    for (let x = 42; x < 168; x += 3) { const b = x < xf - 3; const h = 2 + ((x * 7) % 3); R(c, x, gy - h, 1, h, b ? '#7a6a3a' : '#4f8f3a'); R(c, x + 1, gy - h + 1, 1, 1, b ? '#8a7a48' : '#78bd52'); }
-    // the fire front shrinks to a creep and goes out
-    if (!out) {
-      for (let j = 0; j < 4; j++) { const h = hf * (1 - j * 0.18); if (h >= 2) lflame(c, xf - j * 5, gy + 1, h, 0.3, t, j); }
-      for (let x = Math.max(0, xf - 16); x < xf - 4; x += 3) if ((Math.floor(t / 140) + x) % 3) R(c, x, gy - 1, 1, 1, '#ff7a1a');
-      if (xf > 44) for (let i = 0; i < 3; i++) { const a = ((t / 900) + i / 3) % 1; clump(c, xf - 2 + i * 3 + Math.round(a * 4), Math.round(gy - 6 - a * 14), 1 + Math.round(a), mix('#e8eef0', '#c8d4d8', a)); }
-      smokeCol(c, Math.max(30, xf - 10), gy - 6, 4, t, 3, '#4a4440', '#b0aaa2', 0.4);
-    } else if (p < 0.9) smokeCol(c, 112, gy - 2, 3, t, 4, '#b8b4ae', '#e8e6e2', 0.2, 3200);
-    // flame-height meter: the dashed line is the height needed to reach the crowns
-    R(c, 170, 6, 18, 90, PANEL); R(c, 171, 7, 16, 88, PANEL2);
-    const hh = Math.round(70 * hf / 16);
-    if (hh > 0) { const col = mix('#ffd23f', '#e0322a', hf / 16); R(c, 174, 84 - hh, 10, hh, col); R(c, 174, 84 - hh, 10, 1, mix(col, '#ffffff', 0.4)); R(c, 183, 84 - hh, 1, hh, mix(col, '#5a1a0a', 0.3)); }
-    for (let x = 173; x < 186; x += 3) R(c, x, 22, 2, 1, '#9ad46a');
-    disc(c, 179, 13, 4, '#3f7a2e'); disc(c, 178, 12, 3, '#5a9e3e'); R(c, 177, 11, 1, 1, '#9ad46a'); R(c, 179, 17, 1, 3, '#f2f0e6');
-    pix(c, 175, 86, FL7, IGC);
-  }
+    for (let i = 0; i < 74; i++) { const x = 44 + rnd(i) * 146, y = gy - rnd(i + 90) * 12, b = x < xf - 3, h = 2 + rnd(i + 5) * 4; R(c, x, y - h, 1, h, b ? '#7a6840' : i % 3 ? '#4c943c' : '#84bc48'); if (i % 4 === 0) { R(c, x - 1, y - h, 3, 1, b ? '#94805a' : '#b8dc60'); } }
+    if (!out) { lit(c, xf - 8, gy - 8, 12 + hf * 22, .7, t); blaze(c, xf - 20, xf - 2, gy - 7, 4 + hf * 18, t, 4, .3, 4); blaze(c, xf - 18, xf, gy, 3.5 + hf * 22, t, 2, .3, 4); plume(c, xf - 6, gy - 8, t, { n: 12, h: 38, dx: 22, r0: 2, r1: 7, a: 'mid', b: 'pale', turn: (p - .2) * 6000, warm: hf, al: .75 }); } else if (p < .92) plume(c, 118, gy - 3, t, { n: 9, h: 26, dx: 10, r0: 1, r1: 5, a: 'white', b: 'white', al: .7 * (1 - seg(p, .8, .92)) });
+    grade(c, 'day', t, { beams: [[64, 18], [96, 26], [140, 10]] }); motes(c, t, 'pollen', 18, 30, 92);
+    panel(c, 171, 3, 18, 102); tree(c, 'aspen', 180, 26, 17, pal('aspen', 'day'), 1, 0); bar(c, 175, 30, 10, 60, hf * .97, mix('#ffc030', '#ec3c28', hf), true); for (let x = 173; x < 187; x += 3) R(c, x, 38, 2, 1, '#c8f080'); flame(c, 180, 103, 10, t);
+  });
 
   // ---------- 25. Fuel close-up: peatland (smoulders underground) ----------
-  function f_peat(c, t) {
-    begin(c);
-    const p = ph(t, 6400), sy = 32, wty = 70, xf = Math.round(lerp(20, 182, p));
-    const dn = (1 - Math.cos(p * Math.PI * 4)) / 2, skyB = mix('#dcf0f8', '#34466a', dn);
-    sky(c, mix('#86c4ec', '#16203a', dn), skyB, 0, sy);
-    if (dn > 0.55) for (let i = 0; i < 14; i++) R(c, Math.round(rnd(i + 40) * W), Math.round(rnd(i + 80) * (sy - 8)), 1, 1, mix('#34466a', '#ffffff', (dn - 0.55) / 0.45));
-    if (dn < 0.5) sun(c, 26, 10, 4, '#ffe680', t); else { disc(c, 26, 10, 4, '#a8a890'); disc(c, 25, 9, 3, '#f0f0dc'); R(c, 24, 8, 1, 1, '#ffffff'); }
-    // layers: living moss, fibric, hemic, sapric peat, mineral soil
-    const LAY = [[sy, 4, '#7a9a3a', '#a85a4a'], [sy + 4, 14, '#9a7444', '#b8925e'], [sy + 18, 22, '#6a4a2c', '#7a5a38'], [sy + 40, 22, '#3e2a1a', '#4e3622']];
-    LAY.forEach(([y, h, b, f], li) => {
-      R(c, 0, y, W, h, b); R(c, 0, y + h - 1, W, 1, mix(b, '#1a0e06', 0.25));
-      for (let yy = y + 1; yy < y + h - 1; yy += 2) for (let x = (yy * 3) % 5; x < W; x += 5) if (rnd(x * 7 + yy * 13) < 0.55) R(c, x, yy, li ? 3 : 1, 1, f);
-    });
-    R(c, 0, 94, W, 14, '#6a6258'); for (let i = 0; i < 24; i++) R(c, Math.round(rnd(i + 5) * 188), 96 + Math.round(rnd(i + 9) * 10), 3, 2, i % 2 ? '#8a8276' : '#544c44');
-    // water table
-    c.globalAlpha = 0.4; R(c, 0, wty, W, 94 - wty, '#2f6fd0'); c.globalAlpha = 1;
-    for (let x = 0; x < W; x += 4) R(c, x, wty + ((x / 4 + Math.floor(t / 200)) % 2), 3, 1, '#8fd3ff');
-    // burned-out cavity behind the smoulder front; the surface sinks into it
-    for (let x = 0; x < xf - 5; x++) {
-      const bot = Math.min(sy + 18 + Math.round(4 * Math.sin(x * 0.21)) + (x < xf - 30 ? 4 : 0), wty - 3);
-      R(c, x, sy, 1, 2, skyB); R(c, x, sy + 2, 1, 2, '#2a2420');
-      R(c, x, sy + 4, 1, bot - sy - 6, (x + (x >> 2)) % 7 ? '#2e2018' : '#3e3028'); R(c, x, bot - 2, 1, 2, '#7a7470');
-      if (x % 4 === 0) R(c, x, sy + 2, 1, 1, '#8a8480');
-      if (x > xf - 34 && rnd(x * 5) < 0.2 && (Math.floor(t / 150) + x) % 3) R(c, x, bot - 3, 1, 1, '#a8301a');
-    }
-    // the glowing smoulder front (no flames)
-    disc(c, xf, sy + 12, 8, '#5a2010'); disc(c, xf - 1, sy + 11, 6, '#8a3014'); disc(c, xf - 1, sy + 11, 3, '#c8501a');
-    for (let i = 0; i < 16; i++) {
-      const ex = xf + Math.round(rnd(i) * 16 - 8), ey = sy + 12 + Math.round(rnd(i + 50) * 14 - 7), pu = (Math.sin(t / 170 + i * 1.7) + 1) / 2;
-      R(c, ex, ey, 1 + (i % 2), 1, pu > 0.7 ? '#ffd23f' : pu > 0.35 ? '#ff7a1a' : '#a8301a');
-    }
-    // surface: sphagnum and stunted spruce
-    for (let x = xf - 4; x < W; x += 3) if (x >= 0) R(c, x, sy - 1, 2, 1, x % 2 ? '#8aaa48' : '#b8604a');
-    [[40, 14], [76, 18], [112, 12], [150, 16], [176, 14]].forEach(([x, h], i) => tree(c, x < xf - 8 ? 'snag' : 'spruce', x, x < xf - 8 ? sy + 2 : sy, x < xf - 8 ? h - 4 : h, null, i));
-    // thin smoke seeping out of the ground, day and night
-    for (let i = 0; i < 7; i++) {
-      const a = ((t / 1600) + i / 7) % 1, sx = Math.round(xf - 2 - i * 5 + Math.sin(a * 9 + i) * 1.5 + a * 6), sy0 = Math.round(sy - 1 - a * 22);
-      if (sx < 0) continue;
-      const col = mix('#8a8480', '#d8d4d0', a); R(c, sx, sy0, 1, 2, col); R(c, sx + 1, sy0 - 2, 1, 1, col);
-    }
-  }
+  const FEN = [[37, ['#54682c', '#788c38', '#a8b44c', '#c86c50'], .9], [52, ['#7c5830', '#98703e', '#b48c50', '#d0ac70'], .55], [73, ['#4e3020', '#64402a', '#7c5236', '#94683e'], .5], [94, ['#2c1812', '#3a2218', '#4c3022', '#604030'], .45], [108, ['#4c4642', '#645c52', '#7c7262', '#948872'], .3]];
+  const f_peat = loop(6400, (c, t, p) => {
+    const sy = 34, wty = 72, xf = lerp(20, 178, p), dn = ease((1 - Math.cos(p * Math.PI * 4)) / 2), hz = 21, wl = wall('fen', sy, FEN, { roots: 12, stones: 95 });
+    c.drawImage(backdrop('day', hz, { k: 'fpt', sun: [30, 11, 4], clouds: [[70, 17, 66, 11, 5]], amp: 9, u: .7 }), 0, 0); veil(c, dn, backdrop('night', hz, { k: 'fpt', sun: [30, 10, 4], amp: 9, u: .7 })); c.drawImage(land('day', hz, sy, { k: 'fpt', y1: sy }), 0, 0); veil(c, dn, land('night', hz, sy, { k: 'fpt', y1: sy }));
+    grove('fpt', 0, 196, [[27, 5, 9, 8, 's']]).forEach(r => { trees(c, r, 'day'); c.globalAlpha = dn; for (const z of r.list) tree(c, 'spruce', z.x, z.y, z.h, pal('spruce', 'night'), z.s, 0); c.globalAlpha = 1; });
+    c.drawImage(wl, 0, 0); c.drawImage(wetOf('fen', wl, wty), 0, wty, W, 95 - wty, 0, wty, W, 95 - wty); waterline(c, wty, t);
+    const bot = x => Math.min(sy + 24 + 7 * noise(x * .11, 3) + (x < xf - 30 ? 3 : 0), wty - 3), sk = x => 2 + 2.5 * noise(x * .09, 8);   // the hollow the fire leaves; the surface sinks into it
+    for (let x = 0; x < xf - 4; x++) { const q = seg(xf - x, 4, 14), b = lerp(sy + 14, bot(x), q), s = sk(x) * q; c.drawImage(c.canvas, x, sy - 6, 1, 6, x, sy - 6 + s, 1, 6); R(c, x, sy + s, 1, 2, '#3a2c28'); R(c, x, sy + s, 1, 1, x % 5 ? '#544440' : '#9c8c84'); for (let y = Math.round(sy + s + 2); y < b; y++) { const v = noise(x * .45, y * .8) + (bay(x, y) - .5) * .2; R(c, x, y, 1, 1, v > .7 ? '#34221e' : v > .34 ? '#1c100e' : '#110a0b'); } R(c, x, b, 1, 2, x % 3 ? '#a09088' : '#d0c4b8'); if (xf - x < 44 && rnd(x + Math.floor(t / 300)) < .42 * (1 - (xf - x) / 44)) R(c, x, b - 1, 1, 1, rnd(x + 9) < .3 ? '#ffc030' : '#ff5a1a'); }
+    coals(c, xf, sy + 15, 9, 12, 44, t); glow(c, xf, sy + 14, 40, 26, '#b03810', .45 + .2 * dn); for (let i = 0; i < 6; i++) { const a = -1 + i * .4; for (let j = 8; j < 13 + rnd(i) * 7; j++) if ((j + i + Math.floor(t / 180)) % 3) R(c, xf + Math.cos(a) * j, sy + 15 + Math.sin(a) * j, 1, 1, j > 14 ? '#a02c18' : '#ff7a1a'); }
+    for (let i = 0; i < 64; i++) { const x = xf + 3 + rnd(i) * (W - xf), h = 1 + rnd(i + 5) * 2; if (x < W) R(c, x, sy - h, 1, h, ['#a8c050', '#688c38', '#d8785c', '#e8e4c8'][i % 4]); }
+    [[14, 15], [44, 18], [74, 14], [104, 20], [130, 15], [158, 19], [182, 16]].forEach(([x, h], i) => { if (x < xf - 6) { const k = seg(xf - x, 6, 20), g = ART.snag(h - 2, i); c.save(); c.translate(x, sy + 2 + sk(x) * k); c.rotate((i % 2 ? 1 : -1) * .28 * k); c.drawImage(g, -5, -g.height + 1); c.restore(); } else tree(c, 'spruce', x, sy, h, pal('spruce', dn > .5 ? 'night' : 'day'), i, 0); });
+    plume(c, xf - 10, sy, t, { n: 16, h: 30, dx: 20, r0: 1, r1: 5, w: 22, a: 'pale', b: 'white', al: .55, sp: 3600 }); lit(c, xf, sy - 3, 16, .3 + .4 * dn, t); grades(c, 'day', 'night', dn, t, { py: sy }); glow(c, xf, sy + 14, 24, 20, '#d04a14', .35 + .3 * dn);
+  });
 
   // ---------- 26. Fuel close-up: regrowth (fireweed burns fast but weakly) ----------
-  function f_grass(c, t) {
-    begin(c);
-    const p = ph(t, 5200), gy = 86;
-    const run = seg(p, 0.1, 0.42), xf = Math.round(lerp(-14, 214, run)), active = p > 0.1 && p < 0.44;
-    const regrow = ease(seg(p, 0.46, 0.92)), started = p > 0.1;
-    sky(c, '#86c4ec', '#e0ecd8', 0, gy);
-    far(c, gy - 6, '#6a9a8a', 41);
-    R(c, 0, gy, W, H - gy, '#3a2a1a');
-    for (let x = 0; x < W; x++) R(c, x, gy, 1, 2, started && x < xf - 6 ? mix(x % 4 ? '#221a16' : '#5a5450', '#5a8a3a', regrow) : (x % 4 ? '#5a8a3a' : '#6a9a42'));
-    for (let x = 0; x < W; x += 3) R(c, x + (x % 2), gy + 3 + (x * 7) % 15, 2, 1, '#4a3622');
-    [[22, 26], [66, 30], [118, 22], [160, 28]].forEach(([x, h], i) => tree(c, 'snag', x, gy + 1, h, null, i));
-    const plant = (x, i, s) => {
-      const r = rnd(i + 17);
-      if (r < 0.45) { // fireweed
-        const h = Math.round((7 + rnd(i + 3) * 5) * s); if (h < 1) return;
-        R(c, x, gy - h, 1, h, '#3f7a2e');
-        for (let j = 1; j < h; j += 2) R(c, x + (j % 4 === 1 ? -1 : 1), gy - j, 1, 1, j % 4 === 1 ? '#5a9e3e' : '#2f6024');
-        if (h >= 5 && s > 0.6) { R(c, x, gy - h - 3, 1, 4, '#e06aa8'); R(c, x - 1, gy - h - 1, 1, 2, '#f08ac0'); R(c, x + 1, gy - h, 1, 2, '#a83a78'); R(c, x, gy - h - 4, 1, 1, '#f8b8d8'); }
-      } else if (r < 0.85) { // grass
-        const h = Math.round((3 + rnd(i + 5) * 2) * s); if (h < 1) return;
-        R(c, x, gy - h, 1, h, '#a8b048'); if (h > 1) R(c, x + 1, gy - h + 1, 1, h - 1, '#7a8a30'); R(c, x, gy - h, 1, 1, '#d8d870');
-      } else { // seedling
-        const h = Math.round(5 * s); if (h < 1) return;
-        R(c, x, gy - h, 1, h, '#6a4a2a'); if (h > 1) R(c, x - 1, gy - h + 1, 3, 1, i % 2 ? '#2a663a' : '#78bd52'); if (h > 3) R(c, x - 1, gy - h + 3, 3, 1, i % 2 ? '#1b4c2c' : '#5a9e3e'); R(c, x, gy - h, 1, 1, i % 2 ? '#47864e' : '#9ad46a');
-      }
-    };
-    for (let i = 0; i < 64; i++) {
-      const x = 2 + i * 3 + Math.floor(rnd(i) * 2);
-      if (started && x < xf - 6) { if (regrow < 0.6) { R(c, x, gy - 1, 1, 1, '#2a2420'); if (i % 3 === 0) R(c, x, gy - 2, 1, 1, '#3a302a'); } if (p >= 0.46) plant(x, i, 0.3 + 0.7 * regrow); }
-      else if (!(active && x < xf + 1)) plant(x, i, 1);
-    }
-    if (active) {
-      for (let x = xf - 10; x <= xf; x += 3) lflame(c, x, gy + 1, 5 + ((x * 5 + 300) % 3), 0.9, t, x + 30);
-      for (let i = 0; i < 3; i++) R(c, xf - 30 - i * 12, gy - 14 - i * 3, 8, 1, '#ffffff');
-    }
-    if (started && p < 0.62) for (let i = 0; i < 5; i++) { const a = ((t / 1500) + i / 5) % 1, x = Math.min(xf, 200) - 14 - i * 9 + Math.round(a * 10); if (x > 0) clump(c, x, Math.round(gy - 6 - a * 20), 1 + Math.round(a * 2), mix('#8a8480', '#d0ccc6', a)); }
-    arrowH(c, 6, 8, 26, '#ffffff', 1);
-    // gauges: spread speed high, flame intensity low
-    const k = ease(seg(p, 0.08, 0.24)) * (1 - ease(seg(p, 0.5, 0.58)));
-    R(c, 130, 3, 59, 25, PANEL); R(c, 131, 4, 57, 23, PANEL2);
-    for (let i = 0; i < 3; i++) { R(c, 134 + i, 8 + i, 1, 1, '#ffd23f'); R(c, 134 + i, 12 - i, 1, 1, '#ffd23f'); R(c, 138 + i, 8 + i, 1, 1, '#ffd23f'); R(c, 138 + i, 12 - i, 1, 1, '#ffd23f'); }
-    R(c, 144, 8, 40, 5, '#0e1814'); const s1 = Math.round(40 * 0.9 * k); R(c, 144, 8, s1, 5, '#ffd23f'); R(c, 144, 8, s1, 1, '#fff3b0');
-    pix(c, 135, 17, FL5, IGC);
-    R(c, 144, 18, 40, 5, '#0e1814'); const s2 = Math.round(40 * 0.22 * k); R(c, 144, 18, s2, 5, '#ff7a1a'); R(c, 144, 18, s2, 1, '#ffb060');
-  }
-
+  const FIELD = (() => { const L = []; for (let i = 0; i < 250; i++) { const y = lerp(56, 92, Math.pow(rnd(i + 900), .75)); L.push({ x: rnd(i + 300) * W, y, s: .4 + .6 * (y - 56) / 36, r: rnd(i + 17), h: rnd(i + 3), i }); } return L.sort((a, b) => a.y - b.y); })();
+  const f_grass = loop(5200, (c, t, p) => {
+    const gy = 93, run = seg(p, .1, .42), xf = lerp(-14, 222, run), active = p > .1 && p < .44, started = p > .1, re = ease(seg(p, .46, .92)), hz = 50, ash = land('day', hz, gy, { k: 'fgash', ramp: ASH });
+    c.drawImage(backdrop('day', hz, { k: 'fg', sun: [64, 24, 5], clouds: [[-10, 44, 76, 28, 5], [70, 46, 90, 26, 13]] }), 0, 0); c.drawImage(land('day', hz, gy, { k: 'fg' }), 0, 0); if (started) { c.globalAlpha = 1 - re; strip(c, ash, 0, xf - 4); c.globalAlpha = 1; }
+    const front1 = y => xf + 9 * Math.sin(y * .21) - (92 - y) * .35;
+    if (started && p < .66) plume(c, Math.min(xf, 196) - 16, 66, t, { n: 16, h: 44, dx: 24, r0: 2, r1: 8, w: 40, a: 'pale', b: 'white', al: .75 * (1 - seg(p, .5, .66)), warm: active ? 1 : 0 });
+    const sn = [[24, 74, 30], [62, 66, 22], [104, 90, 42], [150, 70, 26], [176, 86, 38]]; let si = 0;
+    const plant = (o, k) => { const h = (o.r < .5 ? 9 + o.h * 8 : o.r < .86 ? 4 + o.h * 4 : 8) * o.s * k, X = Math.round(o.x + Math.sin(t / 520 + o.x * .09) * (o.s > .7 ? 1 : .4)), y = o.y; if (h < 1) return; if (o.r < .5) { R(c, X, y - h, 1, h, '#3f7a3a'); if (o.s > .65) for (let j = 1; j < h * .5; j += 2) R(c, X + (j % 4 === 1 ? -1 : 1), y - j, 1, 1, j % 4 === 1 ? '#7cbc48' : '#2c6438'); if (k > .6) { const f = h * .5; R(c, X, y - h - 1, 1, f, '#d0489c'); R(c, X - 1, y - h + 1, 1, f * .7, '#f894d0'); if (o.s > .6) R(c, X + 1, y - h + 2, 1, f * .7, '#a03484'); R(c, X, y - h - 2, 1, 1, '#ffd4ee'); } } else if (o.r < .86) { R(c, X, y - h, 1, h, '#b4b848'); R(c, X + 1, y - h * .7, 1, h * .7, '#74883a'); R(c, X, y - h, 1, 1, '#f0e890'); } else { R(c, X, y - h, 1, h, '#6a4a2e'); for (let j = 0; j < h - 1; j += 2) { const w = 1 + j * .4; R(c, X - w, y - h + j, w, 1, o.i % 2 ? '#5c9c54' : '#b4e060'); R(c, X, y - h + j, w + 1, 1, o.i % 2 ? '#1f5c40' : '#5ca84a'); } } };
+    let row0 = 0; const lines = [60, 70, 80, 91];
+    const fire1 = y => { const x = front1(y); if (active && x > -10 && x < W + 14) { lit(c, x - 6, y - 4, 15, .5, t); blaze(c, x - 14, x, y, 7 + (y - 56) * .13, t, y, .8, 3); } };
+    for (const o of FIELD) { while (si < sn.length && [...sn].sort((a, b) => a[1] - b[1])[si][1] < o.y) { const [x, y, h] = [...sn].sort((a, b) => a[1] - b[1])[si]; tree(c, 'snag', x, y, h, null, si, 0); si++; } while (row0 < 4 && lines[row0] < o.y) fire1(lines[row0++]); if (started && o.x < front1(o.y) - 4) { if (re < .5) { c.globalAlpha = 1 - re * 2; R(c, o.x, o.y - 1, 1, 1 + (o.i % 3 === 0), '#141012'); c.globalAlpha = 1; } if (p > .46) plant(o, .15 + .85 * re); } else plant(o, 1); } while (row0 < 4) fire1(lines[row0++]);
+    if (started && p < .56) for (let i = 0; i < 24; i++) { const x = rnd(i) * W; if (x < xf - 10 && rnd(i + Math.floor(t / 200)) > .5) R(c, x, 60 + rnd(i + 30) * 32, 1, 1, i % 2 ? '#ff7a1a' : '#c03a18'); } if (active) { embers(c, xf - 16, xf, 80, 30, t, 14, 34); } air(c, t, 0, W, 40, 80, 5, .55);
+    grade(c, 'day', t, { beams: [[24, 20], [60, 14]] }); motes(c, t, 'pollen', 16, 40, 90); panel(c, 3, 3, 40, 13); arrow(c, 9, 9, 28, 0, '#fff4d8');
+    const k = ease(seg(p, .08, .24)) * (1 - ease(seg(p, .5, .58))); panel(c, 124, 3, 65, 27); for (let i = 0; i < 3; i++) for (const d of [0, 4]) { R(c, 129 + i + d, 8 + i, 1, 1, '#ffd23f'); R(c, 129 + i + d, 12 - i, 1, 1, '#ffd23f'); } bar(c, 140, 7, 45, 7, .9 * k, '#ffc838'); pix(c, 131, 18, FL5, IGC); bar(c, 140, 18, 45, 7, .22 * k, '#ff7a2a');
+  });
 
   // ground crew: two firefighters scrape a fireguard down to bare mineral soil; the surface fire reaches it and stops
-  function crewD(c, t) {
-    begin(c);
-    const p = ph(t, 6400), gy = 84, dig = ease(seg(p, 0.05, 0.4)), adv = ease(seg(p, 0.2, 0.7)), out = seg(p, 0.72, 0.9);
-    sky(c, '#8cc6ea', '#e6f2f4', 0, gy);
-    far(c, gy - 18, '#5f8f6e');
-    ground(c, gy, '#5a8a3a', '#3a2a1a');
-    for (let i = 0; i < 6; i++) tree(c, 'spruce', 8 + i * 14, gy, 20 + (i * 7) % 9, null, i + 1);
-    for (let i = 0; i < 4; i++) tree(c, 'spruce', 132 + i * 16, gy, 18 + (i * 5) % 8, null, i + 9);
-    // the fireguard: a strip of bare mineral soil
-    const lx = 100, lw = Math.round(20 * dig);
-    R(c, lx, gy, lw, 3, '#a8845a'); R(c, lx, gy + 3, lw, 1, '#8a6a42');
-    // the surface fire creeps in from the right, then dies at the line
-    const front = Math.round(186 - adv * (186 - (lx + 21)));
-    R(c, front, gy, 192 - front, 2, '#1e1814');
-    if (out < 1) for (let x = front; x < 192; x += 5) lflame(c, x, gy, Math.round((4 + ((x * 3) % 4)) * (1 - out) * (x < front + 16 ? 1 : 0.6)), -0.3, t, x);
-    if (out > 0) smokeCol(c, lx + 30, gy, 4, t, 3);
-    // two crew members swing their tools
-    for (let j = 0; j < 2; j++) { const x = 80 + j * 12 + Math.round(dig * 12), sw = Math.floor(t / 220 + j) % 2; person(c, x, gy, '#f2c230', false, true); R(c, x + 4, gy - 10 + sw * 2, 1, 9, '#8a5a2e'); R(c, x + 3, gy - 2 + sw * 2, 3, 1, '#b8bcc0'); }
-    if (out >= 1) check(c, lx + 6, gy - 20);
-  }
+  const crewD = loop(6400, (c, t, p) => {
+    const gy = 92, hz = 44, dig = ease(seg(p, .05, .4)), adv = ease(seg(p, .2, .7)), out = seg(p, .72, .9), lx = 96, fy = y => lx + (y - 70) * .35;
+    c.drawImage(backdrop('gold', hz, { k: 'crew', sun: [44, 26, 5], clouds: [[80, 40, 84, 24, 5], [-20, 38, 50, 16, 8]] }), 0, 0); c.drawImage(land('gold', hz, gy, { k: 'crew', light: [84, 80, 60, 20] }), 0, 0); const ft = lerp(196, lx + 17, adv);
+    const ash = land('gold', hz, gy, { k: 'crewash', ramp: ASH }); for (let y = 54; y < gy; y += 2) { const x = Math.round(ft + (y - 70) * .35 + 4 * noise(y * .2, 3)); if (x < W) c.drawImage(ash, x, y, W - x, 2, x, y, W - x, 2); }
+    for (let y = 54; y < gy + 3; y++) { const k = seg(dig, (y - 54) / 60, (y - 54) / 60 + .4), w = (3 + (y - 54) * .3) * k, x = fy(y); if (w < 1) continue; for (let i = 0; i < w; i++) { const v = noise((x + i) * .5, y * .5); R(c, x + i, y, 1, 1, i === 0 || i >= w - 1 ? '#6c4a30' : v > .62 ? '#ecca90' : v > .35 ? '#cc9c62' : '#a87848'); } if (y % 3 === 0) R(c, x - 2, y, 2, 1, '#8a5c38'); }   // the fireguard: bare mineral soil
+    const G = grove('crew', -3, 198, [[51, 10, 15, 6, 's'], [61, 15, 22, 10, 'ssp'], [73, 21, 29, 16, 'ssp'], [90, 28, 37, 23, 's']]); plume(c, ft + 26, 58, t, { n: 16, h: 58, dx: 24, r0: 4, r1: 13, w: 40, a: 'mid', b: 'pale', turn: (p - .74) * 6400, warm: 1 - out, al: (.8 - .3 * out) * seg(p, .1, .3) });
+    G.forEach((r, j) => { const x = ft + (r.y - 70) * .35; trees(c, r, 'gold', z => { if (z.y > 57 && z.x > lx - 40 - (z.y - 60) * .3 && z.x < lx + 14 + (z.y - 54) * .5) return -1; return z.x > x + 6 ? .5 : 0; }); if (j && out < 1) { const h = (6 + j * 2.4) * (1 - out); lit(c, x + 14, r.y - 4, 26, .55 * (1 - out), t); blaze(c, x + 1, x + 14, r.y, h * 1.25, t, j, -.35, 3); blaze(c, x + 16, W + 4, r.y, h * .7, t, j + 6, -.2, 7); } });
+    if (out < 1) embers(c, ft + 6, W, 80, 40, t, Math.round(16 * (1 - out)), -14); else for (let i = 0; i < 12; i++) if (rnd(i + Math.floor(t / 300)) > .5) R(c, 126 + rnd(i + 5) * 60, 66 + rnd(i + 9) * 24, 1, 1, '#ff7a1a');
+    for (let j = 0; j < 2; j++) { const y = [78, 90][j], x = lerp([70, 62][j], fy(y) - 4, .4 + .6 * dig), k = Math.sin(t / 190 + j * 2), work = p < .46; person(c, x, y, j ? '#c0563a' : '#f2c230', false, true); const a = work ? k * 3 : 0; for (let i = 0; i < 9; i++) R(c, x + 3 + i * .7, y - 9 + i * .95 + a * (i / 9), 1, 1, i > 6 ? '#c8d0d4' : '#c08a50'); R(c, x + 8, y - 1 + a, 4, 2, '#d8e0e4'); if (work && k > .6) for (let i = 0; i < 4; i++) R(c, x + 10 + rnd(i + Math.floor(t / 90)) * 7, y - 2 - rnd(i * 3 + Math.floor(t / 90)) * 6, 1, 1, i % 2 ? '#d8a868' : '#8a5c38'); }
+    grade(c, 'gold', t, { beams: [[4, 18], [44, 26], [92, 10]] }); motes(c, t, 'pollen', 16, 46, 90); if (out >= 1) check(c, lx + 6, 40);
+  });
 
   // helitack: a helicopter dips its bucket in a lake (it fills), flies over and drops on the fire
-  function heliD(c, t) {
-    begin(c);
-    const p = ph(t, 6400), gy = 84;
-    sky(c, '#8cc6ea', '#e6f2f4', 0, gy);
-    far(c, gy - 16, '#5f8f6e');
-    ground(c, gy, '#5a8a3a', '#3a2a1a');
-    for (let y = gy; y < gy + 8; y++) R(c, 6, y, 56 - (y - gy) * 2, 1, y === gy ? '#8fd0f0' : '#3d82bf');   // the lake
-    for (let i = 0; i < 4; i++) tree(c, 'spruce', 130 + i * 15, gy, 18 + (i * 5) % 7, null, i + 4);
-    const out = ease(seg(p, 0.74, 0.92));
-    if (out < 1) for (let x = 128; x < 186; x += 6) lflame(c, x, gy, Math.round((7 + (x * 3) % 5) * (1 - out)), -0.2, t, x);
-    if (out > 0) smokeCol(c, 156, gy, 4, t, 2);
-    // flight path: hover over the lake, dip, climb, cross, drop, hold
-    const k1 = ease(seg(p, 0.08, 0.2)), dip = Math.sin(Math.PI * seg(p, 0.2, 0.42)), k2 = ease(seg(p, 0.44, 0.66));
-    const hx = Math.round(lerp(lerp(-20, 34, k1), 152, k2)), hy = 18, line = Math.round(30 + dip * 26);
-    const fill = seg(p, 0.28, 0.4), tip = p > 0.68 && p < 0.86, left = tip ? 1 - seg(p, 0.68, 0.84) : fill;
-    // helicopter
-    R(c, hx - 6, hy, 13, 7, '#d8322a'); R(c, hx - 6, hy + 6, 13, 1, '#9a2220'); R(c, hx + 2, hy + 1, 4, 3, '#bfe6ff');
-    R(c, hx - 18, hy + 2, 12, 2, '#c02a24'); R(c, hx - 19, hy - 1, 2, 5, '#c02a24'); R(c, hx - 5, hy + 8, 11, 1, '#3a3a3a');
-    const r = Math.floor(t / 50) % 2; R(c, hx - (r ? 16 : 8), hy - 2, r ? 32 : 16, 1, '#e4e8ea'); R(c, hx, hy - 1, 1, 1, '#3a3a3a');
-    // long line and bucket with its water level
-    R(c, hx, hy + 9, 1, line - 9, '#2a2a2a');
-    const by = hy + line; R(c, hx - 4, by, 9, 7, '#f08a24'); R(c, hx - 4, by, 9, 1, '#ffb050');
-    const h = Math.round(left * 5); if (h > 0 && !tip) R(c, hx - 3, by + 6 - h, 7, h, '#5fb0ff');
-    if (dip > 0.85) for (let i = 0; i < 5; i++) R(c, hx - 6 + Math.round(rnd(i + Math.floor(t / 90)) * 12), gy - 1 - Math.round(rnd(i * 7 + Math.floor(t / 90)) * 3), 1, 1, '#ffffff');
-    if (tip) for (let y = by + 7; y < gy; y += 2) for (let i = 0; i < 4; i++) if (rnd(y * 13 + i + Math.floor(t / 60)) < 0.7) R(c, hx - 4 + Math.round(rnd(y + i * 31 + Math.floor(t / 60)) * 9) + Math.round((y - by) * 0.1), y, 1, 2, i % 2 ? '#bfe6ff' : '#5fb0ff');
-    if (out >= 1) check(c, 156, gy - 26);
-  }
+  const heliD = loop(6400, (c, t, p) => {
+    const gy = 94, hz = 50, out = ease(seg(p, .74, .92)), A = y => 6 - (y - 62) * .3, B = y => 66 + Math.sin((y - 60) * .12) * 12 + (y - 74) * .1;
+    c.drawImage(backdrop('gold', hz, { k: 'heli', sun: [82, 28, 6], clouds: [[-12, 44, 72, 26, 5], [94, 46, 100, 30, 14]] }), 0, 0); c.drawImage(land('gold', hz, gy, { k: 'heli' }), 0, 0); const G = grove('heli', -3, 198, [[56, 10, 15, 6, 's'], [66, 15, 22, 9, 'ssp'], [78, 20, 28, 14, 's'], [93, 26, 34, 20, 's']]); trees(c, G[0], 'gold');
+    mirror(c, A, B, 62, 90, t, { mood: 'gold', deep: '#0e6678', glint: '#fff0b4', n: 34, k: 1.2 }); for (let y = 61; y < 91; y++) { R(c, B(y), y, 2, 1, '#e0bc7c'); R(c, B(y) - 2, y, 2, 1, '#4cb0a0'); } R(c, 0, 90, B(90) + 2, 1, '#e0bc7c');
+    plume(c, 156, 58, t, { n: 18, h: 60, dx: 26, r0: 5, r1: 14, w: 26, a: 'soot', b: 'mid', turn: (p - .76) * 6400, warm: (1 - out) * 2, al: .9 - .35 * out });
+    G.slice(1).forEach((r, j) => { trees(c, r, 'gold', z => (z.x < B(Math.min(90, z.y)) + 7 && z.y < 92 && z.y > 58 || (z.y > 86 && z.x > 8 && z.x < 66) ? -1 : z.x > 128 && z.x < 184 && j < 2 ? 1 : 0)); if (j < 2 && out < 1) { lit(c, 156, r.y - 8, 38, .65 * (1 - out), t); blaze(c, 130, 182, r.y + 1, (19 + j * 5) * (1 - out), t, j, .1, 5); } });
+    const k1 = ease(seg(p, .01, .2)), dip = Math.sin(Math.PI * seg(p, .2, .42)), k2 = ease(seg(p, .44, .66)), hx = lerp(lerp(-24, 34, k1), 152, k2) + Math.sin(t / 700) * .8, hy = 14 + Math.sin(t / 520) * .8, line = Math.round(30 + dip * 26), fill = seg(p, .28, .4), tip = p > .68 && p < .88, left = tip ? 1 - seg(p, .68, .84) : p > .88 ? 0 : fill, sw = Math.sin(t / 430) * 1.2 - (p > .44 && p < .66 ? 5 * Math.sin(seg(p, .44, .66) * Math.PI) : 0), by = hy + line, bx = hx + sw;
+    if (out > 0 || tip) for (let i = 0; i < 9; i++) { const q = (t / 1200 + rnd(i * 7 + 2)) % 1; c.globalAlpha = (1 - q) * .8 * seg(p, .7, .76) * (1 - seg(p, .9, .98)); puff(c, 134 + i * 5, 74 - q * 30, 3 + q * 5, 'white', 'white', 0); } c.globalAlpha = 1; if (out < 1) embers(c, 130, 182, 66, 44, t, Math.round(22 * (1 - out)), 18);
+    if (dip > .6) { c.globalAlpha = seg(dip, .6, 1); for (let i = 0; i < 3; i++) { const q = (t / 900 + i / 3) % 1; c.globalAlpha = (1 - q) * seg(dip, .6, .9); R(c, bx - 6 - q * 12, 73, 5, 1, '#f0fff8'); R(c, bx + 2 + q * 12, 73, 5, 1, '#f0fff8'); R(c, bx - 4 - q * 8, 75 + q * 2, 8 + q * 16, 1, '#a8e4e4'); } c.globalAlpha = 1; }
+    grade(c, 'gold', t, { beams: [[40, 18], [82, 12]] }); for (let i = 0; i <= line - 9; i++) { const q = i / (line - 9); R(c, hx - 1 + sw * q * q, hy + 9 + i, 1, 1, i % 2 ? '#1c1c24' : '#4c4c54'); }
+    R(c, bx - 5, by, 10, 1, '#ffd08a'); for (let i = 0; i < 7; i++) R(c, bx - 5 + i * .3, by + 1 + i, 10 - i * .6, 1, i > 4 ? '#b8501c' : '#f0822a'); R(c, bx - 4, by + 1, 1, 5, '#ffc070'); const h = Math.round(left * 5); if (h > 0) { R(c, bx - 3, by + 6 - h, 6, h, '#4ab0e0'); R(c, bx - 3, by + 6 - h, 6, 1, '#d0f8ff'); }
+    if (dip > .85) for (let i = 0; i < 9; i++) R(c, bx - 9 + rnd(i + Math.floor(t / 90)) * 17, 72 - rnd(i * 7 + Math.floor(t / 90)) * 6, 1 + i % 2, 1, '#ffffff'); if (p > .4 && p < .52) for (let i = 0; i < 6; i++) { const q = (t / 420 + i / 6) % 1; R(c, bx - 3 + i, by + 8 + q * 22, 1, 2, '#c8f0f8'); }
+    if (tip && left > 0) for (let i = 0; i < 80; i++) { const a = (t / 520 + rnd(i)) % 1, y = by + 8 + a * a * (74 - by); c.globalAlpha = .95 - a * .35; R(c, bx - 3 + rnd(i + 5) * 6 + (rnd(i + 9) - .4) * a * 20, y, a > .5 ? 1 : 2, 2 + a * 3, i % 3 ? '#9cd8ec' : '#f4ffff'); } c.globalAlpha = 1;
+    heliS(c, hx, hy, t); if (out >= 1) check(c, 152, 34);
+  });
   return {
     fwi, wind, spot, lightning, human, crown, rxburn, regrowth, fuel, zombie, pyrocb, heat, drought,
     arson, aspen: aspenD, crew: crewD, heli: heliD, smoke, firesmart, bomber, ia, climate, mosaic, peat,
